@@ -1,0 +1,834 @@
+"""Aggregation of finished runs and paper comparisons (used by the notebooks' REPORT cells and locally)."""
+from __future__ import annotations
+
+import csv
+import glob
+import json
+import math
+import os
+
+from .config import PAPER_ISO, PAPER_TABLE2, PAPER_TABLE3
+
+
+def _num(v):
+    try:
+        f = float(v)
+        return f
+    except (TypeError, ValueError):
+        return v
+
+
+def load_runs(root="results"):
+    runs = []
+    for f in sorted(glob.glob(os.path.join(root, "*", "*", "seed*", "final.json"))):
+        d = os.path.dirname(f)
+        with open(f) as fh:
+            r = json.load(fh)
+        log = []
+        if os.path.exists(os.path.join(d, "log.csv")):
+            with open(os.path.join(d, "log.csv")) as fh:
+                log = [{k: _num(v) for k, v in row.items()} for row in csv.DictReader(fh)]
+        r["log"], r["dir"] = log, d
+        runs.append(r)
+    return runs
+
+
+def converged_mean(log, key, frac=0.2):
+    vals = [row[key] for row in log[-max(1, int(len(log) * frac)):] if isinstance(row.get(key), float) and not math.isnan(row[key])]
+    return sum(vals) / len(vals) if vals else None
+
+
+def _get(runs, exp, setting, seed=None):
+    for r in runs:
+        if r["exp_id"] == exp and r["setting"] == setting and (seed is None or r["seed"] == seed):
+            return r
+    return None
+
+
+def fmt(x, spec=".3e"):
+    return "-" if x is None else (format(x, spec) if isinstance(x, (int, float)) else str(x))
+
+
+def p3_tables(runs, seed=2000, settings=("allen_cahn", "burgers", "kdv", "schrodinger", "vcms_fl", "vcms_sd")):
+    lines = ["## A. Accuracy vs paper Table 2 (L2RE / MAE / ME)",
+             "setting | Uniform ours | Uniform paper | DREIS ours | DREIS paper | gain ours (U/D, medians) | gain paper (U/D) | DREIS K20 ours"]
+    for s in settings:
+        u, d, d20 = _get(runs, "E0", s, seed), _get(runs, "E1", s, seed), _get(runs, "E12a", s, seed)
+        pu, pd = PAPER_TABLE2["Uniform"][s], PAPER_TABLE2["DREIS"][s]
+        tri = lambda r: (f"{fmt(r['final']['l2re'], '.2e')} (med {fmt(robust(r), '.2e')})/" +
+                         "/".join(fmt(r["final"][k], ".2e") for k in ("mae", "me"))) if r else "-"
+        g_ours = robust(u) / robust(d) if u and d and robust(u) and robust(d) else (u["final"]["l2re"] / d["final"]["l2re"] if u and d else None)
+        lines.append(f"{s} | {tri(u)} | {pu[0]:.2e}/{pu[1]:.2e}/{pu[2]:.2e} | {tri(d)} | {pd[0]:.2e}/{pd[1]:.2e}/{pd[2]:.2e} | "
+                     f"{fmt(g_ours, '.2f')} | {pu[0] / pd[0]:.2f} | {tri(d20)}")
+    lines += ["", "## B. Mechanism vs paper Table 3 (E1, mean over last 20% of training)",
+              "setting | r_pS ours | r_pS paper | top10 ours | top10 paper | leaves"]
+    for s in settings:
+        d = _get(runs, "E1", s, seed)
+        if d:
+            lines.append(f"{s} | {fmt(converged_mean(d['log'], 'r_pS'), '.3f')} | {PAPER_TABLE3[s][0]:.3f} | "
+                         f"{fmt(converged_mean(d['log'], 'top10_share'), '.2f')} | {PAPER_TABLE3[s][1]:.2f} | {d['grid'].get('leaf_count')}")
+    lines += ["", "## C. Iso-accuracy vs paper Tables 4-5 (training loss < eps for 90/100 steps): T seconds / N iters",
+              "setting K | eps | ours T/N | paper T/N"]
+    for (s, k), (pT, pN) in PAPER_ISO.items():
+        r = _get(runs, "E1" if k == "K1" else "E12a", s, seed)
+        for i, eps in enumerate(("0.01", "0.001", "0.0001")):
+            o = (r or {}).get("iso_loss", {}).get(eps) if r else None
+            ours = f"{o['seconds']:.0f}/{o['iters']}" if o else (">max" if r else "-")
+            paper = f"{pT[i]:.0f}/{pN[i]}" if pT[i] is not None else ">max"
+            lines.append(f"{s} {k} | {eps} | {ours} | {paper}")
+    lines += ["", "## D. Cost (E1): wall-clock s, probe residual evals, train residual evals, final val_residual"]
+    for s in settings:
+        d = _get(runs, "E1", s, seed)
+        if d:
+            lines.append(f"{s} | {d['wall_clock_s']:.0f} | {d['probe_evals']} | {d['train_evals']} | {fmt(d['final'].get('val_residual'))}")
+    return "\n".join(lines)
+
+
+def tune_table(runs, settings=("burgers", "vcms_sd"), seed=1999):
+    """P3b: ranks the tuning grid by held-out residual (median over the last 20%); L2RE shown for information only."""
+    from .experiments import TUNE_IDS
+    ids = ["T_uniform"] + TUNE_IDS
+    lines = ["## P3b tuning (seed %d). Selection criterion: val_residual (median last 20%%), lower is better" % seed,
+             "config | " + " | ".join(f"{s} val_res / L2RE med / top10" for s in settings) + " | geo-mean val_res ratio vs best"]
+    table = {}
+    for i in ids:
+        row = []
+        for s in settings:
+            r = _get(runs, i, s, seed)
+            if r:
+                rb = r.get("robust_last20") or {}
+                row.append((rb.get("val_residual"), rb.get("l2re"), converged_mean(r["log"], "top10_share")))
+            else:
+                row.append((None, None, None))
+        table[i] = row
+    best = [min((table[i][k][0] for i in TUNE_IDS if table[i][k][0] is not None), default=None) for k in range(len(settings))]
+    scores = {}
+    for i in ids:
+        vals = [table[i][k][0] / best[k] for k in range(len(settings)) if table[i][k][0] is not None and best[k]]
+        scores[i] = math.exp(sum(math.log(v) for v in vals) / len(vals)) if len(vals) == len(settings) else None
+    for i in ids:
+        cells = " | ".join(f"{fmt(v)} / {fmt(l)} / {fmt(t, '.2f')}" for v, l, t in table[i])
+        lines.append(f"{i} | {cells} | {fmt(scores[i], '.3f')}")
+    ranked = sorted((v, i) for i, v in scores.items() if v is not None and i != "T_uniform")
+    if ranked:
+        lines.append(f"SELECTED (lowest geo-mean held-out residual): {ranked[0][1]}")
+    return "\n".join(lines)
+
+
+def me_interior(run, t_min=0.05):
+    """Max error excluding the initial layer t < t_min (VCMS: IC perturbation / source onset dominate ME)."""
+    import numpy as np
+    f = os.path.join(run["dir"], "pred_final.npz")
+    if not os.path.exists(f):
+        return None
+    z = np.load(f)
+    err = np.sqrt(((z["pred"].astype(float) - z["ref"].astype(float)) ** 2).sum(-1))
+    m = z["t"] >= t_min
+    return float(err[m].max())
+
+
+def robust(run, key="l2re"):
+    return (run.get("robust_last20") or {}).get(key)
+
+
+def p4_table(runs, settings=("vcms_sd", "burgers"), seed=2000, exps=("E0", "E1", "E2", "E3", "E4", "E5")):
+    lines = ["## P4 main comparison (seed %d). L2RE final / median-last-20%%, MAE, ME, ME(t>=0.05), grid and cost" % seed,
+             "setting | exp | L2RE final | L2RE med | MAE | ME | ME t>=.05 | gain vs E1 (med) | leaves | depth | refined area | mass refined | top10 | band P/R | centroid err | time s"]
+    for s in settings:
+        base = _get(runs, "E1", s, seed)
+        for e in exps:
+            r = _get(runs, e, s, seed)
+            if not r:
+                continue
+            g = r.get("grid") or {}
+            gain = robust(base) / robust(r) if base and robust(r) else None
+            bp = f"{fmt(g.get('band_precision'), '.2f')}/{fmt(g.get('band_recall'), '.2f')}" if g.get("band_precision") is not None else "-"
+            lines.append(f"{s} | {e} | {fmt(r['final']['l2re'])} | {fmt(robust(r))} | {fmt(r['final']['mae'])} | {fmt(r['final']['me'])} | "
+                         f"{fmt(me_interior(r))} | {fmt(gain, '.2f')} | {g.get('leaf_count', '-')} | {g.get('max_depth', '-')} | "
+                         f"{fmt(g.get('refined_area_frac'), '.3f')} | {fmt(g.get('mass_refined'), '.3f')} | {fmt(g.get('top10_share'), '.2f')} | "
+                         f"{bp} | {fmt(g.get('centroid_err'), '.3f')} | {r['wall_clock_s']:.0f}")
+    return "\n".join(lines)
+
+
+def region_metrics(run):
+    """Pre-registered region metrics (decided before the multi-seed runs).
+    VCMS: L2RE and MAE on t >= 0.05 (excludes the initial layer), RMSE inside the 3-sigma source band (t >= 0.05).
+    Burgers: RMSE at the shock (|x| <= 0.05) and outside it."""
+    import numpy as np
+    from .pdes import VCMS_PARAMS
+    f = os.path.join(run["dir"], "pred_final.npz")
+    if not os.path.exists(f):
+        return {}
+    z = np.load(f)
+    err = np.sqrt(((z["pred"].astype(float) - z["ref"].astype(float)) ** 2).sum(-1))
+    mag = np.sqrt((z["ref"].astype(float) ** 2).sum(-1))
+    s = run["setting"]
+    if s in VCMS_PARAMS:
+        P = VCMS_PARAMS[s]
+        m = z["t"] >= 0.05
+        band = m & (np.abs(z["x"] - (P["x0"] + P["v"] * z["t"])) <= 3 * P["sigma"])
+        return {"l2re_t05": float(np.linalg.norm(err[m]) / np.linalg.norm(mag[m])), "mae_t05": float(err[m].mean()),
+                "band_rmse": float(np.sqrt((err[band] ** 2).mean()))}
+    if s == "burgers":
+        sh = np.abs(z["x"]) <= 0.05
+        return {"shock_rmse": float(np.sqrt((err[sh] ** 2).mean())), "outside_rmse": float(np.sqrt((err[~sh] ** 2).mean()))}
+    return {}
+
+
+def multiseed_table(runs, settings=("vcms_sd", "burgers"), exps=("E0", "E1", "E3", "E4", "E5"), ref="E1"):
+    """Mean +- sd over seeds, paired geometric-mean ratio vs `ref` (>1 = better than ref) and win count."""
+    import numpy as np
+    metrics = {"vcms_sd": ["l2re_med", "l2re_t05", "band_rmse", "mae_t05"], "vcms_fl": ["l2re_med", "l2re_t05", "band_rmse", "mae_t05"],
+               "burgers": ["l2re_med", "shock_rmse", "outside_rmse", "mae"]}
+    lines = ["## Multi-seed comparison. cell = mean +- sd over seeds [paired ratio vs %s (geo-mean, >1 better), wins/n]" % ref]
+    for s in settings:
+        ms = metrics.get(s, ["l2re_med", "mae"])
+        lines.append(f"### {s}")
+        lines.append("exp | n seeds | mean leaves | " + " | ".join(ms))
+        vals = {}
+        for e in exps:
+            for r in runs:
+                if r["exp_id"] == e and r["setting"] == s:
+                    rm = region_metrics(r)
+                    v = {"l2re_med": robust(r), "mae": r["final"]["mae"], **rm}
+                    vals.setdefault(e, {})[r["seed"]] = v
+        for e in exps:
+            if e not in vals:
+                continue
+            seeds = sorted(vals[e])
+            cells = []
+            for m in ms:
+                x = np.array([vals[e][sd].get(m) for sd in seeds if vals[e][sd].get(m) is not None], float)
+                cell = f"{x.mean():.3e} +- {x.std(ddof=1) if len(x) > 1 else 0:.1e}" if len(x) else "-"
+                if e != ref and ref in vals:
+                    common = [sd for sd in seeds if sd in vals[ref] and vals[ref][sd].get(m) and vals[e][sd].get(m)]
+                    if common:
+                        rat = np.array([vals[ref][sd][m] / vals[e][sd][m] for sd in common])
+                        cell += f" [{np.exp(np.log(rat).mean()):.2f}, {int((rat > 1).sum())}/{len(common)}]"
+                cells.append(cell)
+            lv = [r["grid"].get("leaf_count") for r in runs if r["exp_id"] == e and r["setting"] == s and (r.get("grid") or {}).get("leaf_count")]
+            lines.append(f"{e} | {len(seeds)} | {sum(lv) / len(lv) if lv else 0:.0f} | " + " | ".join(cells))
+    lines.append("Decision rule (pre-registered): improvement claimed only if geo-mean ratio > 1.10 AND wins >= 4 of 5 seeds.")
+    return "\n".join(lines)
+
+
+def option1_report(runs, settings=("vcms_sd", "burgers")):
+    """Coarse-grid test + E6 control with the decision rules fixed before the runs (2026-09-30)."""
+    parts = ["# Option 1: coarse-start test and concentration control (E6)",
+             multiseed_table(runs, settings, exps=("C1", "C3", "E1", "E3", "E4"), ref="C1").replace("## Multi-seed", "## (a) vs C1 (fixed, coarse)"),
+             multiseed_table(runs, settings, exps=("C1", "C3", "E1", "E3"), ref="E1").replace("## Multi-seed", "## (b) vs E1 (fixed, paper grid)"),
+             multiseed_table(runs, settings, exps=("E5", "E6", "E1"), ref="E5").replace("## Multi-seed", "## (c) vs E5 (literal V1)"),
+             """## Pre-registered decision rules
+R1 coarse grid hurts fixed DREIS: C1 worse than E1 on l2re_med (ratio vs E1 < 0.90, >= 4/5 seeds).
+R2 our method rescues the coarse start: C3 better than C1 (ratio vs C1 > 1.10, >= 4/5) AND C3 within 10% of E1
+   (ratio vs E1 >= 0.90) with mean leaves <= paper-grid cell count.
+   R1 and R2 true  -> method useful (no need to hand-tune the grid).  R1 false -> resolution irrelevant here.
+R3 E5's gain is concentration: E6 within 10% of E5 on l2re_med (ratio vs E5 in [0.90, 1.10]) on Burgers."""]
+    return "\n\n".join(parts)
+
+
+def _paired(runs, s, a, b, metric="l2re_med"):
+    """Geo-mean over common seeds of metric(b)/metric(a) (>1 means a is better), wins of a, n."""
+    import numpy as np
+
+    def get(e):
+        out = {}
+        for r in runs:
+            if r["exp_id"] == e and r["setting"] == s:
+                v = (robust(r) if metric == "l2re_med" else robust(r, metric) if metric == "param_err"
+                     else region_metrics(r).get(metric))
+                if v:
+                    out[r["seed"]] = v
+        return out
+
+    va, vb = get(a), get(b)
+    common = sorted(set(va) & set(vb))
+    if not common:
+        return None, 0, 0
+    rat = np.array([vb[k] / va[k] for k in common])
+    return float(np.exp(np.log(rat).mean())), int((rat > 1).sum()), len(common)
+
+
+def coarse_verdict(runs, s, coarse="C1", ours="C3", ref="E1", paper_cells=None):
+    """Pre-registered R1/R2 on l2re_med. Wins needed: all seeds when n <= 3, else n - 1."""
+    need = lambda n: n if n <= 3 else n - 1
+    r1, w1, n1 = _paired(runs, s, ref, coarse)       # >1: paper grid better than coarse fixed
+    r2, w2, n2 = _paired(runs, s, ours, coarse)      # >1: ours better than coarse fixed
+    r3, _, _ = _paired(runs, s, ours, ref)           # >1: ours better than paper grid
+    lv = [r["grid"].get("leaf_count") for r in runs if r["exp_id"] == ours and r["setting"] == s and (r.get("grid") or {}).get("leaf_count")]
+    leaves = sum(lv) / len(lv) if lv else None
+    if None in (r1, r2, r3):
+        return f"{s} [{coarse}->{ours}]: incomplete data"
+    R1 = r1 > 1 / 0.9 and w1 >= need(n1)
+    R2 = r2 > 1.10 and w2 >= need(n2) and r3 >= 0.90 and (paper_cells is None or (leaves or 0) <= paper_cells)
+    verdict = "METHOD USEFUL (R1 and R2)" if R1 and R2 else ("resolution irrelevant here (R1 false)" if not R1 else "no rescue (R1 true, R2 false)")
+    return (f"{s} [{coarse}->{ours}]: paper grid vs coarse fixed {r1:.2f} ({w1}/{n1}) R1={R1} | ours vs coarse fixed {r2:.2f} ({w2}/{n2}) | "
+            f"ours vs paper grid {r3:.2f} | leaves {leaves:.0f} of paper {paper_cells} | R2={R2} -> {verdict}")
+
+
+def option2_report(runs):
+    from .config import SETTINGS
+    four = ("allen_cahn", "schrodinger", "vcms_fl", "kdv")
+    parts = ["# Notebook 07: coarse-start test on the remaining settings + 4x-coarser Burgers",
+             multiseed_table(runs, four, exps=("C1", "C3", "E1"), ref="C1").replace("## Multi-seed", "## (a) 2x coarser start, vs C1"),
+             multiseed_table(runs, ("burgers",), exps=("C1q", "C3q", "C1", "C3", "E1"), ref="C1q").replace("## Multi-seed", "## (b) Burgers 4x coarser start, vs C1q")]
+    v = ["## Automatic verdicts (pre-registered rules R1/R2 on l2re_med; ratio > 1 = first-named is better)"]
+    for s in four + ("burgers",):
+        v.append(coarse_verdict(runs, s, "C1", "C3", "E1", SETTINGS[s]["grid_nx"] * SETTINGS[s]["grid_nt"]))
+    v.append(coarse_verdict(runs, "burgers", "C1q", "C3q", "E1", 625))
+    v.append("Predictions registered before running: rescue expected where difficulty is localized (Schrodinger, Allen-Cahn "
+             "interfaces, Burgers 4x); no rescue expected where error is diffuse or initial-layer dominated (KdV, VCMS-FL).")
+    parts.append("\n".join(v))
+    return "\n\n".join(parts)
+
+
+def option3_report(runs):
+    """Notebook 08: confirmation on fresh seeds, probe-coverage mechanism test, Schrodinger 4x-coarse start."""
+    import math
+    fresh = [r for r in runs if r["seed"] >= 2005]
+    old = [r for r in runs if 2000 <= r["seed"] <= 2004]
+    parts = ["# Notebook 08: confirmation, mechanism, generality",
+             multiseed_table(fresh, ("burgers",), exps=("C1q", "C3q", "E4", "E1"), ref="E1").replace("## Multi-seed", "## (a) Burgers, FRESH seeds 2005-2009, vs E1"),
+             multiseed_table(old, ("burgers",), exps=("E1", "M1", "C3q"), ref="E1").replace("## Multi-seed", "## (b) Burgers seeds 2000-2004: probe-coverage test, vs E1"),
+             multiseed_table(runs, ("schrodinger",), exps=("C1q", "C3q", "C1", "C3", "E1"), ref="E1").replace("## Multi-seed", "## (c) Schrodinger 4x coarser start, vs E1")]
+    v = ["## Automatic verdicts (pre-registered 2026-10-01)"]
+    r, w, n = _paired(fresh, "burgers", "C3q", "E1")
+    if r:
+        v.append(f"V1 confirmation: C3q vs E1 on fresh seeds {r:.2f} ({w}/{n}) -> "
+                 + ("CONFIRMED (>1.10 and >= 4/5)" if r > 1.10 and w >= max(1, n - 1) else "NOT confirmed"))
+    rm, wm, nm = _paired(old, "burgers", "M1", "E1")
+    rc, _, _ = _paired(old, "burgers", "C3q", "E1")
+    if rm and rc:
+        closed = math.log(rm) / math.log(rc) if rc > 1 else float("nan")
+        v.append(f"V2 mechanism: M1 (probe all regions) vs E1 {rm:.2f} ({wm}/{nm}); C3q vs E1 {rc:.2f}; share of C3q gain "
+                 f"reproduced by full probe coverage = {closed:.0%} -> "
+                 + ("coverage explains most of it (>= 50%)" if closed >= 0.5 else "geometry matters beyond coverage (< 50%)"))
+    rs, ws, ns = _paired(runs, "schrodinger", "C3q", "E1")
+    if rs:
+        v.append(f"V3 Schrodinger: C3q vs E1 {rs:.2f} ({ws}/{ns}) -> "
+                 + ("generalises (>1.10 and all seeds)" if rs > 1.10 and ws == ns else "does not meet the bar"))
+    parts.append("\n".join(v))
+    return "\n\n".join(parts)
+
+
+def option4_report(runs):
+    """Notebook 09: probe coverage and probe reuse on Burgers, seeds 2000-2009 (rules fixed 2026-10-04)."""
+    b = [r for r in runs if r["setting"] == "burgers" and 2000 <= r["seed"] <= 2009]
+    fresh = [r for r in b if r["seed"] >= 2005]
+    exps = ("E1", "M1", "E1R", "M1R", "C3q", "C3c", "C3cR")
+    parts = ["# Notebook 09: probe coverage and probe reuse (Burgers, 10 seeds)",
+             multiseed_table(b, ("burgers",), exps=exps, ref="E1").replace("## Multi-seed", "## (a) all seeds 2000-2009, vs E1 (paper)"),
+             multiseed_table(b, ("burgers",), exps=("M1", "M1R", "C3c", "C3cR"), ref="M1").replace("## Multi-seed", "## (b) vs M1 (full-coverage fixed DREIS)")]
+    v = ["## Automatic verdicts (pre-registered: ratio vs E1 > 1.10 AND wins >= 8/10 on l2re_med)"]
+    r, w, n = _paired(fresh, "burgers", "M1", "E1")
+    if r:
+        v.append(f"M1 confirmation on fresh seeds 2005-2009: {r:.2f} ({w}/{n}) -> " + ("CONFIRMED" if r > 1.10 and w >= 4 else "NOT confirmed"))
+    for e in exps[1:]:
+        r, w, n = _paired(b, "burgers", e, "E1")
+        if r:
+            ok = r > 1.10 and w >= max(1, n - 2) and n >= 10
+            v.append(f"{e} vs E1 (all seeds): {r:.2f} ({w}/{n}) -> " + ("IMPROVEMENT" if ok else ("not enough seeds" if n < 10 else "no improvement")))
+    parts.append("\n".join(v))
+    return "\n\n".join(parts)
+
+
+# Notebook 10 grid-sensitivity study: grid factor relative to the paper grid for every config in the sweep.
+GRID_SWEEP = {"fixed": {"C1q": 0.25, "C1": 0.5, "E1": 1, "E4": 2, "F1": 4},
+              "ours": {"C3q": 0.25, "C3": 0.5, "E3": 1, "F3": 2, "F3m": 2}}
+
+
+def _need(n):
+    """Wins required with n seeds: all when n <= 3, else 4/5, 8/10."""
+    return n if n <= 3 else n - n // 5
+
+
+def grid_sensitivity_report(runs, settings=("burgers", "schrodinger")):
+    """Notebook 10 (rules fixed 2026-10-12, before any run), on l2re_med.
+    S1 fixed DREIS is grid-sensitive: over the fixed grids at 1/4, 1/2, 1, 2x the paper grid, the worst geometric-mean
+       error is >= 1.30x the best.
+    S2 ours is robust: from EVERY start (1/4, 1/2, 1, 2x; split only), ours is within 10% of the best fixed grid
+       (paired geo-mean ratio best_fixed/ours >= 1/1.10).
+    S3 too-fine start: F3m (merging) beats F3 (split only) by > 1.10 with _need(n) wins -> merging rescues it.
+    S4 too-fine fixed grid (Burgers): E1 beats F1 by > 1/0.90 with _need(n) wins -> an over-fine fixed grid hurts."""
+    import numpy as np
+    from .config import SETTINGS
+    parts = ["# Notebook 10: grid-sensitivity study (fixed DREIS vs ours, coarse to fine)"]
+    verdicts = ["## Automatic verdicts (pre-registered 2026-10-12; ratio > 1 = first-named is better)"]
+    for s in settings:
+        rs = [r for r in runs if r["setting"] == s and r["seed"] >= 2000 and robust(r)]
+        nx, nt = SETTINGS[s]["grid_nx"], SETTINGS[s]["grid_nt"]
+        stats = {}
+        for fam, cfgs in GRID_SWEEP.items():
+            for e, f in cfgs.items():
+                v = {r["seed"]: robust(r) for r in rs if r["exp_id"] == e}
+                if v:
+                    lv = [(r.get("grid") or {}).get("leaf_count") for r in rs if r["exp_id"] == e]
+                    lv = [x for x in lv if x]
+                    x = np.array(list(v.values()))
+                    stats[e] = dict(fam=fam, f=f, n=len(v), gm=float(np.exp(np.log(x).mean())), mean=float(x.mean()),
+                                    sd=float(x.std(ddof=1)) if len(x) > 1 else 0.0, leaves=sum(lv) / len(lv) if lv else None)
+        if not stats:
+            continue
+        core = lambda fam: {e: st for e, st in stats.items() if st["fam"] == fam and st["f"] <= 2 and e != "F3m"}
+        fixed = core("fixed")
+        best = min(fixed, key=lambda e: fixed[e]["gm"]) if fixed else None
+        lines = [f"## {s} (paper grid {nx}x{nt}; best fixed grid = {best})",
+                 "method | grid / start | seeds | geo-mean L2RE | mean +- sd | final cells | vs best fixed [paired ratio, wins/n]"]
+        for e, st in sorted(stats.items(), key=lambda kv: (kv[1]["fam"] != "fixed", kv[1]["f"], kv[0])):
+            g = f"{max(1, int(nx * st['f']))}x{max(1, int(nt * st['f']))}"
+            g = g if st["fam"] == "fixed" else "from " + g + (" + merge" if e == "F3m" else "")
+            r, w, n = _paired(rs, s, e, best) if best and e != best else (None, 0, 0)
+            lines.append(f"{e} ({st['fam']}) | {g} | {st['n']} | {st['gm']:.3e} | {st['mean']:.3e} +- {st['sd']:.1e} | "
+                         f"{fmt(st['leaves'], '.0f')} | " + (f"[{r:.2f}, {w}/{n}]" if r else "-"))
+        parts.append("\n".join(lines))
+        ours = core("ours")
+        if len(fixed) < 4 or len(ours) < 4 or min(st["n"] for st in {**fixed, **ours}.values()) < 5:
+            verdicts.append(f"{s}: incomplete (need all 4 fixed grids and 4 starts with >= 5 seeds each)")
+        else:
+            worst = max(fixed, key=lambda e: fixed[e]["gm"])
+            spread = fixed[worst]["gm"] / fixed[best]["gm"]
+            S1 = spread >= 1.30
+            rat = {e: _paired(rs, s, e, best)[0] for e in ours}
+            fails = [e for e, r in rat.items() if r is None or r < 1 / 1.10]
+            S2 = not fails
+            verdicts.append(f"{s} S1: fixed worst ({worst}) / best ({best}) = {spread:.2f} -> " + ("grid-sensitive (>= 1.30)" if S1 else "NOT grid-sensitive"))
+            verdicts.append(f"{s} S2: ours vs best fixed per start: " + ", ".join(f"{e} {r:.2f}" for e, r in rat.items())
+                            + " -> " + ("all within 10%" if S2 else f"outside 10%: {', '.join(fails)}"))
+            verdicts.append(f"{s} => " + ("ROBUSTNESS CLAIM SUPPORTED (S1 and S2)" if S1 and S2 else
+                                          ("fixed DREIS is not grid-sensitive here (S1 false)" if not S1 else "robustness NOT supported (S2 false)")))
+        r, w, n = _paired(rs, s, "F3", "E4")
+        if r:
+            verdicts.append(f"{s} too-fine start: ours from 2x finer (F3) vs fixed 2x finer (E4) {r:.2f} ({w}/{n})")
+        r, w, n = _paired(rs, s, "F3m", "F3")
+        if r:
+            ok = r > 1.10 and w >= _need(n)
+            verdicts.append(f"{s} S3: merging F3m vs F3 {r:.2f} ({w}/{n}) -> " + ("merging RESCUES the too-fine start" if ok else "merging does not help (rule not met)"))
+        r, w, n = _paired(rs, s, "E1", "F1")
+        if r:
+            ok = r > 1 / 0.90 and w >= _need(n)
+            verdicts.append(f"{s} S4: paper grid E1 vs 4x finer fixed F1 {r:.2f} ({w}/{n}) -> " + ("over-fine fixed grid HURTS" if ok else "over-fine fixed grid does not clearly hurt"))
+    parts.append("\n".join(verdicts))
+    parts.append("Predictions registered before running: S1 true on Burgers (6x6 is 1.77x worse than 25x25 so far), uncertain on "
+                 "Schrodinger (spread only 1.12 on 3 seeds so far); S2 true "
+                 "for the 1/4-1 starts, uncertain from 2x finer (fixed 50x50 was 0.86x of the paper grid and split-only "
+                 "cannot coarsen); merging (F3m) expected to coarsen smooth regions back toward the paper grid.")
+    return "\n\n".join(parts)
+
+
+def ablation_report(runs, seeds=range(2010, 2015)):
+    """Notebook 11 (rules fixed 2026-10-12, before any run): ablation of C3q (ours from 6x6) on Burgers, l2re_med.
+    New seeds 2010-2014 for every variant AND for C3q/C1q: C3q was lucky on 2000-2004 (the retracted 1.19x) and
+    unlucky on 2005-2009, so either old block would bias the paired comparisons.
+    Per variant v, paired over seeds:
+      MATTERS      C3q beats v by > 1.10 with _need(n) wins (4/5): the removed/changed piece contributes.
+      BETTER       v beats C3q by > 1.10 with _need(n) wins: candidate improvement, must be confirmed on fresh seeds.
+      no effect    otherwise (with 5 seeds, effects below ~20% are not detectable).
+    'rescue kept' = log(v vs C1q) / log(C3q vs C1q): 100% = full 6x6 rescue, 0% = no better than fixed 6x6."""
+    import math
+
+    import numpy as np
+    from .experiments import ABLATIONS, DESCRIPTIONS
+    rs = [r for r in runs if r["setting"] == "burgers" and r["seed"] in set(seeds) and robust(r)]
+    rc, _, _ = _paired(rs, "burgers", "C3q", "C1q")
+    lines = ["# Notebook 11: ablation of our method from the 6x6 start (Burgers, seeds %d-%d)" % (min(seeds), max(seeds)),
+             "variant | change | seeds | geo-mean L2RE | final cells | vs C3q [ratio > 1 = variant better, wins/n] | rescue kept"]
+    verdicts = ["## Automatic verdicts (pre-registered 2026-10-12)"]
+    groups = {"(a) components": [], "(b) settings": [], "(c) children per split": []}
+    for e in ["C1q", "C3q"] + list(ABLATIONS):
+        v = [robust(r) for r in rs if r["exp_id"] == e]
+        if not v:
+            continue
+        lv = [(r.get("grid") or {}).get("leaf_count") for r in rs if r["exp_id"] == e]
+        lv = [x for x in lv if x]
+        r, w, n = _paired(rs, "burgers", e, "C3q") if e != "C3q" else (None, 0, 0)
+        rv, _, _ = _paired(rs, "burgers", e, "C1q") if e != "C1q" else (1.0, 0, 0)
+        kept = math.log(rv) / math.log(rc) if rc and rc > 1 and rv else None
+        lines.append(f"{e} | {DESCRIPTIONS.get(e, '')} | {len(v)} | {np.exp(np.log(v).mean()):.3e} | {fmt(sum(lv) / len(lv) if lv else None, '.0f')} | "
+                     + (f"[{r:.2f}, {w}/{n}]" if r else "-") + f" | {fmt(kept, '.0%')}")
+        if e in ABLATIONS and r:
+            if 1 / r > 1.10 and (n - w) >= _need(n):
+                tag = "MATTERS (this change hurts)"
+            elif r > 1.10 and w >= _need(n):
+                tag = "BETTER than ours -> confirm on fresh seeds before claiming"
+            else:
+                tag = "no measurable effect"
+            g = "(c) children per split" if e.startswith("A_b") else ("(b) settings" if e in ("A_th1.5", "A_th3", "A_KG100", "A_KG2000", "A_skm") else "(a) components")
+            groups[g].append(f"{e} {r:.2f} ({w}/{n}) -> {tag}")
+    for g, items in groups.items():
+        if items:
+            verdicts.append(f"{g}:\n  " + "\n  ".join(items))
+    verdicts.append("Predictions registered before running: A_lit hurts (mass amplification compounds over 3 levels); A_b2t "
+                    "hurts (refines time, but the Burgers shock is a static line in x); A_b2x matches the quadtree with fewer "
+                    "cells; contact weights, persistence and the settings in (b) have no measurable effect at 5 seeds.")
+    return "\n".join(lines) + "\n\n" + "\n".join(verdicts)
+
+
+DIRECTION_PAIRS = {"D3q": ("C3q", "C1q", 0.25), "D3": ("E3", "E1", 1)}     # adaptive: (quadtree, fixed same start, factor)
+
+
+def direction_report(runs, settings=("burgers", "schrodinger")):
+    """Notebook 12 (rules fixed 2026-10-14, before any run): direction-adaptive splitting (D) vs the quadtree (Q) from
+    the same start, on l2re_med. Ratios > 1 = first-named better. Burgers seeds 2000-2009, Schrodinger 2000-2004.
+    R1 accuracy kept:  D vs Q paired geo-mean ratio >= 1/1.10 (D at most 10% worse), on every PDE and start.
+    R2 fewer cells:    cells added by refinement (final - start) of D <= 0.60 x those of Q, on every PDE and start.
+    R3 rescue kept:    D3q beats fixed same start (C1q) by > 1.10 with _need(n) wins, on every PDE.
+    BETTER:            D beats Q by > 1.10 with _need(n) wins (not predicted; would need fresh seeds to confirm).
+    ADOPT direction-adaptive splitting as the default iff R1, R2 and R3 all hold."""
+    import numpy as np
+    from .config import SETTINGS
+    parts = ["# Notebook 12: direction-adaptive splitting (D) vs quadtree 2x2 (Q)"]
+    verdicts = ["## Automatic verdicts (pre-registered 2026-10-14; ratio > 1 = first-named is better)"]
+    ok_all, complete = True, True
+    for s in settings:
+        rs = [r for r in runs if r["setting"] == s and r["seed"] >= 2000 and robust(r)]
+        nx, nt = SETTINGS[s]["grid_nx"], SETTINGS[s]["grid_nt"]
+        lines = [f"## {s}", "method | start | seeds | geo-mean L2RE | final cells | cells added | splits x / t / both "
+                 "| wall s | vs quadtree [ratio, wins/n]"]
+        for d, (q, fx, f) in DIRECTION_PAIRS.items():
+            start = max(1, int(nx * f)) * max(1, int(nt * f))
+            st = {}
+            for e in (fx, q, d):
+                rr = [r for r in rs if r["exp_id"] == e]
+                if not rr:
+                    continue
+                g = [r.get("grid") or {} for r in rr]
+                lv = [x.get("leaf_count") for x in g if x.get("leaf_count")]
+                sh = np.array([[x.get(k) or 0 for k in ("split_x", "split_t", "split_xt")] for x in g]).sum(0)
+                st[e] = dict(n=len(rr), gm=float(np.exp(np.mean(np.log([robust(r) for r in rr])))),
+                             cells=float(np.mean(lv)) if lv else None, wall=float(np.mean([r["wall_clock_s"] for r in rr])),
+                             shapes=sh if e == d and sh.sum() else None)
+                st[e]["added"] = st[e]["cells"] - start if st[e]["cells"] is not None else None
+                r_, w_, n_ = _paired(rs, s, e, q) if e != q else (None, 0, 0)
+                shp = "-" if st[e]["shapes"] is None else " / ".join(f"{v / sh.sum():.0%}" for v in sh)
+                lines.append(f"{e} | {max(1, int(nx * f))}x{max(1, int(nt * f))} | {len(rr)} | {st[e]['gm']:.3e} | "
+                             f"{fmt(st[e]['cells'], '.0f')} | {fmt(st[e]['added'], '.0f')} | {shp} | {st[e]['wall']:.0f} | "
+                             + (f"[{r_:.2f}, {w_}/{n_}]" if r_ else "-"))
+            if d not in st or q not in st:
+                verdicts.append(f"{s} {d}: incomplete"); complete = False
+                continue
+            r1, w1, n1 = _paired(rs, s, d, q)
+            R1 = r1 is not None and r1 >= 1 / 1.10
+            R2 = st[d]["added"] is not None and st[q]["added"] and st[d]["added"] <= 0.60 * st[q]["added"]
+            better = r1 is not None and r1 > 1.10 and w1 >= _need(n1)
+            verdicts.append(f"{s} {d} vs {q}: R1 {r1:.2f} ({w1}/{n1}) -> " + ("accuracy kept" if R1 else "WORSE by > 10%")
+                            + f"; R2 cells added {st[d]['added']:.0f} vs {st[q]['added']:.0f} "
+                            f"({st[d]['added'] / st[q]['added']:.2f}x) -> " + ("fewer cells" if R2 else "NOT <= 0.60x")
+                            + ("; BETTER than quadtree -> confirm on fresh seeds" if better else ""))
+            ok_all &= R1 and R2
+            if d == "D3q":
+                r3, w3, n3 = _paired(rs, s, d, fx)
+                R3 = r3 is not None and r3 > 1.10 and w3 >= _need(n3)
+                verdicts.append(f"{s} {d} vs fixed {fx}: R3 {fmt(r3, '.2f')} ({w3}/{n3}) -> " + ("coarse-grid rescue kept" if R3 else "rescue NOT kept"))
+                ok_all &= R3
+        parts.append("\n".join(lines))
+    verdicts.append("=> " + ("incomplete data" if not complete else
+                             "ADOPT direction-adaptive splitting (R1, R2, R3 hold)" if ok_all else "do NOT adopt (a rule failed)"))
+    verdicts.append("Predictions registered before running (from an offline check of the rule on the trained C3q models): "
+                    "Burgers splits mostly along x (>= 60% x-only, <= 5% t-only) and R1-R3 hold with roughly half the added "
+                    "cells; Schrodinger splits are mixed (about 60% x-only, 35% both), R1 and R3 hold, R2 is uncertain. "
+                    "Not predicted: an accuracy gain over the quadtree (A_b2x matched it with fewer cells on Burgers).")
+    parts.append("\n".join(verdicts))
+    return "\n\n".join(parts)
+
+
+def _subset(runs, s, seeds):
+    return [r for r in runs if r["setting"] == s and r["seed"] in set(seeds) and robust(r)]
+
+
+def _cells(runs, e, s, seeds):
+    import numpy as np
+    v = [(r.get("grid") or {}).get("leaf_count") for r in _subset(runs, s, seeds) if r["exp_id"] == e]
+    v = [x for x in v if x]
+    return float(np.mean(v)) if v else None
+
+
+def _pair_line(runs, s, a, b, seeds, metric="l2re_med"):
+    r, w, n = _paired(_subset(runs, s, seeds), s, a, b, metric)
+    return (r, w, n), (f"{fmt(r, '.3f')} ({w}/{n})" if r else "no common seeds")
+
+
+def confirm_report(runs):
+    """Notebook 13 (rules fixed 2026-10-14, after notebook 12 and before any notebook-13 run), Burgers, on l2re_med.
+    Ratios > 1 = first-named better. Fresh seeds 2010-2014 were never used for direction-adaptive runs.
+    C1 gain from the coarse start confirmed:   D3q vs C3q > 1.05 with >= 4/5 wins on seeds 2010-2014.
+    C2 gain at equal cell budget confirmed:    D3 vs E3 > 1.05 with >= 4/5 wins on seeds 2010-2014 (both hit the cap).
+    C3 ours beats the paper method (stretch):  D3q vs E1 > 1.10 with _need(n) wins over all seeds 2000-2014.
+    M1 merging + direction-adaptive keeps accuracy: D3m vs F3m >= 1/1.10 (seeds 2000-2004).
+    M2 ... with fewer cells: final cells of D3m <= 0.85 x F3m's."""
+    import numpy as np
+    s, fresh, old, allsd, mseeds = "burgers", range(2010, 2015), range(2000, 2010), range(2000, 2015), range(2000, 2005)
+    out = ["# Notebook 13: direction-adaptive splitting, fresh Burgers seeds + merging", "",
+           "comparison | seeds 2000-2009 (nb12) | fresh seeds 2010-2014 | pooled 2000-2014 | final cells (fresh)"]
+    res = {}
+    for a, b in (("D3q", "C3q"), ("D3", "E3"), ("D3q", "E1"), ("C3q", "E1"), ("D3", "E1"), ("D3q", "C1q")):
+        _, t_old = _pair_line(runs, s, a, b, old)
+        res[(a, b)], t_new = _pair_line(runs, s, a, b, fresh)
+        res[(a, b, "all")], t_all = _pair_line(runs, s, a, b, allsd)
+        out.append(f"{a} vs {b} | {t_old} | {t_new} | {t_all} | {fmt(_cells(runs, a, s, fresh), '.0f')} vs "
+                   f"{fmt(_cells(runs, b, s, fresh), '.0f')}")
+    (rm, wm, nm), t_m = _pair_line(runs, s, "D3m", "F3m", mseeds)
+    cm, cf = _cells(runs, "D3m", s, mseeds), _cells(runs, "F3m", s, mseeds)
+    out += ["", "merging (2x finer pre-split start, seeds 2000-2004) | ratio (wins) | final cells | splits / merges"]
+    for e in ("F3", "F3m", "D3m"):
+        g = [(r.get("grid") or {}) for r in _subset(runs, s, mseeds) if r["exp_id"] == e]
+        sm = (f"{np.mean([x.get('split_total') or 0 for x in g]):.0f} / {np.mean([x.get('merge_total') or 0 for x in g]):.0f}"
+              if g else "-")
+        rr = _pair_line(runs, s, e, "F3m", mseeds)[1] if e != "F3m" else "-"
+        out.append(f"{e} vs F3m | {rr} | {fmt(_cells(runs, e, s, mseeds), '.0f')} | {sm}")
+    v = ["", "## Automatic verdicts (pre-registered 2026-10-14; ratio > 1 = first-named is better)"]
+    ok = lambda t, thr, need: t[0] is not None and t[0] > thr and t[1] >= need
+    r1, r2, r3 = res[("D3q", "C3q")], res[("D3", "E3")], res[("D3q", "E1", "all")]
+    v.append(f"C1 D3q vs C3q fresh seeds: {fmt(r1[0], '.3f')} ({r1[1]}/{r1[2]}) -> "
+             + ("CONFIRMED (> 1.05, >= 4/5)" if r1[2] == 5 and ok(r1, 1.05, 4) else "not confirmed" if r1[2] == 5 else "incomplete"))
+    v.append(f"C2 D3 vs E3 fresh seeds (equal cell budget): {fmt(r2[0], '.3f')} ({r2[1]}/{r2[2]}) -> "
+             + ("CONFIRMED (> 1.05, >= 4/5)" if r2[2] == 5 and ok(r2, 1.05, 4) else "not confirmed" if r2[2] == 5 else "incomplete"))
+    v.append(f"C3 D3q vs paper DREIS E1, seeds 2000-2014: {fmt(r3[0], '.3f')} ({r3[1]}/{r3[2]}) -> "
+             + ("BETTER than the paper method" if ok(r3, 1.10, _need(r3[2])) else "not better (rule > 1.10 with "
+                f"{_need(r3[2])}/{r3[2]} wins)"))
+    if rm is None or cm is None or cf is None:
+        v.append("M1/M2 D3m vs F3m: incomplete")
+    else:
+        v.append(f"M1 D3m vs F3m: {rm:.3f} ({wm}/{nm}) -> " + ("accuracy kept" if rm >= 1 / 1.10 else "WORSE by > 10%"))
+        v.append(f"M2 final cells D3m {cm:.0f} vs F3m {cf:.0f} ({cm / cf:.2f}x) -> " + ("fewer cells (<= 0.85x)" if cm <= 0.85 * cf
+                                                                                         else "NOT <= 0.85x"))
+    v.append("Predictions registered before running: C1 and C2 hold (nb12: 1.096 and 1.094, 10/10 each) but the true gain "
+             "is likely smaller than on the selection seeds; C3 fails (nb12: 1.085, 6/10; seed spread of E1 is large); "
+             "M1 holds; M2 holds (F3m adds ~900 cells by ~300 2x2 splits, direction-adaptive splits add fewer).")
+    return "\n".join(out + v)
+
+
+def kdv_report(runs, seeds=range(2000, 2005)):
+    """Notebook 13b (rules fixed 2026-10-14, before any run): KdV from the 4x coarser start (9x7), on l2re_med.
+    K1 resolution matters here: paper grid E1 beats fixed 9x7 C1q by > 1.10 on all common seeds (E1 has 2000-2002).
+    K2 rescue: C3q (ours, quadtree) beats C1q by > 1.10 with >= 4/5 wins.
+    K3 direction-adaptive: D3q vs C3q >= 1/1.10 and D3q beats C1q by > 1.10 with >= 4/5 wins.
+    If K1 fails, KdV is insensitive to the grid at this scale and K2/K3 are reported as 'no harm' checks only."""
+    s = "kdv"
+    out = ["# Notebook 13b: KdV from the 4x coarser start (9x7 = 63 cells; paper grid 36x30 = 1,080)", "",
+           "method | seeds | geo-mean L2RE | final cells"]
+    import numpy as np
+    for e in ("C1q", "C3q", "D3q", "C1", "C3", "E1"):
+        rr = [r for r in _subset(runs, s, seeds) if r["exp_id"] == e]
+        if rr:
+            out.append(f"{e} | {len(rr)} | {np.exp(np.mean(np.log([robust(r) for r in rr]))):.3e} | "
+                       f"{fmt(_cells(runs, e, s, seeds), '.0f')}")
+    out += ["", "comparison | ratio (wins/n)"]
+    res = {}
+    for a, b in (("E1", "C1q"), ("C3q", "C1q"), ("D3q", "C3q"), ("D3q", "C1q"), ("C3q", "E1"), ("D3q", "E1")):
+        res[(a, b)], t = _pair_line(runs, s, a, b, seeds)
+        out.append(f"{a} vs {b} | {t}")
+    v = ["", "## Automatic verdicts (pre-registered 2026-10-14; ratio > 1 = first-named is better)"]
+    k1, k2, k3, k3b = res[("E1", "C1q")], res[("C3q", "C1q")], res[("D3q", "C3q")], res[("D3q", "C1q")]
+    if not (k1[2] and k2[2] == 5 and k3[2] == 5):
+        v.append("incomplete data")
+    else:
+        K1 = k1[0] > 1.10 and k1[1] == k1[2]
+        v.append(f"K1 E1 vs C1q: {k1[0]:.3f} ({k1[1]}/{k1[2]}) -> " + ("resolution matters" if K1 else
+                 "KdV NOT grid-sensitive at this scale (K2/K3 are no-harm checks only)"))
+        v.append(f"K2 C3q vs C1q: {k2[0]:.3f} ({k2[1]}/5) -> " + ("rescue" if k2[0] > 1.10 and k2[1] >= 4 else "no rescue"))
+        K3 = k3[0] >= 1 / 1.10 and k3b[0] is not None and k3b[0] > 1.10 and k3b[1] >= 4
+        v.append(f"K3 D3q vs C3q {k3[0]:.3f} ({k3[1]}/5), vs C1q {fmt(k3b[0], '.3f')} ({k3b[1]}/5) -> "
+                 + ("direction-adaptive rescue" if K3 else "not met"))
+    v.append("Predictions registered before running: K1 holds (the 2x coarser C1 was already 1.25x worse than E1 on "
+             "seeds 2000-2002); K2 uncertain (C3 vs C1 from the 2x coarser start was only 1.09, 2/3); K3: D3q within 10% "
+             "of C3q.")
+    return "\n".join(out + v)
+
+
+INVERSE_IDS = ("I0", "I1", "I1q", "I3q", "ID3q")
+
+
+def inverse_report(runs, seeds=range(2000, 2005)):
+    """Notebook 14 (rules fixed 2026-10-14, before any run): inverse Burgers (nu learned from 2,000 noisy observations).
+    Metrics (median of the last 20% of evaluations): u L2RE and the relative error of nu. Ratios > 1 = first better.
+    J1 DREIS helps the inverse problem: I1 vs uniform I0 > 1.10 with >= 4/5 wins (u and nu reported separately).
+    J2 coarse-start rescue: I3q vs fixed I1q > 1.10 with >= 4/5 wins (u and nu separately).
+    J3 parity with the paper grid: I3q vs I1 >= 1/1.10 on u and on nu.
+    Reported only: ID3q vs I3q."""
+    import numpy as np
+    s = "burgers"
+    rs = _subset(runs, s, seeds)
+    out = ["# Notebook 14: inverse Burgers (nu unknown; initial guess 0.05, true 0.01/pi = 3.183e-3)", "",
+           "method | seeds | geo-mean u L2RE | geo-mean |nu error| | median learned nu | final cells"]
+    for e in INVERSE_IDS:
+        rr = [r for r in rs if r["exp_id"] == e]
+        if rr:
+            pe = [robust(r, "param_err") for r in rr]
+            nu = [(r.get("inverse") or {}).get("final") for r in rr]
+            out.append(f"{e} | {len(rr)} | {np.exp(np.mean(np.log([robust(r) for r in rr]))):.3e} | "
+                       f"{np.exp(np.mean(np.log(np.maximum(pe, 1e-12)))):.2%} | {fmt(float(np.median(nu)), '.4e')} | "
+                       f"{fmt(_cells(runs, e, s, seeds), '.0f')}")
+    out += ["", "comparison | u L2RE ratio (wins) | nu error ratio (wins)"]
+    res = {}
+    for a, b in (("I1", "I0"), ("I3q", "I1q"), ("I3q", "I1"), ("ID3q", "I3q"), ("ID3q", "I1q"), ("I3q", "I0")):
+        res[(a, b, "u")], tu = _pair_line(runs, s, a, b, seeds)
+        res[(a, b, "nu")], tn = _pair_line(runs, s, a, b, seeds, "param_err")
+        out.append(f"{a} vs {b} | {tu} | {tn}")
+    v = ["", "## Automatic verdicts (pre-registered 2026-10-14; ratio > 1 = first-named is better)"]
+    full = all(res[(a, b, "u")][2] == 5 for a, b in (("I1", "I0"), ("I3q", "I1q"), ("I3q", "I1")))
+    if not full:
+        v.append("incomplete data")
+    else:
+        for lab, (a, b), txt in (("J1", ("I1", "I0"), "DREIS helps"), ("J2", ("I3q", "I1q"), "coarse-start rescue")):
+            for m in ("u", "nu"):
+                r_, w_, _ = res[(a, b, m)]
+                v.append(f"{lab}-{m} {a} vs {b}: {r_:.3f} ({w_}/5) -> " + (txt if r_ > 1.10 and w_ >= 4 else "not met"))
+        for m in ("u", "nu"):
+            r_, w_, _ = res[("I3q", "I1", m)]
+            v.append(f"J3-{m} I3q vs I1: {r_:.3f} ({w_}/5) -> " + ("parity kept" if r_ >= 1 / 1.10 else "WORSE by > 10%"))
+    v.append("Predictions registered before running: the observations carry the shock, so sampling matters less than in "
+             "the forward problem: J1-u holds but well below the forward 3.1x; J1-nu uncertain; J2-u holds, J2-nu "
+             "uncertain; J3 holds. Risk being tested: a wrong early nu spreads the residual and misleads the sampler. "
+             "CPU check (seed 2000, I1/I3q): nu fell from 0.05 to ~0.012 by step 6,000 together with the u error, so the nu "
+             "error mainly measures how sharply the shock is resolved; nu may not be fully identified by step 40,000.")
+    return "\n".join(out + v)
+
+
+
+def polish_report(runs, seeds=range(2000, 2005)):
+    """Notebook 14b (rules fixed 2026-10-15, before any run): L-BFGS polishing of the notebook-14 inverse runs.
+    X = Adam-only run (notebook 14), XL = the same run after L-BFGS on a fixed collocation set drawn from X's final
+    sampling distribution. Metrics as in notebook 14 (u L2RE, relative error of nu). Ratios > 1 = first-named better.
+    P1 polishing helps: XL vs X on the nu error > 1.10 with >= 4/5 wins, for every method.
+    P2 nu identified: geo-mean nu error <= 5% for both I1L (paper) and I3qL (ours).
+    J1L / J2L / J3L: notebook 14's J1-J3 repeated on the polished runs (same thresholds)."""
+    import numpy as np
+    s = "burgers"
+    rs = _subset(runs, s, seeds)
+    gm = lambda v: float(np.exp(np.mean(np.log(np.maximum(v, 1e-12))))) if v else None
+    out = ["# Notebook 14b: inverse Burgers after L-BFGS polishing (true nu = 3.183e-3)", "",
+           "method | seeds | u L2RE Adam -> +L-BFGS | nu error Adam -> +L-BFGS | median learned nu | L-BFGS iterations | stops"]
+    for e in INVERSE_IDS:
+        a = [r for r in rs if r["exp_id"] == e]
+        b = [r for r in rs if r["exp_id"] == e + "L"]
+        if not b:
+            continue
+        nu = [(r.get("inverse") or {}).get("final") for r in b]
+        it = [(r.get("polish") or {}).get("lbfgs_iters") or 0 for r in b]
+        stops = sorted({(r.get("polish") or {}).get("stop", "-") for r in b})
+        out.append(f"{e}L | {len(b)} | {fmt(gm([robust(r) for r in a]))} -> {fmt(gm([robust(r) for r in b]))} | "
+                   f"{fmt(gm([robust(r, 'param_err') for r in a]), '.2%')} -> {fmt(gm([robust(r, 'param_err') for r in b]), '.2%')} | "
+                   f"{fmt(float(np.median(nu)), '.4e')} | {np.mean(it):.0f} | {'; '.join(stops)}")
+    out += ["", "comparison | u L2RE ratio (wins) | nu error ratio (wins)"]
+    res = {}
+    pairs = [(e + "L", e) for e in INVERSE_IDS] + [("I1L", "I0L"), ("I3qL", "I1qL"), ("I3qL", "I1L"), ("ID3qL", "I3qL")]
+    for a, b in pairs:
+        res[(a, b, "u")], tu = _pair_line(runs, s, a, b, seeds)
+        res[(a, b, "nu")], tn = _pair_line(runs, s, a, b, seeds, "param_err")
+        out.append(f"{a} vs {b} | {tu} | {tn}")
+    v = ["", "## Automatic verdicts (pre-registered 2026-10-15; ratio > 1 = first-named is better)"]
+    if not all(res[(a, b, "u")][2] == 5 for a, b in pairs):
+        v.append("incomplete data")
+    else:
+        p1 = [(e, res[(e + "L", e, "nu")]) for e in INVERSE_IDS]
+        ok1 = all(r_[0] > 1.10 and r_[1] >= 4 for _, r_ in p1)
+        v.append("P1 polishing reduces the nu error: " + ", ".join(f"{e} {r_[0]:.2f} ({r_[1]}/5)" for e, r_ in p1)
+                 + (" -> holds for every method" if ok1 else " -> NOT for every method"))
+        e1, e3 = (gm([robust(r, "param_err") for r in rs if r["exp_id"] == x]) for x in ("I1L", "I3qL"))
+        v.append(f"P2 nu identified (<= 5%): paper I1L {e1:.2%}, ours I3qL {e3:.2%} -> "
+                 + ("IDENTIFIED" if max(e1, e3) <= 0.05 else "not identified to 5%"))
+        for lab, (a, b), txt in (("J1L", ("I1L", "I0L"), "DREIS helps"), ("J2L", ("I3qL", "I1qL"), "coarse-start rescue")):
+            for m in ("u", "nu"):
+                r_, w_, _ = res[(a, b, m)]
+                v.append(f"{lab}-{m} {a} vs {b}: {r_:.3f} ({w_}/5) -> " + (txt if r_ > 1.10 and w_ >= 4 else "not met"))
+        for m in ("u", "nu"):
+            r_, w_, _ = res[("I3qL", "I1L", m)]
+            v.append(f"J3L-{m} I3qL vs I1L: {r_:.3f} ({w_}/5) -> " + ("parity kept" if r_ >= 1 / 1.10 else "WORSE by > 10%"))
+    v.append("Predictions registered before running: P1 holds (CPU check, seed 2000, I1: nu error 47% -> 21% and u L2RE "
+             "2.07e-2 -> 1.06e-2 in the first 250 L-BFGS iterations; after 1,000: I1 5%, I3q 4%, u L2RE 2.5e-3, data loss "
+             "at the noise level, still falling); P2 likely holds; the polished runs share the optimiser and "
+             "differ only in where the fixed residual points lie, so the gaps between samplers shrink: J1L and J2L "
+             "uncertain, J3L holds.")
+    return "\n".join(out + v)
+
+
+def sensitivity_report(runs, seeds=range(2010, 2015)):
+    """Notebook 15 (rules fixed 2026-10-17, before any run): one-at-a-time sensitivity of the untuned defaults on C3q
+    (Burgers from 6x6, seeds 2010-2014; C3q itself from notebook 11). Ratio = l2re_med(variant) / l2re_med(C3q) inverted
+    as usual: > 1 means the VARIANT is better.
+    INSENSITIVE: ratio within [1/1.10, 1.10].   MATTERS: ratio < 1/1.10 with >= 4/5 losses (the default is better).
+    BETTER: ratio > 1.10 with >= 4/5 wins (the default could be improved; would need fresh seeds before adopting).
+    Otherwise: 'unclear' (outside 10% but not consistent across seeds)."""
+    from .experiments import SENSITIVITY
+    s = "burgers"
+    rs = _subset(runs, s, seeds)
+    out = ["# Notebook 15: sensitivity of the untuned settings (C3q, Burgers from 6x6, seeds 2010-2014)", "",
+           "variant | setting changed | ratio vs default (wins/n) | verdict"]
+    base = {r["seed"]: r for r in rs if r["exp_id"] == "C3q"}
+    counts, done = {}, 0
+    for e, ovr in SENSITIVITY.items():
+        changed = ", ".join(f"{k} {v}" for k, v in ovr.items() if _c3q_default(k) != v)
+        r_, w_, n_ = _paired(rs, s, e, "C3q")
+        if not n_:
+            out.append(f"{e} | {changed} | no runs | -")
+            continue
+        done += n_ == len(base) == len(list(seeds))
+        if 1 / 1.10 <= r_ <= 1.10:
+            v = "insensitive"
+        elif r_ < 1 / 1.10 and n_ - w_ >= _need(n_):
+            v = "MATTERS (default better)"
+        elif r_ > 1.10 and w_ >= _need(n_):
+            v = "BETTER than default (confirm on fresh seeds)"
+        else:
+            v = "unclear (outside 10%, not consistent)"
+        counts[v] = counts.get(v, 0) + 1
+        out.append(f"{e} | {changed} | {r_:.3f} ({w_}/{n_}) | {v}")
+    out += ["", "## Automatic verdicts (pre-registered 2026-10-17; ratio > 1 = variant better)"]
+    if done < len(SENSITIVITY):
+        out.append(f"incomplete data ({done}/{len(SENSITIVITY)} variants complete)")
+    out.append("summary: " + ", ".join(f"{k}: {v}" for k, v in sorted(counts.items())))
+    out.append("Predictions registered before running: most variants are insensitive (within 10%); the batch size and the "
+               "IC/BC weights are the most likely to matter (they change the loss itself, not only the sampler); no variant "
+               "is BETTER by > 10% on 4/5 seeds.")
+    return "\n".join(out)
+
+
+def _c3q_default(key):
+    from .config import RunConfig
+    from .experiments import EXPERIMENTS
+    return EXPERIMENTS["C3q"].get(key, getattr(RunConfig(), key, None))
+
+
+def hardware_report(runs, seeds=range(2000, 2005)):
+    """Notebook 16 (rules fixed 2026-10-17, before any run): the same C1q/C3q Burgers runs (seeds 2000-2004) repeated on
+    other hardware (exp IDs HW<tag>_C1q / HW<tag>_C3q); the originals all ran on Tesla T4.
+    HW1 same GPU type (tag T4): every repeated run is bit-identical to the original (same final and median L2RE).
+    HW2 other GPU type: per-run difference |error(HW) / error(T4) - 1| reported (median, max); no pass/fail.
+    HW3 conclusion stable: on the new hardware C3q beats C1q by > 1.10 with >= 4/5 wins (on T4: 1.69x, 10/10 seeds)."""
+    import numpy as np
+    s = "burgers"
+    rs = _subset(runs, s, seeds)
+    tags = sorted({r["exp_id"][2:].split("_")[0] for r in rs if r["exp_id"].startswith("HW")})
+    out = ["# Notebook 16: hardware check (originals: Tesla T4)"]
+    if not tags:
+        return "\n".join(out + ["no hardware-check runs found"])
+    v = ["", "## Automatic verdicts (pre-registered 2026-10-17)"]
+    for tag in tags:
+        out += ["", f"## {tag}", "run | seed | L2RE on T4 | L2RE on " + tag + " | ratio | identical? | wall s T4 -> " + tag]
+        diffs, ident, n = [], 0, 0
+        for e in ("C1q", "C3q"):
+            orig = {r["seed"]: r for r in rs if r["exp_id"] == e}
+            new = {r["seed"]: r for r in rs if r["exp_id"] == f"HW{tag}_{e}"}
+            for sd in sorted(set(orig) & set(new)):
+                a, b = orig[sd], new[sd]
+                same = a["final"]["l2re"] == b["final"]["l2re"] and robust(a) == robust(b)
+                ratio = robust(b) / robust(a)
+                diffs.append(abs(ratio - 1)); ident += same; n += 1
+                out.append(f"{e} | {sd} | {robust(a):.4e} | {robust(b):.4e} | {ratio:.4f} | {'yes' if same else 'no'} | "
+                           f"{a['wall_clock_s']:.0f} -> {b['wall_clock_s']:.0f}")
+        r3, w3, n3 = _paired(rs, s, f"HW{tag}_C3q", f"HW{tag}_C1q")
+        rt, wt, nt = _paired(rs, s, "C3q", "C1q")
+        out.append(f"C3q vs C1q on {tag}: {fmt(r3, '.3f')} ({w3}/{n3}); on T4, same seeds: {fmt(rt, '.3f')} ({wt}/{nt})")
+        if n < 2 * len(list(seeds)):
+            v.append(f"{tag}: incomplete data ({n}/{2 * len(list(seeds))} runs)")
+            continue
+        if tag == "T4":
+            v.append(f"HW1 T4 repeat: {ident}/{n} runs bit-identical -> " + ("REPRODUCED EXACTLY" if ident == n else "NOT all identical"))
+        else:
+            v.append(f"HW2 {tag} vs T4: {ident}/{n} identical; per-run difference median {np.median(diffs):.1%}, max {max(diffs):.1%}")
+        v.append(f"HW3 conclusion on {tag}: C3q vs C1q {r3:.3f} ({w3}/{n3}) -> "
+                 + ("coarse-start rescue HOLDS" if r3 > 1.10 and w3 >= _need(n3) else "NOT reproduced"))
+    v.append("Predictions registered before running: a T4 repeat is bit-identical (HW1); on a P100 no run is bit-identical, "
+             "with per-run differences of a few percent up to about 25% (seed-like scatter, HW2); the rescue holds on every "
+             "GPU (HW3).")
+    return "\n".join(out + v)

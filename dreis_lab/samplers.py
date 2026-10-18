@@ -1,0 +1,300 @@
+"""Collocation samplers: uniform, and the regional DREIS / DG-DREIS sampler.
+
+RegionalSampler implements blocks A (energy refresh), B (grid decision) and C (sampling)
+of docs/ARCHITECTURE.md. The paper's method and ours differ only through the switches
+`weighting`, `adjacency`, `split_mass`, `dynamic`, `s_kappa`.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import scipy.sparse as sp
+
+from .grid import Grid
+
+
+def _rngs(seed: int, n: int):
+    return [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(n)]
+
+
+class UniformSampler:
+    name = "uniform"
+
+    def __init__(self, cfg, n_pool, seed):
+        self.cfg, self.N = cfg, n_pool
+        (self.rng,) = _rngs(seed, 1)
+
+    def refresh(self, step, residual_fn):
+        return 0
+
+    def grid_event(self, step):
+        return {}
+
+    def sample(self, B, step):
+        return self.rng.integers(0, self.N, B), np.ones(B)
+
+    def diagnostics(self):
+        return {}
+
+    def state_dict(self):
+        return {"rng": self.rng.bit_generator.state}
+
+    def load_state_dict(self, s):
+        self.rng.bit_generator.state = s["rng"]
+
+
+class RegionalSampler:
+    name = "regional"
+
+    def __init__(self, cfg, grid: Grid, seed):
+        self.cfg, self.grid = cfg, grid
+        self.N = len(grid.pts)
+        assert (grid.n > 0).all(), "empty cell in initial grid: increase n_pool"
+        self.rng_select, self.rng_probe, self.rng_batch = _rngs(seed, 3)
+        self.R0 = grid.L
+        self.L_max = int(math.floor(cfg.L_max_factor * self.R0))
+        self.E = np.ones(grid.L)
+        self.p = self.mass_w()
+        self.pi = np.zeros(grid.L, int)
+        self.pim = np.zeros(grid.L, int)          # merge persistence
+        self.counts = np.zeros(grid.L)
+        self.n_splits = 0
+        self.n_merges = 0
+        self.reuse_idx = np.zeros(0, int)
+        self.adaptive = cfg.split_dir == "adaptive"
+        self.n_shape = np.zeros(3, int)            # adaptive splits chosen: x only, t only, both
+        self._reset_dir()
+
+    # ------------------------------------------------------------------ helpers
+    def mass_w(self):
+        if self.cfg.weighting == "area":
+            return self.grid.area / self.grid.area.sum()
+        return np.full(self.grid.L, 1.0 / self.grid.L)
+
+    def tau(self, step):
+        c = self.cfg
+        return c.tau_max * min(1.0, step / c.tau_warmup) if c.tau_warmup > 0 else c.tau_max
+
+    # ------------------------------------------------------------------ A. energy refresh
+    def select_regions(self):
+        c, L = self.cfg, self.grid.L
+        sigma = (1 - c.xi) * self.p + c.xi * self.mass_w()
+        k = min(c.B_R, L)
+        keys = np.log(np.maximum(sigma, 1e-300)) + self.rng_select.gumbel(size=L)   # Gumbel-top-k
+        return np.sort(np.argpartition(-keys, k - 1)[:k])
+
+    def allocate(self, S):
+        base = min(self.cfg.min_probe, self.cfg.B_P // max(1, len(S)))
+        budget = self.cfg.B_P - base * len(S)
+        g = self.p[S] * np.sqrt(self.grid.n[S])
+        raw = budget * g / g.sum()
+        m = np.floor(raw).astype(int)
+        rem = budget - m.sum()
+        if rem > 0:
+            m[np.argsort(-(raw - m))[:rem]] += 1
+        return m + base
+
+    def refresh(self, step, residual_fn):
+        """One DREIS refresh. residual_fn(idx) -> (rho2, curv2 or None) as numpy arrays."""
+        c = self.cfg
+        S = self.select_regions()
+        m = self.allocate(S)
+        S, m = S[m > 0], m[m > 0]
+        reg = np.repeat(S, m)
+        idx = self.grid.sample_in(reg, self.rng_probe.random(len(reg)))
+        rho2, curv2 = residual_fn(idx)
+        score = np.log1p(rho2)
+        if c.lambda_c > 0 and curv2 is not None:
+            score = score + c.lambda_c * np.log1p(curv2)
+        pos = np.repeat(np.arange(len(S)), m)
+        Ehat = np.maximum(np.bincount(pos, weights=score, minlength=len(S)) / m, c.E_min)
+        self.update(S, Ehat)
+        if self.adaptive:
+            self._accumulate(idx, reg, score)
+        if c.reuse_frac > 0:   # keep the highest-residual probe points for the next batch
+            k = int(round(c.reuse_frac * c.batch_size))
+            ranked = idx[np.argsort(-rho2, kind="stable")]
+            _, first = np.unique(ranked, return_index=True)      # drop duplicate probe points, keep best rank
+            self.reuse_idx = ranked[np.sort(first)][:k]
+        return len(idx)
+
+    def update(self, S, Ehat):
+        """Eq. 4 with (contact-weighted) neighbour fallback, then C6-C8 / Eq. 5."""
+        c, A = self.cfg, self.grid.A
+        deg = np.asarray(A.sum(axis=1)).ravel()
+        nbr = np.where(deg > 0, (A @ self.E) / np.maximum(deg, 1e-300), self.E)
+        tgt = nbr
+        tgt[S] = Ehat
+        self.E = c.beta_E * self.E + (1 - c.beta_E) * tgt
+        w = self.mass_w()
+        pt = w * (self.E + c.eps) ** c.alpha
+        pt /= pt.sum()
+        dens = pt / w
+        shift = self.E.min() if c.s_kappa > 0 else self.E.max()
+        g = np.exp(-c.s_kappa * c.kappa * (self.E - shift))   # W_rr' ∝ c_rr' exp(-s κ E_r')
+        M = A + sp.identity(self.grid.L, format="csr")
+        pb = w * (M @ (g * dens)) / (M @ g)
+        pb /= pb.sum()
+        p = (1 - c.eta) * (c.beta_p * self.p + (1 - c.beta_p) * ((1 - c.gamma) * pt + c.gamma * pb)) + c.eta * w
+        self.p = p / p.sum()
+
+    # ------------------------------------------------------------------ B. grid decision
+    def grid_event(self, step):
+        c = self.cfg
+        if not c.dynamic or step % c.K_G != 0 or math.isinf(c.theta_split):
+            return {}
+        if step < c.k_warm:
+            self._reset_dir()
+            return {}
+        w = self.mass_w()
+        S = self.E / ((w * self.E).sum() + c.eps)
+        hot = S > c.theta_split
+        self.pi = np.where(hot, self.pi + 1, 0)
+        g = self.grid
+        room = ((g.lx < c.D_max) | (g.lt < c.D_max)) if self.adaptive else (g.depth < c.D_max)
+        elig = np.nonzero(hot & (self.pi >= c.P_split) & room & g.splittable)[0]
+        chosen, kxs, kts, L = [], [], [], g.L
+        for r in elig[np.argsort(-S[elig], kind="stable")]:
+            kx, kt = self.split_shape(r) if self.adaptive else (c.split_kx, c.split_kt)
+            if kx * kt == 1:                       # the informative direction is already at full depth
+                continue
+            if L + kx * kt - 1 > self.L_max:
+                break
+            if g.child_counts(r, kx, kt).min() < c.n_child:
+                g.splittable[r] = False
+                continue
+            chosen.append(r); kxs.append(kx); kts.append(kt)
+            L += kx * kt - 1
+        if chosen:
+            old_area, old_n = g.area.copy(), g.n.copy()
+            src = g.split(chosen, kxs, kts)
+            child = np.arange(g.L) >= g.L - int(np.dot(kxs, kts))
+            ratio = np.ones(g.L)
+            if c.split_mass == "count":
+                ratio[child] = g.n[child] / old_n[src[child]]
+            else:
+                ratio[child] = g.area[child] / old_area[src[child]]
+            self.E = self.E[src]
+            self.p = self.p[src] * ratio
+            self.p /= self.p.sum()
+            self.pi = np.where(child, 0, self.pi[src])
+            self.pim = np.where(child, 0, self.pim[src])
+            self.counts = np.zeros(g.L)
+            self.n_splits += len(chosen)
+            if self.adaptive:
+                for kx, kt in zip(kxs, kts):
+                    self.n_shape[0 if kt == 1 else 1 if kx == 1 else 2] += 1
+        n_merge = self._merge_phase() if c.merge else 0
+        if self.adaptive:
+            self._reset_dir()
+        return {"n_split": len(chosen), "n_merge": n_merge}
+
+    # ------------------------------------------------------------------ direction-adaptive splitting ([OURS], nb 12)
+    def _reset_dir(self):
+        """Probe-score accumulators per leaf, collected between two grid events: [leaf, axis (x, t), strip]."""
+        if self.adaptive:
+            self.acc_s = np.zeros((self.grid.L, 2, self.cfg.dir_bins))
+            self.acc_n = np.zeros((self.grid.L, 2, self.cfg.dir_bins))
+
+    def _accumulate(self, idx, reg, score):
+        g, nb = self.grid, self.cfg.dir_bins
+        p = g.pts[idx]
+        bx = np.clip(((p[:, 0] - g.x0[reg]) / (g.x1[reg] - g.x0[reg]) * nb).astype(int), 0, nb - 1)
+        bt = np.clip(((p[:, 1] - g.t0[reg]) / (g.t1[reg] - g.t0[reg]) * nb).astype(int), 0, nb - 1)
+        size = g.L * 2 * nb
+        for axis, b in ((0, bx), (1, bt)):
+            flat = (reg * 2 + axis) * nb + b
+            self.acc_s += np.bincount(flat, weights=score, minlength=size).reshape(g.L, 2, nb)
+            self.acc_n += np.bincount(flat, minlength=size).reshape(g.L, 2, nb)
+
+    def split_shape(self, r):
+        """(kx, kt) for hot leaf r. The probe scores of r are binned into strips along x and along t; the
+        between-strip variance V_d measures how much the residual changes along axis d. Halve along every axis
+        with V_d >= dir_rho * max(V_x, V_t) that still has refinement depth left; (1, 1) = do not split.
+        Without enough probe points the rule falls back to the quadtree 2 x 2."""
+        c, g = self.cfg, self.grid
+        room = (g.lx[r] < c.D_max, g.lt[r] < c.D_max)
+        n, s = self.acc_n[r], self.acc_s[r]
+        tot = n[0].sum()
+        if tot < c.dir_min:
+            V = np.zeros(2)
+        else:
+            mu = s[0].sum() / tot
+            V = (n * (s / np.maximum(n, 1) - mu) ** 2).sum(1) / tot
+        use = V >= c.dir_rho * V.max()
+        return (2 if use[0] and room[0] else 1), (2 if use[1] and room[1] else 1)
+
+    def _merge_phase(self):
+        """Coarsens sibling groups whose leaves have all stayed easy (S < theta_merge) for P_merge events."""
+        c = self.cfg
+        w = self.mass_w()
+        S = self.E / ((w * self.E).sum() + c.eps)
+        self.pim = np.where(S < c.theta_merge, self.pim + 1, 0)
+        groups = [g for g in self.grid.sibling_groups().values() if (self.pim[g] >= c.P_merge).all()]
+        if not groups:
+            return 0
+        a = self.grid.area
+        E_new = [float((a[g] * self.E[g]).sum() / a[g].sum()) for g in groups]
+        p_new = [float(self.p[g].sum()) for g in groups]
+        keep, groups = self.grid.merge(groups)
+        self.E = np.concatenate([self.E[keep], E_new])
+        self.p = np.concatenate([self.p[keep], p_new])
+        self.p /= self.p.sum()
+        self.pi = np.concatenate([self.pi[keep], np.zeros(len(groups), int)])
+        self.pim = np.concatenate([self.pim[keep], np.zeros(len(groups), int)])
+        self.counts = np.zeros(self.grid.L)
+        self.n_merges += len(groups)
+        return len(groups)
+
+    # ------------------------------------------------------------------ C. sampling
+    def sample(self, B, step):
+        k = min(len(self.reuse_idx), B) if self.cfg.reuse_frac > 0 else 0
+        r = self.rng_batch.choice(self.grid.L, size=B - k, p=self.p)
+        idx = self.grid.sample_in(r, self.rng_batch.random(B - k))
+        np.add.at(self.counts, r, 1)
+        q = self.p[r] / self.grid.n[r]
+        w = (self.N * q + self.cfg.eps) ** (-self.tau(step))
+        w = w / w.mean()
+        if k:   # reused high-residual probe points: deliberate emphasis, weight = batch-mean weight (1)
+            idx = np.concatenate([idx, self.reuse_idx[:k]])
+            w = np.concatenate([w, np.ones(k)])
+        return idx, w
+
+    # ------------------------------------------------------------------ diagnostics / state
+    def diagnostics(self):
+        g, p = self.grid, self.p
+        top = np.argsort(-self.E)[: max(1, int(math.ceil(0.1 * g.L)))]
+        rps = float(np.corrcoef(p, self.counts)[0, 1]) if self.counts.sum() > 0 and p.std() > 0 else float("nan")
+        self.counts = np.zeros(g.L)
+        extra = dict(split_x=int(self.n_shape[0]), split_t=int(self.n_shape[1]), split_xt=int(self.n_shape[2]),
+                     max_lx=int(g.lx.max()), max_lt=int(g.lt.max())) if self.adaptive else {}
+        return dict(**extra, leaf_count=g.L, max_depth=int(g.depth.max()), split_total=self.n_splits, merge_total=self.n_merges,
+                    refined_area_frac=float(g.area[g.depth > 0].sum()),
+                    mass_refined=float(p[g.depth > 0].sum()),
+                    entropy_p=float(-(p * np.log(p + 1e-300)).sum()), top10_share=float(p[top].sum()),
+                    r_pS=rps, mean_E=float(self.E.mean()), max_E=float(self.E.max()))
+
+    def snapshot(self):
+        g = self.grid
+        return dict(x0=g.x0, x1=g.x1, t0=g.t0, t1=g.t1, depth=g.depth, lx=g.lx, lt=g.lt, n=g.n, E=self.E, p=self.p)
+
+    def state_dict(self):
+        return dict(E=self.E, p=self.p, pi=self.pi, pim=self.pim, n_splits=self.n_splits, n_merges=self.n_merges,
+                    reuse_idx=self.reuse_idx, grid=self.grid.state_dict(), n_shape=self.n_shape,
+                    acc=(np.stack([self.acc_s, self.acc_n]) if self.adaptive else None),
+                    rng=[r.bit_generator.state for r in (self.rng_select, self.rng_probe, self.rng_batch)])
+
+    def load_state_dict(self, s):
+        self.grid.load_state_dict(s["grid"])
+        self.E, self.p, self.pi = (np.asarray(s[k]).copy() for k in ("E", "p", "pi"))
+        self.n_splits = int(s["n_splits"])
+        self.pim = np.asarray(s.get("pim", np.zeros(self.grid.L, int))).copy()
+        self.n_merges = int(s.get("n_merges", 0))
+        self.reuse_idx = np.asarray(s.get("reuse_idx", np.zeros(0, int)), int).copy()
+        self.counts = np.zeros(self.grid.L)
+        self.n_shape = np.asarray(s.get("n_shape", np.zeros(3, int)), int).copy()
+        if self.adaptive:
+            self.acc_s, self.acc_n = (np.asarray(a).copy() for a in s["acc"])
+        for r, st in zip((self.rng_select, self.rng_probe, self.rng_batch), s["rng"]):
+            r.bit_generator.state = st

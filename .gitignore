@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+dist/
+build/
+
+# Node (report builder dependencies; reinstall with `npm install` in report_build/)
+report_build/node_modules/
+
+# Training outputs: large, kept locally and in the Kaggle notebook outputs
+results/
+*.pt
+*.pth
+
+# Generated Kaggle upload bundles (rebuild with scripts/make_bundles.sh)
+kaggle/*.zip
+
+# Third-party papers and downloaded copies (copyright of their authors): cited in README instead
+/*.pdf
+
+# Editor / OS / office temporary files
+~$*
+.~lock.*#
+*.swp
+.DS_Store

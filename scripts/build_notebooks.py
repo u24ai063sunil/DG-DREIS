@@ -1,0 +1,882 @@
+"""Generates the Kaggle driver notebooks in notebooks/."""
+import os
+import nbformat as nbf
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NB = os.path.join(HERE, "..", "notebooks")
+
+SETUP = r'''# --- locate code + data (Kaggle datasets, or the local project when run on the laptop)
+import glob, json, os, shutil, subprocess, sys, time
+hits = glob.glob('/kaggle/input/**/dreis_lab/__init__.py', recursive=True)
+if hits:
+    CODE_SRC = os.path.dirname(os.path.dirname(hits[0]))
+    DATA = os.path.dirname(glob.glob('/kaggle/input/**/burgers_shock.mat', recursive=True)[0])
+    WORK = '/kaggle/working'
+    CODE = os.path.join(WORK, 'code')
+    shutil.copytree(CODE_SRC, CODE, dirs_exist_ok=True)
+else:                                   # local run from notebooks/
+    CODE = os.path.abspath('..'); DATA = os.path.join(CODE, 'data'); WORK = os.path.join(CODE, 'results')
+sys.path.insert(0, CODE)
+os.environ['PYTHONPATH'] = CODE + os.pathsep + os.environ.get('PYTHONPATH', '')
+os.environ['DREIS_DATA'] = DATA
+os.makedirs(WORK, exist_ok=True); os.chdir(WORK)
+QUICK = os.environ.get('DREIS_QUICK') == '1'      # tiny sizes for local notebook testing
+import dreis_lab, torch
+print('dreis_lab', dreis_lab.__version__, '| code', CODE, '| data', DATA, '| work', WORK)
+REQUIRED = '__REQ__'
+assert tuple(map(int, dreis_lab.__version__.split('.'))) >= tuple(map(int, REQUIRED.split('.'))), (
+    f'dreis-lab-code is version {dreis_lab.__version__}, this notebook needs >= {REQUIRED}: '
+    'upload the latest kaggle/dreis-lab-code.zip as a New Version and select it in the Input panel')'''
+SETUP = SETUP.replace('__REQ__', open(os.path.join(HERE, '..', 'dreis_lab', '__init__.py')).read().split('"')[1])
+
+
+def md(s):
+    return nbf.v4.new_markdown_cell(s)
+
+
+def code(s):
+    return nbf.v4.new_code_cell(s)
+
+
+def write(name, cells):
+    nb = nbf.v4.new_notebook()
+    nb.cells = cells
+    nb.metadata = {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
+                   "language_info": {"name": "python"}}
+    os.makedirs(NB, exist_ok=True)
+    nbf.write(nb, os.path.join(NB, name))
+    print("wrote", name)
+
+
+QUICK_OVR = "dict(iterations=60, eval_every=30, ckpt_every=30, snapshot_every=30, batch_size=128, n_ic=32, n_bc=32, depth=2, width=16, n_pool=40_000, B_R=50, B_P=200)"
+
+RESTORE = r'''# --- resume support: copy runs from previous versions of this notebook attached as inputs
+from dreis_lab.runner import restore_from_inputs
+if WORK.startswith('/kaggle'):
+    restore_from_inputs(os.path.join(WORK, 'results', 'v2'))   # all protocol-v2 notebooks read from results/v2'''
+
+write("00_setup.ipynb", [
+    md("""# 00 — Setup, tests and GPU benchmark (Phase P1)
+
+**Before running:** *Add Input* → attach the datasets **dreis-lab-code** and **dreis-lab-data**.
+*Settings* → **Accelerator: GPU T4 ×2**. Internet is not needed.
+
+Run with **Save Version → Save & Run All (Commit)** (about 15–25 min). When it finishes, open the
+version's log and paste everything between `=== REPORT START ===` and `=== REPORT END ===` into the chat."""),
+    code(SETUP),
+    md("## 1. Environment"),
+    code(r'''env = dict(python=sys.version.split()[0], torch=torch.__version__, cuda=torch.version.cuda,
+           gpus=[torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())],
+           cpu_count=os.cpu_count())
+print(json.dumps(env, indent=1))
+if torch.cuda.is_available():
+    print(subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total,driver_version', '--format=csv'],
+                         capture_output=True, text=True).stdout)'''),
+    md("## 2. Unit tests (CPU, ~30 s)"),
+    code(r'''r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-m', 'not slow', '--color=no', '-p', 'no:cacheprovider', os.path.join(CODE, 'tests')],
+                   capture_output=True, text=True, cwd=CODE)
+tests_summary = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-2000:]
+print(r.stdout[-3000:] if r.returncode else tests_summary)'''),
+    md("## 3. Seconds per step, one process per GPU (all settings × E0/E1/E3)"),
+    code(r'''from dreis_lab.bench import MAIN_SETTINGS, bench, bench_concurrency, estimate_budget
+dev = 'cuda:0' if torch.cuda.is_available() else 'cpu'
+steps = 20 if QUICK else 300
+bench(['burgers'], exps=('E1',), steps=20, data_dir=DATA, device=dev)          # warm-up (CUDA init)
+t0 = time.time()
+sps = bench(MAIN_SETTINGS if not QUICK else ['burgers'], steps=steps, data_dir=DATA, device=dev)
+print(json.dumps(sps, indent=1), f'\n{time.time() - t0:.0f}s')'''),
+    md("## 4. Concurrency: throughput with n runs sharing one GPU"),
+    code(r'''conc = bench_concurrency((1, 2) if QUICK else (1, 2, 3, 4), steps=20 if QUICK else 400, data_dir=DATA, device=dev)
+print(json.dumps(conc, indent=1))
+best_n = max(conc, key=lambda n: conc[n]['throughput_steps_per_s'])
+speedup = conc[best_n]['throughput_steps_per_s'] / conc[1]['throughput_steps_per_s']
+print('best workers per GPU:', best_n, ' speedup:', round(speedup, 2))'''),
+    md("## 5. Compute budget for the whole plan"),
+    code(r'''n_dev = max(1, torch.cuda.device_count())
+budget = estimate_budget(sps, speedup=speedup, n_devices=n_dev)
+print(json.dumps(budget, indent=1))'''),
+    md("## 6. REPORT (paste this block into the chat)"),
+    code(r'''rep = dict(env=env, tests=tests_summary, s_per_step=sps, concurrency=conc, best_workers_per_gpu=best_n,
+           speedup=round(speedup, 2), budget=budget)
+json.dump(rep, open(os.path.join(WORK, 'p1_report.json'), 'w'), indent=1)
+print('=== REPORT START ===')
+print(json.dumps(rep, indent=1))
+print('=== REPORT END ===')'''),
+])
+
+
+write("02_baseline.ipynb", [
+    md("""# 02 — Reproduce the DREIS paper (Phase P3)
+
+Runs **E0 Uniform**, **E1 DREIS (K=1)** and **E12a DREIS (K=20)** on all six settings, seed 2000, with the
+default values (18 runs, about 2 h on GPU T4 ×2). Then compares against the paper's Tables 2–5.
+
+**Inputs:** dreis-lab-code (latest version), dreis-lab-data. **Accelerator:** GPU T4 ×2.
+Run with **Save Version → Save & Run All (Commit)**.
+
+**If the session stops early:** open this notebook again → *Add Input* → *Your Work / Notebook Output* →
+attach the previous version of this notebook → Save & Run All again. Finished runs are skipped and
+unfinished ones resume from their last checkpoint.
+
+**When it finishes:** paste the REPORT block into the chat, and download `results_P3.zip` from the
+Output tab into `~/Desktop/ML_Project/results/`."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.bench import MAIN_SETTINGS
+from dreis_lab.runner import run_batch, report, export_results
+EXPS = ['E0', 'E1', 'E12a']
+SETTINGS = ['burgers'] if QUICK else MAIN_SETTINGS
+SEEDS = [2000]
+OVR = dict(data_dir=DATA, out_dir=os.path.join(WORK, 'results'))
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''')
+t0 = time.time()
+cfgs = run_batch(EXPS, SETTINGS, SEEDS, workers_per_device=1 if QUICK else 2, **OVR)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, p3_tables
+tables = p3_tables(load_runs(os.path.join(WORK, 'results')), settings=SETTINGS)
+report(cfgs, title='P3 baseline reproduction', end=False)
+print(tables)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'p3_report.txt'), 'w').write(tables)
+export_results(os.path.join(WORK, 'results'), os.path.join(WORK, 'results_P3.zip'))'''),
+])
+
+
+write("03_tune.ipynb", [
+    md("""# 03 — P3b: training-protocol fix and DREIS tuning (seed 1999)
+
+Protocol v2: learning rate decays smoothly to 1% by the end of training (fixes the late-training
+oscillation seen in P3). Tunes the paper's unreported DREIS values **alpha ∈ {1,2,3} × tau_max ∈ {0.5,1.0}**
+on Burgers and VCMS-SD, plus Uniform with the new schedule: 14 runs, about 1.2 h on GPU T4 ×2.
+Selection uses the **held-out PDE residual only** (never the reference solution); L2RE is shown for information.
+
+**Inputs:** dreis-lab-code (latest version), dreis-lab-data. **Accelerator:** GPU T4 ×2.
+Run with **Save Version → Save & Run All (Commit)**. To resume an interrupted run, attach the previous
+version's output as an input and run again.
+
+**When it finishes:** paste the REPORT block, and download `results_P3b.zip` from the version's Output."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.experiments import TUNE_IDS
+from dreis_lab.runner import run_batch, report, export_results
+EXPS = ['T_uniform'] + TUNE_IDS
+SETTINGS = ['burgers'] if QUICK else ['burgers', 'vcms_sd']
+SEEDS = [1999]
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''')
+    EXPS = EXPS[:3]
+t0 = time.time()
+cfgs = run_batch(EXPS, SETTINGS, SEEDS, workers_per_device=1 if QUICK else 2, **OVR)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, tune_table
+table = tune_table(load_runs(RES), settings=SETTINGS)
+report(cfgs, title='P3b tuning', end=False)
+print(table)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'p3b_report.txt'), 'w').write(table)
+export_results(RES, os.path.join(WORK, 'results_P3b.zip'))'''),
+])
+
+
+write("04_main.ipynb", [
+    md("""# 04 — Baseline rerun (protocol v2, tuned) + first test of our method
+
+Frozen values from P3b: **alpha = 1, tau_max = 1.0**, learning rate decaying to 1%.
+
+* **Part A (P3 rerun):** E0 Uniform, E1 DREIS K=1, E12a DREIS K=20 on all six settings, seed 2000 (18 runs).
+* **Part B (P4):** E2 no-split regression, **E3 DG-DREIS (ours)**, E4 fixed 2x-finer grid, E5 literal V1 rules
+  on VCMS-SD and Burgers, seed 2000 (8 runs).
+
+26 runs, about 4 h on GPU T4 ×2. **Inputs:** dreis-lab-code (latest version), dreis-lab-data.
+Run with **Save Version → Save & Run All (Commit)**. To resume, attach the previous version's output as an input.
+
+**When it finishes:** paste the REPORT block and download `results_v2_main.zip` from the version's Output."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.bench import MAIN_SETTINGS
+from dreis_lab.runner import run_batch, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+A = (['E0', 'E1', 'E12a'], ['burgers'] if QUICK else MAIN_SETTINGS)
+B = (['E2', 'E3', 'E4', 'E5'], ['burgers'] if QUICK else ['vcms_sd', 'burgers'])
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+t0 = time.time()
+cfgs = plan(*A, [2000], **OVR) + plan(*B, [2000], **OVR)
+run_batch(A[0] + B[0], sorted(set(A[1]) | set(B[1])), [2000], workers_per_device=1 if QUICK else 2,
+          only=[(c.exp_id, c.setting) for c in cfgs], **OVR)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, p3_tables, p4_table
+runs = load_runs(RES)
+report(cfgs, title='v2 baseline + P4 main', end=False)
+t3 = p3_tables(runs, settings=A[1]); t4 = p4_table(runs, settings=B[1])
+print(t3); print(); print(t4)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'v2_main_report.txt'), 'w').write(t3 + '\\n\\n' + t4)
+export_results(RES, os.path.join(WORK, 'results_v2_main.zip'))'''),
+])
+
+
+write("05_multiseed.ipynb", [
+    md("""# 05 — Multi-seed test of the core comparison (seeds 2001–2004)
+
+E0 Uniform, E1 DREIS, **E3 DG-DREIS (ours)**, E4 fixed 2x grid, E5 literal V1 on VCMS-SD and Burgers:
+40 runs, about 4 h on GPU T4 ×2. Protocol v2, frozen values (alpha=1, tau=1).
+
+**Inputs:** dreis-lab-code (latest version), dreis-lab-data, **and the output of your finished 04_main
+notebook** (*Add Input → Your Work / Notebook Output → 04_main*). Its seed-2000 runs are copied in, so the
+report covers 5 seeds. Run with **Save Version → Save & Run All (Commit)**.
+
+**When it finishes:** paste the REPORT block and download `results_v2_multiseed.zip` from the version's Output."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_batch, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+EXPS = ['E0', 'E1', 'E3', 'E4', 'E5']
+SETTINGS = ['burgers'] if QUICK else ['vcms_sd', 'burgers']
+SEEDS = [2001] if QUICK else [2001, 2002, 2003, 2004]
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+t0 = time.time()
+cfgs = run_batch(EXPS, SETTINGS, SEEDS, workers_per_device=1 if QUICK else 2, **OVR)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, multiseed_table
+runs = [r for r in load_runs(RES) if r['exp_id'] in EXPS and r['setting'] in SETTINGS]
+report(cfgs, title='v2 multi-seed (new seeds)', end=False)
+t = multiseed_table(runs, settings=SETTINGS, exps=EXPS)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'v2_multiseed_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_v2_multiseed.zip'))'''),
+])
+
+
+write("06_option1.ipynb", [
+    md("""# 06 — Option 1: coarse-start test + concentration control (E6)
+
+* **C1** fixed DREIS on a 2x coarser grid, **C3** our method from the same coarse start (cell budget capped at
+  the paper grid's size), **E6** fixed DREIS with alpha matched to E5's concentration (Burgers 3.9, VCMS-SD 1.3).
+* VCMS-SD and Burgers, seeds 2000–2004: 30 runs, about 3.5 h on GPU T4 ×2.
+* Decision rules were fixed before running (printed in the report).
+
+**Inputs:** dreis-lab-code (**version 0.2.0 or newer**; the first cell checks), dreis-lab-data,
+and the outputs of **04_main** and **05_multiseed** (for E1/E3/E4/E5 comparisons).
+Run with **Save Version → Save & Run All (Commit)**.
+
+**When it finishes:** paste the REPORT block and download `results_option1.zip` from the version's Output."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_batch, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+EXPS = ['C1', 'C3', 'E6']
+SETTINGS = ['burgers'] if QUICK else ['vcms_sd', 'burgers']
+SEEDS = [2000] if QUICK else [2000, 2001, 2002, 2003, 2004]
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+t0 = time.time()
+cfgs = run_batch(EXPS, SETTINGS, SEEDS, workers_per_device=1 if QUICK else 2, **OVR)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, option1_report
+runs = [r for r in load_runs(RES) if r['setting'] in SETTINGS]
+report(cfgs, title='option 1 (new runs)', end=False)
+t = option1_report(runs, settings=SETTINGS)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'option1_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_option1.zip'))'''),
+])
+
+
+write("07_coarse_all.ipynb", [
+    md("""# 07 — Coarse-start test on the remaining settings + 4x-coarser Burgers
+
+* **(a)** Allen–Cahn, Schrödinger, VCMS-FL, KdV: C1 (fixed, 2x coarser), C3 (ours from the coarse start) and
+  E1 (paper grid), seeds 2000–2002. E1 seed 2000 is taken from the 04_main output.
+* **(b)** Burgers from a **4x coarser** 6×6 grid: C1q (fixed) vs C3q (ours, depth 3, < 625 cells), seeds 2000–2004.
+* 46 runs, about 5.5 h on GPU T4 ×2. Verdicts are computed automatically from rules fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.4.0+**; the first cell checks), dreis-lab-data, and the outputs of
+**04_main**, **05_multiseed** and **06_option1**. Run with **Save Version → Save & Run All (Commit)**.
+
+**When it finishes:** paste the REPORT block and download the Output (Download All) into `results/`."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+FOUR = ['allen_cahn', 'schrodinger', 'vcms_fl', 'kdv']
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['C1', 'C3', 'E1'], ['kdv'], [2000], **OVR) + plan(['C1q', 'C3q', 'E1'], ['burgers'], [2000], **OVR)
+else:
+    cfgs = (plan(['C1', 'C3'], FOUR, [2000, 2001, 2002], **OVR) + plan(['E1'], FOUR, [2001, 2002], **OVR)
+            + plan(['C1q', 'C3q'], ['burgers'], [2000, 2001, 2002, 2003, 2004], **OVR))
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, option2_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 07 (new runs)', end=False)
+t = option2_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb07_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb07.zip'))'''),
+])
+
+
+write("08_confirm.ipynb", [
+    md("""# 08 — Confirmation, mechanism and generality
+
+* **(a) Confirmation** on fresh seeds 2005–2009 (Burgers): C3q (ours from 6×6), E1 (paper grid), E4 (2x finer), C1q.
+* **(b) Mechanism** (Burgers, seeds 2000–2004): M1 = fixed DREIS probing *every* region each refresh, same
+  probe points. Does full probe coverage reproduce C3q's gain?
+* **(c) Generality**: Schrödinger from a 4x coarser 6×5 grid, seeds 2000–2002.
+* 31 runs, about 3 h on GPU T4 ×2. Verdicts are computed from rules fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.5.0+**), dreis-lab-data, and the outputs of **04_main**, **05_multiseed**
+and **07_coarse_all**. Run with **Save Version → Save & Run All (Commit)**.
+
+**When it finishes:** paste the REPORT block and download the Output (Download All) into `results/`."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['C3q', 'E1', 'M1'], ['burgers'], [2005], **OVR) + plan(['C3q'], ['schrodinger'], [2000], **OVR)
+else:
+    cfgs = (plan(['C1q', 'C3q', 'E4', 'E1'], ['burgers'], [2005, 2006, 2007, 2008, 2009], **OVR)
+            + plan(['M1'], ['burgers'], [2000, 2001, 2002, 2003, 2004], **OVR)
+            + plan(['C1q', 'C3q'], ['schrodinger'], [2000, 2001, 2002], **OVR))
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, option3_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 08 (new runs)', end=False)
+t = option3_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb08_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb08.zip'))'''),
+])
+
+
+write("09_improve.ipynb", [
+    md("""# 09 — Improvement candidates: probe coverage and probe reuse (Burgers, 10 seeds)
+
+* **M1** (fixed DREIS, all regions probed): fresh seeds 2005–2009, to confirm last run's +26%.
+* **C3c** ours from 6×6 + full coverage; **E1R / M1R / C3cR** = probe reuse (25% of each batch = the
+  highest-residual probe points) on fixed, full-coverage fixed, and ours. Seeds 2000–2009.
+* 45 runs, about 3.5–4 h on GPU T4 ×2. Verdicts are computed from rules fixed before the run
+  (> 10% better than the paper's E1 AND better on at least 8 of 10 seeds).
+
+**Inputs:** dreis-lab-code (**version 0.6.0+**), dreis-lab-data, and the outputs of **04_main**,
+**05_multiseed**, **07_coarse_all** and **08_confirm** (for E1, C3q and M1 on the other seeds).
+Run with **Save Version → Save & Run All (Commit)**.
+
+**When it finishes:** paste the REPORT block and download the Output (Download All) into `results/`."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+ALL = list(range(2000, 2010))
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['M1', 'C3c', 'E1R', 'C3cR', 'M1R', 'E1'], ['burgers'], [2005], **OVR)
+else:
+    cfgs = plan(['M1'], ['burgers'], [2005, 2006, 2007, 2008, 2009], **OVR) + plan(['C3c', 'E1R', 'C3cR', 'M1R'], ['burgers'], ALL, **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, option4_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 09 (new runs)', end=False)
+t = option4_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb09_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb09.zip'))'''),
+])
+
+
+GRID_INPUTS = """**Inputs:** dreis-lab-code (**version 0.7.0+**; the first cell checks), dreis-lab-data, and **dreis-prior-results**
+(upload `kaggle/results_prior_nb10.zip` once as a new Dataset with that name; it holds the earlier runs this study
+reuses). Attaching the outputs of notebooks 04–08 instead works too. **Accelerator:** GPU T4 ×2.
+Run with **Save Version → Save & Run All (Commit)**. To resume an interrupted session, also attach the previous
+version's output and run again: finished runs are skipped, unfinished ones resume from their checkpoint."""
+
+write("10_grid_sensitivity.ipynb", [
+    md("""# 10 — Grid-sensitivity study, Burgers (coarse to too-fine, 10 seeds)
+
+Does our method remove the need to hand-tune the grid, in **both** directions? Fixed DREIS and ours on Burgers,
+seeds 2000–2009, from 6×6 up to 100×100:
+
+| | 6×6 | 12×12 | 25×25 (paper) | 50×50 | 100×100 |
+|---|---|---|---|---|---|
+| fixed DREIS | C1q (have 10) | C1 (+5 new) | E1 (have 10) | E4 (have 10) | **F1 (10 new)** |
+| ours, split only | C3q (have 10) | C3 (+5 new) | E3 (+5 new) | **F3 (10 new)** | — |
+| ours + merging | | | | **F3m (10 new)** | |
+
+F3/F3m start from the paper grid pre-split once (= 50×50 cells), so merging can coarsen easy regions back to the paper grid.
+45 new runs, about 4 h on GPU T4 ×2. Verdicts S1–S4 are computed from rules fixed before the run (printed in the report).
+
+""" + GRID_INPUTS + """
+
+**When it finishes:** paste the REPORT block and download the Output (Download All) into `results/`."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+ALL, FRESH = list(range(2000, 2010)), list(range(2005, 2010))
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['F3', 'F3m', 'E1'], ['burgers'], [2005], **OVR)
+else:
+    cfgs = plan(['F3', 'F3m', 'F1'], ['burgers'], ALL, **OVR) + plan(['C1', 'C3', 'E3'], ['burgers'], FRESH, **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, grid_sensitivity_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 10 (new runs)', end=False)
+t = grid_sensitivity_report(runs, settings=('burgers',))
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb10_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb10.zip'))'''),
+])
+
+
+write("10b_grid_schrodinger.ipynb", [
+    md("""# 10b — Grid-sensitivity study, Schrödinger (5 seeds)
+
+Same study as notebook 10 on a second PDE, seeds 2000–2004, grids 6×5 / 12×10 / 25×20 (paper) / 50×40:
+
+* fill to 5 seeds: C1q, C1, E1, C3q, C3 (seeds 2003–2004; 2000–2002 come from dreis-prior-results)
+* new: **E4** fixed 50×40, **E3** ours from the paper grid, **F3** ours from 50×40, **F3m** F3 + merging
+
+30 new runs, about 7–7.5 h on GPU T4 ×2 (Schrödinger runs are ~4× longer than Burgers).
+
+""" + GRID_INPUTS + """
+
+**When it finishes:** paste the REPORT block and download the Output (Download All) into `results/`."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['F3m', 'E4'], ['schrodinger'], [2003], **OVR)
+else:
+    cfgs = (plan(['F3', 'F3m', 'E4', 'E3'], ['schrodinger'], [2000, 2001, 2002, 2003, 2004], **OVR)
+            + plan(['C1q', 'C1', 'E1', 'C3q', 'C3'], ['schrodinger'], [2003, 2004], **OVR))
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, grid_sensitivity_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 10b (new runs)', end=False)
+t = grid_sensitivity_report(runs, settings=('schrodinger',))
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb10b_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb10b.zip'))'''),
+])
+
+
+write("11_ablation.ipynb", [
+    md("""# 11 — Ablation study of our method (Burgers from the 6×6 start, seeds 2010–2014)
+
+Which parts of DG-DREIS produce its rescue of a coarse grid (1.69× better than fixed 6×6, 10/10 seeds)?
+Each variant changes **one** thing in C3q (ours from 6×6):
+
+* **(a) components:** paper formulas instead of area weighting (A_lit), child mass by count (A_cnt), plain neighbour
+  mean (A_adj), no persistence (A_P1), no warm-up (A_warm0), one level less depth (A_D2), no cell cap (A_Lfree)
+* **(b) settings:** split threshold 1.5 / 3, grid-decision interval 100 / 2000, neighbour-softmax sign
+* **(c) children per split ("why 4?"):** 2 along x (A_b2x), 2 along t (A_b2t), 3×3 = 9 (A_b9)
+
+Plus C3q and fixed 6×6 (C1q) as references. All 17 configs on **new seeds 2010–2014** (C3q was lucky on 2000–2004
+and unlucky on 2005–2009, so reusing either would bias the comparison). 85 runs, about 5–6 h on GPU T4 ×2.
+Verdicts (MATTERS / BETTER / no effect) are computed from rules fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.8.0+**; the first cell checks) and dreis-lab-data. No earlier results needed.
+**Accelerator:** GPU T4 ×2. Run with **Save Version → Save & Run All (Commit)**. To resume an interrupted session,
+attach the previous version's output and run again.
+
+**When it finishes:** paste the REPORT block and download the Output (Download All) into `results/`."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.experiments import ABLATIONS
+from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+SEEDS = [2010, 2011, 2012, 2013, 2014]
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['C3q', 'A_b2x', 'A_b9'], ['burgers'], [2010], **OVR)
+else:
+    cfgs = plan(['C3q', 'C1q'] + list(ABLATIONS), ['burgers'], SEEDS, **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, ablation_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 11 (new runs)', end=False)
+t = ablation_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb11_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb11.zip'))'''),
+])
+
+
+write("12_direction_adaptive.ipynb", [
+    md("""# 12 — Direction-adaptive splitting (Burgers 10 seeds, Schrödinger 5 seeds)
+
+The ablation (notebook 11) showed that the split **direction** matters, not the number of children: halving only
+along x matched the 2×2 quadtree on Burgers with 5× fewer cells, halving only along t was 1.5× worse. Here each hot
+cell chooses for itself: its probe residuals are binned into 4 strips along x and 4 along t, and the cell is halved
+along every axis whose between-strip variance is at least 1/4 of the stronger axis (both axes when similar; 2×2 when
+there is no evidence). Depth is capped per axis, so the finest possible cell is the same as the quadtree's.
+
+| PDE | from 4× coarser start | from the paper grid |
+|---|---|---|
+| Burgers (seeds 2000–2009) | **D3q** vs C3q (quadtree), C1q (fixed) | **D3** vs E3 (quadtree), E1 (fixed) |
+| Schrödinger (seeds 2000–2004) | **D3q** vs C3q, C1q | **D3** vs E3, E1 |
+
+30 new runs, about 4–4.5 h on GPU T4 ×2. The comparison runs come from **dreis-prior-results** (version with
+`results_prior_nb12.zip`). Rules R1–R3 are fixed before the run and printed in the report.
+
+**Inputs:** dreis-lab-code (**version 0.9.0+**; the first cell checks), dreis-lab-data, dreis-prior-results.
+**Accelerator:** GPU T4 ×2. Run with **Save Version → Save & Run All (Commit)**. To resume an interrupted session,
+attach the previous version's output and run again.
+
+**When it finishes:** paste the REPORT block and download the Output (Download All) into `results/`."""),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['D3q', 'D3'], ['burgers'], [2000], **OVR)
+else:
+    # longest runs first so the two GPUs finish together
+    cfgs = (plan(['D3q', 'D3'], ['schrodinger'], [2000, 2001, 2002, 2003, 2004], **OVR)
+            + plan(['D3q', 'D3'], ['burgers'], list(range(2000, 2010)), **OVR))
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, direction_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 12 (new runs)', end=False)
+t = direction_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb12_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb12.zip'))'''),
+])
+
+
+NB13_COMMON = """**Accelerator:** GPU T4 ×2. Run with **Save Version → Save & Run All (Commit)**. To resume an interrupted session,
+attach the previous version's output and run again.
+
+**When it finishes:** paste the REPORT block and download the Output (Download All) into `results/`."""
+
+write("13_confirm_merge.ipynb", [
+    md("""# 13 — Direction-adaptive splitting on fresh Burgers seeds, and merging + direction-adaptive splitting
+
+Notebook 12 found direction-adaptive splitting ~10% more accurate than the quadtree on Burgers on all 20 paired runs
+(D3q vs C3q 1.096, D3 vs E3 1.094), which was not predicted. Here this is checked on **fresh seeds 2010–2014**, never
+used for direction-adaptive runs (C3q/C1q on these seeds exist from notebook 11). From the paper grid both D3 and E3
+fill the same cell cap, so D3 vs E3 is an **equal-budget** comparison.
+
+| part | runs | seeds |
+|---|---|---|
+| confirmation | **D3q, D3, E3, E1** (C3q, C1q reused) | 2010–2014 |
+| merging + direction-adaptive | **D3m** = F3m (2× finer pre-split start, merging) with direction-adaptive splitting (F3, F3m reused) | 2000–2004 |
+
+25 new runs, about 2–2.5 h on GPU T4 ×2. Rules C1–C3, M1–M2 are fixed before the run and printed in the report.
+
+**Inputs:** dreis-lab-code (**version 0.10.0+**; the first cell checks), dreis-lab-data, dreis-prior-results (version
+with `results_prior_nb13.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1, merge=True, theta_merge=1.0, P_merge=1)
+    cfgs = plan(['D3m'], ['burgers'], [2000], **OVR)
+else:
+    cfgs = (plan(['D3m'], ['burgers'], [2000, 2001, 2002, 2003, 2004], **OVR)
+            + plan(['D3q', 'D3', 'E3', 'E1'], ['burgers'], [2010, 2011, 2012, 2013, 2014], **OVR))
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, confirm_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 13 (new runs)', end=False)
+t = confirm_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb13_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb13.zip'))'''),
+])
+
+
+write("13b_kdv_coarse.ipynb", [
+    md("""# 13b — KdV from the 4× coarser start (9×7 = 63 cells instead of the paper's 36×30 = 1,080)
+
+On KdV the 2× coarser fixed grid was 1.25× worse than the paper grid (seeds 2000–2002), and ours from that start was
+only slightly better (1.09, 2/3). Here the start is 4× coarser, where a fixed grid should clearly suffer:
+
+| method | runs | seeds |
+|---|---|---|
+| **C1q** fixed DREIS on 9×7 | new | 2000–2004 |
+| **C3q** ours (quadtree, depth 3, ≤ 1,077 cells) | new | 2000–2004 |
+| **D3q** ours, direction-adaptive | new | 2000–2004 |
+| E1 paper grid, C1, C3 (2× coarser) | reused | 2000–2002 |
+
+15 new runs of 100k iterations, about 5–5.5 h on GPU T4 ×2. Rules K1–K3 are fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.10.0+**), dreis-lab-data, dreis-prior-results (version with
+`results_prior_nb13.zip` or `results_prior_nb14b.zip`, which contains the same runs).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['C1q', 'D3q'], ['kdv'], [2000], **OVR)
+else:
+    cfgs = plan(['C1q', 'C3q', 'D3q'], ['kdv'], [2000, 2001, 2002, 2003, 2004], **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, kdv_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 13b (new runs)', end=False)
+t = kdv_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb13b_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb13b.zip'))'''),
+])
+
+
+write("14_inverse_burgers.ipynb", [
+    md("""# 14 — Inverse Burgers: learn the viscosity ν from noisy data
+
+The viscosity is unknown: it is learned as log ν together with the network (initial guess 0.05, true 0.01/π ≈ 0.00318)
+from **2,000 observations** of u at random points of the reference solution, with Gaussian noise of 1% of std(u).
+Initial and boundary conditions are known. The samplers choose only where the PDE residual is evaluated, exactly as in
+the forward problem; the observations are used in full at every step.
+
+| method | sampler | start |
+|---|---|---|
+| **I0** | uniform | – |
+| **I1** | fixed DREIS (paper) | 25×25 |
+| **I1q** | fixed DREIS | 6×6 |
+| **I3q** | ours (quadtree) | 6×6 |
+| **ID3q** | ours, direction-adaptive | 6×6 |
+
+Seeds 2000–2004, 25 runs, about 2–2.5 h on GPU T4 ×2. Metrics: u L2RE and relative error of ν (median of the last
+20% of evaluations). Rules J1–J3 are fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.10.0+**; the first cell checks) and dreis-lab-data. No earlier results needed.
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.analysis import INVERSE_IDS
+from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1, n_obs=200)
+    cfgs = plan(['I0', 'I3q'], ['burgers'], [2000], **OVR)
+else:
+    cfgs = plan(list(INVERSE_IDS), ['burgers'], [2000, 2001, 2002, 2003, 2004], **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, inverse_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 14 (new runs)', end=False)
+t = inverse_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb14_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb14.zip'))'''),
+])
+
+
+write("14b_inverse_lbfgs.ipynb", [
+    md("""# 14b — Inverse Burgers: L-BFGS polishing of the notebook-14 runs
+
+In notebook 14 every method was still improving at step 40,000 and none identified ν (errors 42–79%). Here each of
+the 25 trained runs is **continued with L-BFGS** (up to 5,000 iterations), as is standard for inverse PINNs (Raissi et
+al.). The residual points are a fixed set of 10,000 drawn once from that run's **final sampling distribution**
+(importance-weighted as in training), so the sampler acts through where the points lie. Observations, IC/BC and seeds
+are unchanged.
+
+| polished run | from notebook-14 run |
+|---|---|
+| I0L, I1L, I1qL, I3qL, ID3qL | I0, I1, I1q, I3q, ID3q (seeds 2000–2004) |
+
+25 runs, roughly 1.5–3 h on GPU T4 ×2 (the L-BFGS stops early when the loss stops decreasing). Rules P1–P2 and
+J1L–J3L are fixed before the run and printed in the report.
+
+**Inputs:** dreis-lab-code (**version 0.11.0+**; the first cell checks), dreis-lab-data, dreis-prior-results (version
+with `results_prior_nb14b.zip`, which contains the trained notebook-14 runs).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.analysis import INVERSE_IDS
+from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1, n_obs=200, lbfgs_iters=20, lbfgs_chunk=10, n_colloc=500)
+    run_cfgs(plan(['I1'], ['burgers'], [2000], **OVR), workers_per_device=1)      # local stand-in for the source runs
+    cfgs = plan(['I1L'], ['burgers'], [2000], **OVR)
+else:
+    missing = [e for e in INVERSE_IDS for sd in range(2000, 2005)
+               if not os.path.exists(os.path.join(RES, e, 'burgers', f'seed{sd}', 'model_final.pth'))]
+    assert not missing, f'{len(missing)} notebook-14 source runs missing: attach dreis-prior-results with results_prior_nb14b.zip'
+    cfgs = plan([e + 'L' for e in INVERSE_IDS], ['burgers'], [2000, 2001, 2002, 2003, 2004], **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, polish_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 14b (new runs)', end=False)
+t = polish_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb14b_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb14b.zip'))'''),
+])
+
+
+write("15_sensitivity.ipynb", [
+    md("""# 15 — Sensitivity of the untuned settings (answer to "how were the hyperparameters chosen")
+
+Five settings were never tuned: κ (neighbour weighting), β_E and β_p (memory of energies and probabilities),
+η (uniform floor), the batch size, and the IC/BC loss weights. Each is changed **one at a time** (halved/doubled or a
+nearby value) on our main configuration C3q (Burgers from 6×6), seeds 2010–2014; the default C3q runs on these seeds
+come from notebook 11.
+
+| setting | default | variants |
+|---|---|---|
+| κ | 1 | 0.5, 2 |
+| β_E | 0.9 | 0.8, 0.95 |
+| β_p | 0.9 | 0.8, 0.95 |
+| η | 0.05 | 0.02, 0.10 |
+| batch size | 2048 | 1024, 4096 |
+| IC/BC weights | 1 | 0.3, 3 |
+
+60 runs, about 5 h on GPU T4 ×2. Verdicts (insensitive / MATTERS / BETTER) follow rules fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.12.0+**; the first cell checks), dreis-lab-data, dreis-prior-results (version
+with `results_prior_nb14b.zip`, which contains the C3q runs on seeds 2010–2014).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.experiments import SENSITIVITY
+from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['H_kap2', 'H_B4096'], ['burgers'], [2010], **OVR)
+else:
+    cfgs = plan(list(SENSITIVITY), ['burgers'], [2010, 2011, 2012, 2013, 2014], **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, sensitivity_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 15 (new runs)', end=False)
+t = sensitivity_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb15_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb15.zip'))'''),
+])
+
+
+write("16_hardware_check.ipynb", [
+    md("""# 16 — Hardware check (answer to "does the implementation depend on the machine")
+
+All earlier runs used Tesla T4 GPUs. This notebook reruns the main robust result, **C1q** (fixed 6×6) and **C3q**
+(ours from 6×6) on Burgers seeds 2000–2004, on **whatever GPU the session has**, with configurations identical to the
+originals. The runs are tagged by GPU (`HWP100_C3q`, `HWT4_C3q`, …), so several sessions never overwrite each other.
+
+* **Run it with Accelerator = GPU P100** (the main check: different hardware). 10 runs, about 1.5–2 h on one P100.
+* Optional: run it once more with GPU T4 ×2 (about 1 h) to test exact reproducibility on the same GPU type.
+
+The report compares each run with its T4 original (bit-identical or not, size of the difference) and checks whether
+the conclusion (ours beats the fixed 6×6 grid) holds on the new GPU. Rules are fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.12.0+**; the first cell checks), dreis-lab-data, dreis-prior-results (version
+with `results_prior_nb14b.zip`, which contains the T4 originals).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.experiments import gpu_tag, hardware_ids
+from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+TAG = gpu_tag(torch.cuda.get_device_name(0)) if torch.cuda.is_available() else 'CPU'
+IDS = hardware_ids(TAG)
+print('hardware tag:', TAG, '| run IDs:', IDS)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(IDS, ['burgers'], [2000], **OVR)
+else:
+    cfgs = plan(IDS, ['burgers'], [2000, 2001, 2002, 2003, 2004], **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, hardware_report
+runs = load_runs(RES)
+report(cfgs, title=f'notebook 16 on {TAG} (new runs)', end=False)
+t = hardware_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, f'nb16_{TAG}_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, f'results_nb16_{TAG}.zip'))'''),
+])
