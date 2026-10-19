@@ -35,7 +35,8 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 | Mentor report (10 pages) | `report_implementation_DREIS_OUR_solution.docx` | up to date to notebook 13b |
 | Concept explanation (15 pages) | `explaination_full.docx` | up to date |
 | Design spec | `complete_solution.docx` (v2.0), `docs/ARCHITECTURE.md` | done |
-| Related work (48 checked references) | `docs/RELATED_WORK.md` | done |
+| Related work (48 checked references) | `docs/RELATED_WORK.md` | done; Trynda / GRAR / ASRR **full texts read 19 Oct**; novelty locked |
+| Methods paper draft | `docs/PAPER_DRAFT.md` | drafted 19 Oct from the mentor report + architecture |
 | Answers to the professor's questions | `docs/PROFESSOR_QA_OCT14.md` | done (status table at top) |
 | Kaggle workflow | `docs/KAGGLE.md` | done |
 | Git repository | GitHub, private | pushed |
@@ -63,6 +64,7 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 | 17 Oct | nb13b: KdV from a 4× coarser grid | 15 | KdV not grid-sensitive; ours neutral |
 | 17 Oct | nb15 (sensitivity sweep) and nb16 (hardware check) built | – | ready to run |
 | 18 Oct | Git repository created and pushed | – | private GitHub repo |
+| **19 Oct** | Trynda / GRAR / ASRR read in full; novelty locked; paper drafted; nb15/16 launched on two Kaggle accounts | 60+10 GPU | extras in §8 not started (overlap not large) |
 
 ## 4. Professor's first review (12 October): all done
 
@@ -70,16 +72,16 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 |---|---|---|
 | 1. Run ours from a 50×50 start | nb10/10b: ours from the paper grid pre-split to 50×50 (F3), with and without merging (F3m) | Works: from 50×50 ours is within ~9% of the best fixed grid (0.915). The overall rule (ours within 10% from *every* start) missed by a hair because of the 12×12 start (0.905 vs 0.909). Merging removes 42% (Burgers) / 29% (Schrödinger) of the cells at equal accuracy. |
 | 2. Why 4 children, why not 5? | nb11 ablation of split shapes, then direction-adaptive splitting (nb12–13) | The direction matters, not the number. x-only matched 2×2 with 4.7× fewer cells; t-only was 0.65×; 3×3 gave no gain. Letting each cell choose its direction: **~10% better at equal cells on Burgers (15/15, confirmed on fresh seeds)**. |
-| 3. Study DREIS and related methods | `docs/RELATED_WORK.md` (48 references, each checked) | The closest prior art is Trynda et al. 2025 (h-adaptive collocation for PINNs). **Only its abstract has been read.** Novelty is stated "to our knowledge". |
+| 3. Study DREIS and related methods | `docs/RELATED_WORK.md` (48 references, each checked) | Closest prior art: Trynda et al. 2025. **Full text read 19 Oct** (FEM guiding mesh, refine-only, roulette then uniform-in-element; no DREIS probing / neighbour IS / merge). GRAR and ASRR also read. Novelty locked: keep the three-point claim. Optional extra PDEs not required. |
 | 4. Ablation study | nb11: 15 single changes of C3q, 5 fresh seeds | Area weighting is essential (0.47× without it); the split direction is essential (t-only 0.65×); less or later refinement keeps ~80% of the benefit; 7 other parts have no measurable effect. |
 
 ## 5. Professor's second review (14 October)
 
 | # | Question | Status | Answer / result |
 |---|---|---|---|
-| 1 | How were the hyperparameters chosen, with proof? | **Mostly done**; sweep built (nb15), not run | Each setting is tagged: from the paper (page/table cited), tuned by us on a held-out seed without the true solution (α, τ, learning-rate decay), or ours and backed by the ablation. **Open:** 5 settings (κ, β_E, β_p, η, batch size, plus the IC/BC weights) are untested defaults. Notebook 15 tests them. |
+| 1 | How were the hyperparameters chosen, with proof? | **Sweep launched 19 Oct** (nb15 on Kaggle T4×2, `kavyabhatiya/dreis-nb15-sensitivity`) | Each setting is tagged: from the paper (page/table cited), tuned by us on a held-out seed without the true solution (α, τ, learning-rate decay), or ours and backed by the ablation. Notebook 15 is the one-at-a-time sweep of the remaining defaults. |
 | 2 | Papers related to DREIS and our approach | **Done** | See row 3 of section 4. Area weighting is standard in adaptive Monte Carlo (VEGAS, Foam); binary direction-chosen splits are standard in MISER. Our contribution is showing both are needed inside DREIS. |
-| 3 | Does the implementation depend on the machine? | **Mostly done**; hardware check built (nb16), not run | Same machine + seed → bit-identical, also across different Kaggle sessions (checked). Different hardware or thread counts change the last digits, which can grow over a run. So every claim uses 5–15 paired seeds, and all 494 runs used the same GPU type. **Open:** a direct run on another GPU (P100). Notebook 16 does it. |
+| 3 | Does the implementation depend on the machine? | **Check launched 19 Oct** (nb16 on Kaggle P100, `ojassrivastava05/dreis-nb16-hardware`) | Same machine + seed → bit-identical, also across different Kaggle sessions (checked). Different hardware or thread counts change the last digits, which can grow over a run. So every claim uses 5–15 paired seeds, and all 494 protocol-v2 runs used Tesla T4. Notebook 16 reruns C1q/C3q on a P100. |
 | 4 | Does the method work for inverse problems? | **Done** (nb14, nb14b) | Burgers with unknown viscosity ν, learned from 2,000 noisy observations. **Adam phase:** DREIS beats uniform 1.65×, and ours rescues the coarse grid 1.37× (5/5), with parity to the paper grid at half the cells. **After L-BFGS:** every method recovers ν to ~0.5%, the u error is ~6×10⁻⁴, and the sampler no longer matters (uniform slightly better). |
 | 5 | Does it work on other PDEs? | **Done** (all 6 paper PDEs; KdV coarse start in nb13b) | Ours helps where the grid size matters: Burgers 1.63× (15/15) and Schrödinger 1.16× (5/5) against a fixed coarse grid. It is neutral where it does not: KdV 1.00, Allen–Cahn, the two VCMS cases. It never clearly hurt. |
 | 6 | Does merging cells help? | **Done** (nb10, nb10b, nb13) | It saves cells but does not improve accuracy: 29–42% fewer cells at equal error from a too-fine start. With direction-adaptive splitting it is 9.5% more accurate with 10% fewer cells. It never fires from a coarse start (refined cells stay hard). |
@@ -106,13 +108,18 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 
 ## 7. What is still open
 
-1. **Run notebook 15** (sensitivity of the untuned settings, 60 runs, ~5 h on T4×2). Closes question 1.
-2. **Run notebook 16** (hardware check on a P100, 10 runs, ~1.5–2 h; optionally also on T4 to test exact
-   reproducibility). Closes question 3.
-3. **Read Trynda et al. 2025 in full** (open access) before making any novelty claim. If it already combines quadtree
-   refinement, coarsening and area-consistent sampling, our novelty narrows to the DREIS-specific version.
-4. After 15 and 16: merge the results into `results/v2_all`, add them to the reports, docs and explanation document,
-   then commit and push.
+1. **Notebook 15** launched 19 Oct on Kaggle T4×2 (`kavyabhatiya/dreis-nb15-sensitivity`, ~5 h). Closes question 1
+   when the REPORT is in `results/` and merged into `results/v2_all`. C3q is now run in the notebook if
+   `dreis-prior-results` is absent (that ~1 GB archive is not in git).
+2. **Notebook 16** launched 19 Oct on Kaggle P100 (`ojassrivastava05/dreis-nb16-hardware`, ~1.5–2 h). Closes
+   question 3 HW3 (C3q vs C1q on the new GPU). Bit-identity vs the original T4 logs still needs the prior-results
+   archive.
+3. **Trynda / GRAR / ASRR: done.** Full texts read 19 Oct. Novelty locked in `docs/RELATED_WORK.md` §8: keep the
+   three-point contribution (DREIS-specific probing + propagation + tempered IS; area-weighting necessity;
+   robustness + direction-adaptive on Burgers). Optional extra PDEs in §8 below are **not** required.
+4. After 15 and 16 finish: merge into `results/v2_all`, paste REPORT blocks into `docs/PAPER_DRAFT.md` §5.7–5.8,
+   `docs/PROFESSOR_QA_OCT14.md`, this file, rebuild Word reports if `results/v2_all` is present, then commit
+   (never commit `results/` or Kaggle tokens).
 
 ## 8. Possible next steps (optional, not requested)
 

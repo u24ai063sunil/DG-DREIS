@@ -1,6 +1,6 @@
 # Related work for DREIS and DG-DREIS
 
-*Compiled 2026-10-14. Each citation was checked against Crossref metadata (DOI lookup), the arXiv listing, or the publisher/proceedings page. If something could not be checked, the text says so, and §9 lists all of these items.*
+*Compiled 2026-10-14; Trynda / GRAR / ASRR full texts read 2026-10-19. Each citation was checked against Crossref metadata (DOI lookup), the arXiv listing, or the publisher/proceedings page. If something could not be checked, the text says so, and §11 lists remaining gaps.*
 
 **Notation.** DREIS = the base method (fixed regional grid, regional energy field, local probing, neighbour propagation, tempered importance weights). DG-DREIS = our extension, which uses a dynamic quadtree with split/merge, measure-consistent (area-weighted) region probabilities and contact-weighted adjacency.
 
@@ -150,10 +150,11 @@ The binary analogue is the k-d tree: J. L. Bentley. *Multidimensional binary sea
 
 Search: about 15 targeted web and Crossref queries on 2026-10-14. Query terms included "PINN quadtree / octree / kd-tree / AMR / h-adaptive / stratified / hierarchical / grid refinement / a posteriori". **No paper was found that combines (a) a hierarchical quadtree/binary-tree partition with split *and* merge, (b) a regional importance-sampling distribution with importance weights in the PINN loss, and (c) neighbour propagation.** The nearest works, from most to least similar:
 
-1. **h-adaptive collocation for PINNs.** J. Trynda, P. Maczuga, A. Oliver-Serra, L. E. García-Castillo, R. Schaefer, M. Woźniak. *An h-adaptive collocation method for Physics-Informed Neural Networks.* J. Comput. Sci. 91 (2025) 102684. doi:10.1016/j.jocs.2025.102684. Open access, CC BY-NC per OpenAlex/Semantic Scholar. A preprint titled *Physics-Informed Neural Network with Adaptive Mesh Refinement* is on SSRN (doi:10.2139/ssrn.5148446).
-   - **From the abstract:** a *stochastic adaptive sampling method based on the AMR used in FEM*. Error estimates come from the residual loss. It was tested on 1-D and 2-D problems with steep gradients and boundary layers (advection-dominated and elliptic).
-   - **Closeness:** this is the **closest prior art for the "refine cells by residual, then sample collocation points in the refined mesh" idea**. That core idea is therefore *not* new in itself.
-   - **Unverified:** the full text was blocked (403) from every source we tried. We could not check whether it uses a quadtree, binary or 2×2 splits, coarsening/merging, how many points each element gets (and whether that depends on area), importance weights, or space-time (x, t) problems. **Read this paper before making any novelty claim.**
+1. **h-adaptive collocation for PINNs.** J. Trynda, P. Maczuga, A. Oliver-Serra, L. E. García-Castillo, R. Schaefer, M. Woźniak. *An h-adaptive collocation method for Physics-Informed Neural Networks.* J. Comput. Sci. 91 (2025) 102684. doi:10.1016/j.jocs.2025.102684. Open access, CC BY-NC. Institutional copies: e-archivo.uc3m.es and accedacris.ulpgc.es. A preprint titled *Physics-Informed Neural Network with Adaptive Mesh Refinement* is on SSRN (doi:10.2139/ssrn.5148446). **Full text read 2026-10-19.**
+   - **Mechanism (from the paper, not the abstract).** A nested *h*-FEM mesh (longest-edge and related refinements) is a *guiding mesh* for collocation, not a PDE discretisation. Elements with mean residual / element size above a tolerance are **broken** (refined). “Release” means *stop refining*, not coarsen: there is **no merge of sibling cells**. A **fixed** collocation budget *N* is then placed by roulette: pick an element with probability proportional to a piecewise-constant density ρ, then draw uniformly *inside* that element. After adaptation, ρ_i is set from the residual L2 norm on the element and renormalised. The starting density is **1 / n_elements** (equal per element, not area-weighted). There is no regional energy, no neighbour-energy fallback, and no tempered importance weights in the PINN loss.
+   - **Experiments.** 1-D and 2-D elliptic / advection-dominated problems with boundary layers. The authors list a *temporal* mesh as future work; the reported tests are not DREIS-style space-time (x, t) PINN training.
+   - **Closeness:** this remains the **closest prior art** for “refine cells by residual, then sample in the refined mesh”. That core idea is not new.
+   - **What it is not:** DREIS-style probed energy, neighbour propagation, tempered regional IS, a quadtree with split *and* merge, or measure-consistent area weighting of region probabilities. Overlap with DG-DREIS is therefore **not large enough** to collapse claim 1 below to a footnote.
 
 2. **R-PINN.** R. Lu, J. Jia, Y. J. Lee, Z. Lu, C.-S. Zhang. *R-PINN: Recovery-type a-posteriori estimator enhanced adaptive PINN.* J. Comput. Phys. 551 (2026) 114684. doi:10.1016/j.jcp.2026.114684. arXiv:2506.10243.
    - **Mechanism:** a *fixed* quasi-uniform triangulation (default 50×50 with diagonals) and a Zienkiewicz–Zhu-type gradient-recovery indicator η_K per element. The top ~2% of elements by η get the adaptive point budget in proportion to η, and points are drawn uniformly inside each element. Adaptive points are redrawn every round, on top of fixed Sobol background points.
@@ -162,9 +163,10 @@ Search: about 15 targeted web and Crossref queries on 2026-10-14. Query terms in
 
 3. **ASM I/II** (Mao & Meng 2023, §2.1). Fixed uniform subdomains, the worst subdomain gets new points, and points only accumulate.
 
-4. **GRAR-PINN.** L. Gao, D. Zhang, Y. Chen, Y. Tu, X. Zhang, X. Li. *Grid residual adaptive resampling for physics-informed neural networks to solve incompressible Navier–Stokes equations.* J. Appl. Phys. 137(15) (2025) 154702. doi:10.1063/5.0253222.
-   - **From the abstract:** collocation points are resampled continuously according to "grid residual values". The tests are steady 2-D flows (Kovasznay flow and flow past a triangular cylinder).
-   - **Unverified:** we could not tell whether the grid is fixed or adaptive (full text returned 403). It is likely a fixed-grid regional sampler similar to ASM.
+4. **GRAR-PINN.** L. Gao, D. Zhang, Y. Chen, Y. Tu, X. Zhang, X. Li. *Grid residual adaptive resampling for physics-informed neural networks to solve incompressible Navier–Stokes equations.* J. Appl. Phys. 137(15) (2025) 154702. doi:10.1063/5.0253222. **Full text read 2026-10-19 (open access).**
+   - **Mechanism.** Initial collocation points come from Latin hypercube sampling. Residuals are then evaluated on a **fixed evaluation grid**. Around the grid points with the largest residuals, the method draws extra Latin-hypercube samples inside **rectangles centred on those grid points**, retrains, and keeps low-residual added points. Resampling stops when the mean grid residual falls below ε or a resample cap S is hit (reported S = 30 on the cylinder).
+   - **What it lacks:** no quadtree, no split/merge of cells, no regional energy field, no neighbour propagation, no tempered IS weights. The “grid” is a residual sensor, not a dynamic partition.
+   - **Experiments.** 2-D incompressible Navier–Stokes (steady Kovasznay flow; triangular-cylinder flow reconstruction). This is a **fluids application** of residual resampling, not a general adaptive-collocation method paper.
 
 5. **DMIS** (§2.1). An adaptive Delaunay mesh over re-selected seed points, used only to interpolate scores.
 
@@ -183,7 +185,7 @@ Search: about 15 targeted web and Crossref queries on 2026-10-14. Query terms in
 - QR-DEIM point selection (arXiv:2501.07700).
 - Hessian-based "provably accurate" sampling (Caradot et al., arXiv:2504.00910; we did not check how it partitions the domain).
 - AB-PINNs (arXiv:2510.08924): residual-driven *domain decomposition* of the network, not of the sampler.
-- ASRR-PINN (Zhou, Tang, Chen, DAC 2025, doi:10.1109/dac63849.2025.11133325): "adaptive sub-regional random resampling" for 3D-IC thermal analysis. Metadata checked; **method unverified**, and it could be relevant.
+- ASRR-PINN (Zhou, Tang, Chen, DAC 2025, doi:10.1109/dac63849.2025.11133325): **method read 2026-10-19** (IEEE DAC paper + author summary). For 3D-IC *thermal analysis*: the 3-D domain is split into sub-blocks, high-gradient blocks are recursively subdivided, points are resampled, and the loss is **volume-weighted** to avoid local overfitting. Fourier-series boundary embedding removes BC terms from the loss. This is the PINN paper closest to our *volume/area weighting* besides VW-PINNs, but it is an application-specific thermal solver (no DREIS energy, no neighbour propagation, no tempered IS, no space-time PINN grid). It does **not** displace claim 1.
 - Explicit *stratified-sampling* variance analyses for PINN collocation: beyond Latin hypercube as a non-adaptive baseline (studied in Wu et al. 2023), we found none.
 
 ---
@@ -227,9 +229,10 @@ A truncated Gaussian mixture estimates the failure probability, serves as the er
 | DAS-PINNs (Tang et al. 2023) | points | sample from flow fitted to residual² | none in loss | – |
 | SA-PINN / causal | loss weights | trainable ascent / exp(−cumulative residual in t) | n/a (weighting is the mechanism) | – |
 | R-PINN (Lu et al. 2026) | fixed triangle mesh | top ~2% elements get points ∝ recovery indicator | none | – (fixed) |
-| h-adaptive PINN (Trynda et al. 2025) | adaptive mesh (FEM-style AMR) | residual-based error estimate | **unverified** | **unverified** |
-| GRAR-PINN (Gao et al. 2025) | grid cells (fixed?) | resample by grid residual | **unverified** | **unverified** |
+| h-adaptive PINN (Trynda et al. 2025) | nested *h*-FEM guiding mesh | break element if mean residual / size > tol; no merge | residual-L2 density on elements; roulette then uniform-in-element; **not** area-weighted *p_r* | FEM longest-edge (etc.); 1-D/2-D, temporal mesh listed as future work |
+| GRAR-PINN (Gao et al. 2025) | **fixed** residual grid | add LHS points in rectangles around top-residual grid nodes | none | – (fixed sensor grid; NS application) |
 | VW-PINNs (Song et al. 2024) | loss weights | weight ∝ KDE volume per point | volume weighting | – |
+| ASRR-PINN (Zhou et al. 2025) | recursive 3-D subregions | split high-gradient blocks; resample | volume-weighted residual loss | 3-D-IC thermal application |
 | **DREIS** | fixed cells | probed energy + neighbour fallback + softmax smoothing; p ∝ (E+ε)^α mix | tempered (Nq+ε)^(−τ) | – (fixed grid) |
 | **DG-DREIS (ours)** | **adaptive cells (quadtree leaves)** | split hot leaves (relative threshold, depth ≤ D_max); merge cold complete sibling groups | tempered weights **+ area-weighted region mass** (p ∝ area × energy; child gets p/4) | 2×2 default; direction-adaptive (x / t / both per cell, MISER-like; notebooks 12–13): ~10% more accurate than the quadtree at the same cell count on Burgers (confirmed on fresh seeds), neutral on Schrödinger |
 | VEGAS (1978) | per-axis 1-D bins (separable) | move bin edges to equalise ∫\|f\| per bin | f/p weights (unbiased) | axis-separable, r-adaptive |
@@ -260,7 +263,7 @@ A truncated Gaussian mixture estimates the failure probability, serves as the er
    - Inverse Burgers (notebooks 14/14b): faster convergence in the Adam phase, but no final advantage after L-BFGS polishing (§6).
 4. **Direction-adaptive splitting (code 0.9.0; notebooks 12–13: ~10% more accurate than the quadtree at the same cell count on Burgers, 15/15 seeds and confirmed on fresh seeds; about half the added cells from a coarse start; neutral on Schrödinger; not made the default under the registered rule, see PROFESSOR_QA_OCT14.md)**, choosing x, t or both per cell as in MISER. This would be a new *combination* for PINN sampling. MISER, Foam and anisotropic AMR all precede it as ideas.
 
-**Risk.** If the Trynda et al. full text turns out to use quadtree refinement with coarsening *and* area-consistent sampling in space-time, point 1 shrinks to "the DREIS-specific version (probing + propagation + tempered IS)". GRAR-PINN and ASRR-PINN should also be read. Until then the claim should be worded as "to our knowledge".
+**Locked after reading Trynda, GRAR and ASRR (2026-10-19).** Trynda is FEM-style *h*-AMR **without** DREIS-style probed energy, neighbour propagation, tempered regional IS, or sibling merge. GRAR is a fixed residual-sensor grid that dumps extra LHS points into rectangles. ASRR recursively splits 3-D thermal subregions and volume-weights the loss, but is an IC-thermal application. **Keep the three-point contribution above.** Do not make direction-adaptive the default (registered rule). Word remaining uniqueness as "to our knowledge". The optional extra PDEs in `summary.md` §8 are **not** required by this overlap.
 
 ## 9. Why 2×2, and why binary splits
 
@@ -339,9 +342,8 @@ The proposed direction-adaptive rule follows MISER: for each hot cell, compare t
 ## 11. What could not be verified
 
 - **DREIS itself:** no public arXiv, DOI or journal record found. Cite it as an unpublished preprint.
-- **Trynda et al. 2025 (closest prior art):** the bibliographic data and abstract are verified. The method details are not: tree type, branching, coarsening, per-element point allocation, area weighting, importance weights, and whether space-time problems are treated. The full text was blocked from ScienceDirect, ULPGC, UC3M and SSRN.
-- **GRAR-PINN:** metadata and abstract verified. We could not tell whether the grid is fixed or adaptive, or what weighting is used.
-- **ASRR-PINN, DSAIS-PINN, Global–local resampling:** metadata verified on Crossref. Method descriptions come only from titles or from the DREIS paper.
+- **Trynda et al. 2025, GRAR-PINN, ASRR-PINN:** full texts now read (2026-10-19). See §5 and §8. ScienceDirect still 403's automated downloads; institutional OA copies were used for Trynda.
+- **DSAIS-PINN, Global–local resampling:** metadata verified on Crossref. Method descriptions come only from titles or from the DREIS paper.
 - **R3's retain threshold being exactly the mean residual:** this is from our reading of the paper, not re-checked in this pass.
 - **Path guiding:** the threshold value ρ and the details of the merge rule beyond "prune children" were not checked.
 - **MISER allocation:** the exact exponent used in Press & Farrar's allocation heuristic was not checked. The text says "roughly ∝ σ".

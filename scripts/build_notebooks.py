@@ -795,7 +795,7 @@ write("15_sensitivity.ipynb", [
 Five settings were never tuned: κ (neighbour weighting), β_E and β_p (memory of energies and probabilities),
 η (uniform floor), the batch size, and the IC/BC loss weights. Each is changed **one at a time** (halved/doubled or a
 nearby value) on our main configuration C3q (Burgers from 6×6), seeds 2010–2014; the default C3q runs on these seeds
-come from notebook 11.
+come from notebook 11 if `dreis-prior-results` is attached; otherwise this notebook also runs C3q.
 
 | setting | default | variants |
 |---|---|---|
@@ -808,8 +808,8 @@ come from notebook 11.
 
 60 runs, about 5 h on GPU T4 ×2. Verdicts (insensitive / MATTERS / BETTER) follow rules fixed before the run.
 
-**Inputs:** dreis-lab-code (**version 0.12.0+**; the first cell checks), dreis-lab-data, dreis-prior-results (version
-with `results_prior_nb14b.zip`, which contains the C3q runs on seeds 2010–2014).
+**Inputs:** dreis-lab-code (**version 0.12.0+**; the first cell checks), dreis-lab-data. Optional: dreis-prior-results
+(version with `results_prior_nb14b.zip`) to reuse the notebook-11 C3q runs; if it is missing, C3q is run here.
 """ + NB13_COMMON),
     code(SETUP),
     code(RESTORE),
@@ -821,7 +821,7 @@ if QUICK:
     OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
     cfgs = plan(['H_kap2', 'H_B4096'], ['burgers'], [2010], **OVR)
 else:
-    cfgs = plan(list(SENSITIVITY), ['burgers'], [2010, 2011, 2012, 2013, 2014], **OVR)
+    cfgs = plan(['C3q'] + list(SENSITIVITY), ['burgers'], [2010, 2011, 2012, 2013, 2014], **OVR)
 t0 = time.time()
 run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
 print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),

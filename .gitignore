@@ -22,6 +22,9 @@ kaggle/*.zip
 # Third-party papers and downloaded copies (copyright of their authors): cited in README instead
 /*.pdf
 
+# Local study notes (not part of the paper repo)
+Ojas-Study/
+
 # Editor / OS / office temporary files
 ~$*
 .~lock.*#

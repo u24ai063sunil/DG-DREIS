@@ -5,13 +5,13 @@
 wins on w of n paired seeds. Errors are the median relative L2 error over the last 20% of training (`l2re_med`).*
 
 
-**Status on 17 Oct (short answers; details below):**
+**Status on 19 Oct (short answers; details below):**
 
 | # | Question | Short answer |
 |---|---|---|
-| 1 | Hyperparameters, with proof | Each value is tagged and sourced: paper (page/table), tuned by us on a held-out seed with a criterion that does not use the reference solution, or justified by the ablation. κ, β_E, β_p, η and the batch size are untested defaults (a sweep would take ~5 GPU-h). |
-| 2 | Related papers | `docs/RELATED_WORK.md`, 48 checked references. The closest prior art is Trynda et al. 2025; only its abstract has been read. Novelty is stated "to our knowledge". |
-| 3 | Machine dependency | Same machine + seed gives bit-identical results, also across Kaggle sessions (checked). Other hardware or thread counts change the last bits, and over a full run this can grow to seed-sized differences, so every claim uses 5–15 paired seeds. |
+| 1 | Hyperparameters, with proof | Each value is tagged and sourced: paper (page/table), tuned by us on a held-out seed with a criterion that does not use the reference solution, or justified by the ablation. Notebook 15 (the remaining defaults) is **running** on Kaggle T4×2 (`kavyabhatiya/dreis-nb15-sensitivity`). Paste the REPORT here when it finishes. |
+| 2 | Related papers | `docs/RELATED_WORK.md`, 48 checked references. Trynda, GRAR and ASRR **full texts read 19 Oct**. Closest prior art is still Trynda (FEM guiding mesh, refine-only). Novelty locked: DREIS-specific probing + neighbour propagation + tempered IS; area-weighting necessity; robustness + direction-adaptive on Burgers. Optional extra PDEs not required. |
+| 3 | Machine dependency | Same machine + seed gives bit-identical results, also across Kaggle sessions (checked). Other hardware or thread counts change the last bits, and over a full run this can grow to seed-sized differences, so every claim uses 5–15 paired seeds. Notebook 16 is **running** on a P100 (`ojassrivastava05/dreis-nb16-hardware`). |
 | 4 | Inverse problems | **Tested (notebooks 14, 14b).** The method transfers: DREIS and our grid speed up the Adam phase (1.65×, 1.37×, 5/5). After L-BFGS polishing every method recovers ν to ~0.5%, and the sampler then gives no final advantage. |
 | 5 | Other PDEs | All 6 paper PDEs were tested. Ours helps where grid resolution matters (Burgers 1.63×, Schrödinger 1.16×) and is neutral elsewhere. **KdV tested (notebook 13b): not grid-sensitive, ours neutral (1.00) with a quarter of the cells.** |
 | 6 | Merging | Works as a cell-economy tool: 29–42% fewer cells at equal error from a too-fine start. Combined with direction-adaptive splitting it is 9.5% more accurate (5/5) with 10% fewer cells. It never fires from a coarse start. |
@@ -70,9 +70,11 @@ The rules for every test were written **before** the runs (pre-registration). A 
 stays failed; thresholds are never moved afterwards. The seeds are separate: 1999 for tuning, 2000–2009 for the
 main study and 2010–2014 for the ablation.
 
-**What is still missing.** The untuned defaults (κ, β_E, β_p, η, batch size, IC/BC weights) have no sensitivity
-evidence. A one-at-a-time sweep would supply it: fixed DREIS on Burgers, 5 seeds, each value halved and doubled.
-That is 12 variants × 5 seeds ≈ 18 run-h ≈ 5 h on Kaggle. It would show that our conclusions do not depend on these guesses.
+**Notebook 15 (launched 19 Oct).** The untuned defaults (κ, β_E, β_p, η, batch size, IC/BC weights) are swept
+one-at-a-time on C3q, Burgers, seeds 2010–2014, with verdicts registered before the run. Kernel:
+`kavyabhatiya/dreis-nb15-sensitivity`. The REPORT block from `nb15_report.txt` belongs here when the job
+finishes. Prediction written beforehand: most variants insensitive (within 10%); batch size and IC/BC weights
+most likely to matter; no variant BETTER by > 10% on 4/5 seeds.
 
 ---
 
@@ -90,13 +92,15 @@ assessment. In short:
   * Foam (Jadach 2003): binary splits, and cell probability ∝ volume × density, which is our area-weighting rule.
 * **Adaptive mesh refinement:** Berger–Oliger (1984) and Berger–Colella (1989); quadtree AMR with complete-family coarsening; anisotropic refinement.
 * **Closest prior art:** Trynda et al., *An h-adaptive collocation method for PINNs*, J. Comput. Sci. 91 (2025)
-  102684. It uses residual-driven, FEM-style mesh refinement for PINN collocation points. Only its abstract could be read
-  (the repository PDF returns 403 to automated downloads, but it is open access). **It must be read before claiming novelty.**
-* **Honest novelty position:** refining cells where the residual is high is not new, and neither is area-consistent
-  sampling (standard in Monte Carlo). What is new, to our knowledge:
+  102684. **Full text read 19 Oct.** Nested *h*-FEM guiding mesh; elements are broken when mean residual / size exceeds
+  a tolerance; a fixed budget *N* is placed by roulette then uniformly in the element. There is **no merge**, no DREIS
+  probed energy, no neighbour-energy fallback, and no tempered IS weights. GRAR-PINN (fixed residual-sensor grid + extra
+  LHS rectangles) and ASRR-PINN (3-D-IC thermal recursive split + volume-weighted loss) were also read. Overlap is not
+  large enough to drop claim 1 or to require extra PDEs.
+* **Honest novelty position** (locked 19 Oct, to our knowledge):
   1. Split/merge of a quadtree inside a DREIS-style regional importance sampler (probed energy + neighbour propagation + tempered weights).
   2. The demonstration that area weighting is *necessary* there (0.47× without it).
-  3. Robustness to the starting grid.
+  3. Robustness to the starting grid, plus direction-adaptive splitting as a confirmed Burgers improvement (not the default).
 
 ---
 
@@ -133,12 +137,11 @@ So the implementation is deterministic on a given setup, and machine-level round
 they stay tiny over 40k steps is not shown by this test; the E1/E2 pair suggests they can grow. That is the reason
 for the confirmation experiment below.
 
-**Possible confirmation experiment (cheap):** rerun 5 Burgers seeds of E1 and C3q
-* on a Kaggle **P100** GPU (a different architecture), and
-* on a second T4 session.
-
-Then check that (i) the T4 repeat is bit-identical and (ii) the P100 runs give the same paired ratio C3q/C1q
-within seed noise. That is 10–20 runs, about 1.5 h. It uses the GPU quota.
+**Notebook 16 (launched 19 Oct).** C1q and C3q, Burgers seeds 2000–2004, on a P100 as `HWP100_*`.
+Kernel: `ojassrivastava05/dreis-nb16-hardware`. Pre-registered: HW3 = C3q still beats C1q by > 1.10 with ≥ 4/5
+wins on the new GPU (this does not need the original T4 logs). HW1/HW2 (bit-identity / last-bit drift vs the
+original T4 `C1q`/`C3q` files) need `results_prior_nb14b.zip`, which is not in git. Paste `nb16_*_report.txt`
+here when the job finishes.
 
 ---
 
