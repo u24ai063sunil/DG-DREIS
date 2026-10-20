@@ -25,10 +25,16 @@ run that the remaining notebooks need. Each notebook's first cells extract it in
 | 13b_kdv_coarse | 15 | 0.10.0 | `results_prior_nb13.zip` or `results_prior_nb14b.zip` | 5–5.5 h | done 17 Oct |
 | 14_inverse_burgers | 25 | 0.10.0 | none | 2–2.5 h | done 15 Oct |
 | 14b_inverse_lbfgs | 25 | 0.11.0 | `results_prior_nb14b.zip` (contains the trained notebook-14 runs) | ~1 h | done 15 Oct |
-| 15_sensitivity | 60 (+5 C3q if prior zip missing) | 0.12.0 | optional `results_prior_nb14b.zip` (C3q is run in-notebook if absent) | ~5 h | done 20 Oct (`kavyabhatiya/dreis-nb15-sensitivity`; the prior zip was attached, so the notebook-11 C3q runs were reused) |
-| 16_hardware_check | 10 per GPU | 0.12.0 | optional `results_prior_nb14b.zip` (needed only for bit-identity vs original T4 logs; HW3 does not) | ~1.5–2 h on P100 (~1 h on T4 ×2) | launched 19 Oct, `ojassrivastava05/dreis-nb16-hardware` |
+| 15_sensitivity | 65 (12 H variants + C3q × 5 seeds; +5 C3q if prior zip missing) | 0.12.0 | optional `results_prior_nb14b.zip` (C3q is run in-notebook if absent) | ~5.3 h | **done** 20 Oct, `kavyabhatiya/dreis-nb15-sensitivity` |
+| 16_hardware_check | 10 per GPU | 0.12.0 | optional `results_prior_nb14b.zip` (needed only for bit-identity vs original T4 logs; HW3 does not) | ~0.9 h on T4 (session got T4, not P100) | **done** 19 Oct, `ojassrivastava05/dreis-nb16-hardware` |
 
 The current upload set is `kaggle/dreis-lab-code.zip` (0.12.0) and `kaggle/dreis-lab-data.zip`. The prior-results zip
-(`results_prior_nb14b.zip`, ~7 MB) is **not in git**; notebooks 15–16 were made runnable without it (15 runs C3q;
-16 still answers HW3). After each run, download the output zip into `results/`. Locally, new runs are merged into
-`results/v2_all`, copying only runs whose `final.json` is not there yet. Never print Kaggle tokens or commit them.
+(`results_prior_nb14b.zip`) is **not in git**; notebooks 15–16 were made runnable without it (15 runs C3q;
+16 still answers HW3). After each run, download the output zip into `results/`. Locally, merge with
+`python scripts/merge_into_v2_all.py results/nb15_kaggle/results/v2 results/nb16_kaggle/results/v2` (or any path
+that contains `exp/setting/seed*/final.json`), copying only runs whose `final.json` is not already in
+`results/v2_all`. Never print Kaggle tokens or commit them.
+
+**Word reports:** `report_build/compute.py` needs the full historical `results/v2_all` (~494 runs) plus `results/P3*`.
+With only the nb15/nb16 merge on a fresh clone, keep the committed `report_build/metrics.json` and existing `.docx`
+files; rebuild after restoring the full archive locally.

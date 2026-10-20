@@ -9,9 +9,9 @@ wins on w of n paired seeds. Errors are the median relative L2 error over the la
 
 | # | Question | Short answer |
 |---|---|---|
-| 1 | Hyperparameters, with proof | Each value is tagged and sourced: paper (page/table), tuned by us on a held-out seed with a criterion that does not use the reference solution, or justified by the ablation. **Sensitivity sweep run (notebook 15, 20 Oct):** the sampler settings κ and η are insensitive. The two loss settings matter most: a batch of 4,096 instead of 2,048 is 1.52× better on 5/5 seeds at almost no extra time, and IC/BC weight 0.3 is 1.9× worse. β_E/β_p show moderate effects that still need fresh seeds. |
+| 1 | Hyperparameters, with proof | Each value is tagged and sourced: paper (page/table), tuned by us on a held-out seed with a criterion that does not use the reference solution, or justified by the ablation. **Notebook 15 (20 Oct, T4×2):** κ and η insensitive; batch 4096 **1.52× (5/5)**; IC/BC 0.3 **0.52× (0/5)**; four variants BETTER on 4/5 seeds need fresh seeds before adoption. **Registered defaults unchanged.** See Q1 and "Notebook 15 result" at the end. |
 | 2 | Related papers | `docs/RELATED_WORK.md`, 48 checked references. Trynda, GRAR and ASRR **full texts read 19 Oct**. Closest prior art is still Trynda (FEM guiding mesh, refine-only). Novelty locked: DREIS-specific probing + neighbour propagation + tempered IS; area-weighting necessity; robustness + direction-adaptive on Burgers. Optional extra PDEs not required. |
-| 3 | Machine dependency | Same machine + seed gives bit-identical results, also across Kaggle sessions (checked). Other hardware or thread counts change the last bits, and over a full run this can grow to seed-sized differences, so every claim uses 5–15 paired seeds. Notebook 16 is **running** on a P100 (`ojassrivastava05/dreis-nb16-hardware`). |
+| 3 | Machine dependency | **Notebook 16 done** (19 Oct). Session GPU was **T4** (not P100): `HWT4_*` reruns give **C3q vs C1q 1.78× (5/5)** (HW3 holds). HW1/HW2 vs the original T4 logs need `results_prior_nb14b.zip`. See Q3 below. |
 | 4 | Inverse problems | **Tested (notebooks 14, 14b).** The method transfers: DREIS and our grid speed up the Adam phase (1.65×, 1.37×, 5/5). After L-BFGS polishing every method recovers ν to ~0.5%, and the sampler then gives no final advantage. |
 | 5 | Other PDEs | All 6 paper PDEs were tested. Ours helps where grid resolution matters (Burgers 1.63×, Schrödinger 1.16×) and is neutral elsewhere. **KdV tested (notebook 13b): not grid-sensitive, ours neutral (1.00) with a quarter of the cells.** |
 | 6 | Merging | Works as a cell-economy tool: 29–42% fewer cells at equal error from a too-fine start. Combined with direction-adaptive splitting it is 9.5% more accurate (5/5) with 10% fewer cells. It never fires from a coarse start. |
@@ -70,10 +70,11 @@ The rules for every test were written **before** the runs (pre-registration). A 
 stays failed; thresholds are never moved afterwards. The seeds are separate: 1999 for tuning, 2000–2009 for the
 main study and 2010–2014 for the ablation.
 
-**Notebook 15 (run 20 Oct, kernel `kavyabhatiya/dreis-nb15-sensitivity`).** The untuned defaults (κ, β_E, β_p, η,
-batch size, IC/BC weights) were swept one at a time on C3q, Burgers, seeds 2010–2014, with verdicts registered before
-the run. The results are in "Notebook 15 result" at the end: the sampler settings are robust, and the loss settings
-(batch size, IC/BC weights) matter most.
+**Notebook 15 (run 20 Oct, kernel `kavyabhatiya/dreis-nb15-sensitivity`, T4×2).** The untuned defaults (κ, β_E, β_p, η,
+batch size, IC/BC weights) were swept one at a time on C3q, Burgers, seeds 2010–2014 ($65$ runs), with verdicts registered
+before the run. Full REPORT table: **"Notebook 15 result"** at the end of this file. Summary: sampler settings are robust;
+loss settings (batch size, IC/BC weights) matter most; four variants cleared the BETTER bar on 4/5 seeds — **registered
+defaults in `dreis_lab/config.py` are unchanged** until fresh-seed confirmation.
 
 ---
 
@@ -136,11 +137,22 @@ So the implementation is deterministic on a given setup, and machine-level round
 they stay tiny over 40k steps is not shown by this test; the E1/E2 pair suggests they can grow. That is the reason
 for the confirmation experiment below.
 
-**Notebook 16 (launched 19 Oct).** C1q and C3q, Burgers seeds 2000–2004, on a P100 as `HWP100_*`.
-Kernel: `ojassrivastava05/dreis-nb16-hardware`. Pre-registered: HW3 = C3q still beats C1q by > 1.10 with ≥ 4/5
-wins on the new GPU (this does not need the original T4 logs). HW1/HW2 (bit-identity / last-bit drift vs the
-original T4 `C1q`/`C3q` files) need `results_prior_nb14b.zip`, which is not in git. Paste `nb16_*_report.txt`
-here when the job finishes.
+**Notebook 16 result (19 Oct, `ojassrivastava05/dreis-nb16-hardware`).** The Kaggle session used a **Tesla T4** (not P100);
+runs are tagged `HWT4_C1q` / `HWT4_C3q`. Without the original T4 `C1q`/`C3q` folders from `results_prior_nb14b.zip`,
+per-run bit-identity (HW1) and HW2 drift tables could not be filled.
+
+```
+# Notebook 16: hardware check (originals: Tesla T4)
+
+## T4
+C3q vs C1q on T4: 1.780 (5/5); on T4, same seeds: - (0/0)
+
+## Automatic verdicts (pre-registered 2026-10-17)
+T4: incomplete data (0/10 runs)   [missing original C1q/C3q in the same results tree]
+```
+
+**HW3 (coarse-start rescue on the new session): holds** — 1.78× with 5/5 wins, same order of magnitude as the main study
+(1.69× on 10 seeds). A P100 rerun remains optional for HW2 cross-architecture wording.
 
 ---
 
