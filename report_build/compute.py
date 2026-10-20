@@ -252,6 +252,51 @@ O["nb13b"] = dict(
     seed={e: {r["seed"]: robust(r) for r in get(V2, e, "kdv", K5).values()} for e in ("C1q", "C3q", "D3q", "C1", "C3", "E1")},
     pairs={f"{a}_{b}": summ(V2, a, "kdv", seeds=K5, ref=b)
            for a, b in (("E1", "C1q"), ("C3q", "C1q"), ("D3q", "C3q"), ("D3q", "C1q"), ("C3q", "E1"), ("D3q", "E1"), ("C1", "C1q"))})
+# 15 sensitivity of the untuned settings on C3q (Burgers, seeds 2010-2014; rules fixed 2026-10-17)
+from dreis_lab.experiments import SENSITIVITY  # noqa: E402
+S15 = range(2010, 2015)
+
+
+def sens_verdict(st):
+    r, w, n = st["ratio"], st["wins"], st["npair"]
+    if 1 / 1.10 <= r <= 1.10:
+        return "insensitive"
+    if r < 1 / 1.10 and n - w >= n - n // 5:
+        return "MATTERS"
+    if r > 1.10 and w >= n - n // 5:
+        return "BETTER"
+    return "unclear"
+
+
+O["nb15"] = {}
+for e in SENSITIVITY:
+    st = summ(V2, e, "burgers", seeds=S15, ref="C3q")
+    base, var = get(V2, "C3q", "burgers", S15), get(V2, e, "burgers", S15)
+    st.update(verdict=sens_verdict(st), seed_ratio=[robust(base[k]) / robust(var[k]) for k in sorted(var)],
+              wall=float(np.mean([r["wall_clock_s"] for r in var.values()])))
+    O["nb15"][e] = st
+O["nb15_base"] = dict(wall=float(np.mean([r["wall_clock_s"] for r in get(V2, "C3q", "burgers", S15).values()])),
+                      seed={r["seed"]: robust(r) for r in get(V2, "C3q", "burgers", S15).values()},
+                      gm_2000_04=gm("C3q", "burgers", range(2000, 2005)))
+# 16 hardware check: the session got a T4 (HWT4_*); compared run by run with the originals (seeds 2000-2004)
+H16 = {}
+for e in ("C1q", "C3q"):
+    o, h = get(V2, e, "burgers", range(2000, 2005)), get(V2, "HWT4_" + e, "burgers", range(2000, 2005))
+    rows = []
+    for k in sorted(set(o) & set(h)):
+        lo = [r for r in o[k]["log"]]
+        lh = [r for r in h[k]["log"]]
+        keys = [c for c in (lo[0] if lo else {}) if c != "wall_clock_s"]
+        same_log = len(lo) == len(lh) and all(a.get(c) == b.get(c) for a, b in zip(lo, lh) for c in keys)
+        rows.append(dict(seed=k, orig=robust(o[k]), rerun=robust(h[k]), same=bool(o[k]["final"]["l2re"] == h[k]["final"]["l2re"]
+                    and robust(o[k]) == robust(h[k])), same_log=bool(same_log), n_eval=len(lo),
+                    wall_o=o[k]["wall_clock_s"], wall_h=h[k]["wall_clock_s"], code_o=o[k].get("code_version"),
+                    code_h=h[k].get("code_version"), gpu_h=h[k].get("gpu")))
+    H16[e] = rows
+O["nb16"] = dict(rows=H16, n_ident=sum(r["same"] and r["same_log"] for v in H16.values() for r in v),
+                 n=sum(len(v) for v in H16.values()),
+                 hw3=summ(V2, "HWT4_C3q", "burgers", seeds=range(2000, 2005), ref="HWT4_C1q"),
+                 orig=summ(V2, "C3q", "burgers", seeds=range(2000, 2005), ref="C1q"))
 # answers of 14 Oct, Q5: per-PDE summary (DREIS vs uniform; ours vs fixed from 2x and 4x coarser starts)
 O["q5"] = {s: dict(E1_E0=summ(V2, "E1", s, ref="E0"), C3_C1=summ(V2, "C3", s, ref="C1"), C3q_C1q=summ(V2, "C3q", s, ref="C1q"))
            for s in S6}

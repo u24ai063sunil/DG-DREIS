@@ -1,6 +1,6 @@
 # Answers to the professor's questions of 14 Oct 2026
 
-*All numbers come from `results/v2_all` (554 runs, all on Tesla T4 GPUs; notebooks 12–15 added 180 on 14–20 Oct) and the paper (`latest-rp-2.pdf`).
+*All numbers come from `results/v2_all` (564 runs, all on Tesla T4 GPUs; notebooks 12–16 added 190 on 14–20 Oct) and the paper (`latest-rp-2.pdf`).
 "Ratio" = error of the second method / error of the first, so > 1 means the first is better. "(w/n)" = the first
 wins on w of n paired seeds. Errors are the median relative L2 error over the last 20% of training (`l2re_med`).*
 
@@ -11,7 +11,7 @@ wins on w of n paired seeds. Errors are the median relative L2 error over the la
 |---|---|---|
 | 1 | Hyperparameters, with proof | Each value is tagged and sourced: paper (page/table), tuned by us on a held-out seed with a criterion that does not use the reference solution, or justified by the ablation. **Notebook 15 (20 Oct, T4×2):** κ and η insensitive; batch 4096 **1.52× (5/5)**; IC/BC 0.3 **0.52× (0/5)**; four variants BETTER on 4/5 seeds need fresh seeds before adoption. **Registered defaults unchanged.** See Q1 and "Notebook 15 result" at the end. |
 | 2 | Related papers | `docs/RELATED_WORK.md`, 48 checked references. Trynda, GRAR and ASRR **full texts read 19 Oct**. Closest prior art is still Trynda (FEM guiding mesh, refine-only). Novelty locked: DREIS-specific probing + neighbour propagation + tempered IS; area-weighting necessity; robustness + direction-adaptive on Burgers. Optional extra PDEs not required. |
-| 3 | Machine dependency | **Notebook 16 done** (19 Oct). Session GPU was **T4** (not P100): `HWT4_*` reruns give **C3q vs C1q 1.78× (5/5)** (HW3 holds). HW1/HW2 vs the original T4 logs need `results_prior_nb14b.zip`. See Q3 below. |
+| 3 | Machine dependency | **Notebook 16 done on T4** (19 Oct; the session got a T4, not a P100). **HW1:** all 10 reruns are bit-identical to the originals, including every logged evaluation, despite 18 days, code 0.4.0 → 0.12.0 and another Kaggle machine. **HW3:** C3q vs C1q 1.78× (5/5). Still open: **HW2**, a different GPU type (P100 rerun). |
 | 4 | Inverse problems | **Tested (notebooks 14, 14b).** The method transfers: DREIS and our grid speed up the Adam phase (1.65×, 1.37×, 5/5). After L-BFGS polishing every method recovers ν to ~0.5%, and the sampler then gives no final advantage. |
 | 5 | Other PDEs | All 6 paper PDEs were tested. Ours helps where grid resolution matters (Burgers 1.63×, Schrödinger 1.16×) and is neutral elsewhere. **KdV tested (notebook 13b): not grid-sensitive, ours neutral (1.00) with a quarter of the cells.** |
 | 6 | Merging | Works as a cell-economy tool: 29–42% fewer cells at equal error from a too-fine start. Combined with direction-adaptive splitting it is 9.5% more accurate (5/5) with 10% fewer cells. It never fires from a coarse start. |
@@ -139,7 +139,8 @@ for the confirmation experiment below.
 
 **Notebook 16 result (19 Oct, `ojassrivastava05/dreis-nb16-hardware`).** The Kaggle session used a **Tesla T4** (not P100);
 runs are tagged `HWT4_C1q` / `HWT4_C3q`. Without the original T4 `C1q`/`C3q` folders from `results_prior_nb14b.zip`,
-per-run bit-identity (HW1) and HW2 drift tables could not be filled.
+per-run bit-identity (HW1) and HW2 drift tables could not be filled in the Kaggle session. **They were filled locally on
+20 Oct**, where the originals are in `results/v2_all` (table below).
 
 ```
 # Notebook 16: hardware check (originals: Tesla T4)
@@ -151,8 +152,22 @@ C3q vs C1q on T4: 1.780 (5/5); on T4, same seeds: - (0/0)
 T4: incomplete data (0/10 runs)   [missing original C1q/C3q in the same results tree]
 ```
 
-**HW3 (coarse-start rescue on the new session): holds** — 1.78× with 5/5 wins, same order of magnitude as the main study
-(1.69× on 10 seeds). A P100 rerun remains optional for HW2 cross-architecture wording.
+**HW1 (same GPU type, computed locally 20 Oct): REPRODUCED EXACTLY.** All 10 reruns are bit-identical to the originals:
+the final and median-last-20% L2RE match, and so does **every one of the 80 evaluations in each training log** (losses,
+errors, grid diagnostics). Only the wall-clock time differs. The originals were run on 1–2 Oct with code **0.4.0** in
+other Kaggle sessions. The reruns used code **0.12.0** on 19 Oct. So eight code versions and 18 days later, on another T4
+machine, the results are identical to the last bit.
+
+| run | seeds | identical to the original? | wall-clock original → rerun |
+|---|---|---|---|
+| C1q (fixed 6×6) | 2000–2004 | 5/5, full logs identical | 775–1183 s → 1128–1150 s |
+| C3q (ours from 6×6) | 2000–2004 | 5/5, full logs identical | 716–1155 s → 767–1158 s |
+
+**HW3 (coarse-start rescue on the new session): holds**: 1.78× with 5/5 wins, identical to the original 1.78× on these
+seeds (as it must be, since every run is identical).
+
+**Still open (HW2):** a different GPU architecture. A P100 (or any non-T4) rerun would measure cross-architecture
+drift. The notebook detects and tags the GPU itself; in the 19 Oct session the accelerator setting did not take.
 
 ---
 

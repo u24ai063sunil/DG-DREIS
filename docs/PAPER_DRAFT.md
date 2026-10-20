@@ -169,7 +169,7 @@ Unknown viscosity $\nu$, $2{,}000$ observations with $1\%$ noise, start $16\time
 
 One-at-a-time $\times 1/2$ and $\times 2$ (or a nearby value) of $\kappa$, $\beta_E$, $\beta_p$, $\eta$, batch size, and IC/BC weights on C3q, Burgers, seeds $2010$–$2014$. Pre-registered verdicts: **insensitive** if the ratio vs C3q sits in $[1/1.10,\,1.10]$; **MATTERS** if the default is $>10\%$ better on $\ge 4/5$ seeds; **BETTER** if the variant is, which would need fresh seeds before adoption. Prediction, written before the run: most variants insensitive; batch size and IC/BC weights most likely to matter; no variant BETTER by $>10\%$ on $4/5$ seeds.
 
-**Result (65 runs, 20 Oct, T4$\times$2; ratio $>1$ = variant better).** The prediction "no variant BETTER" was wrong: four variants passed the BETTER rule. **Registered defaults unchanged.**
+**Result (60 new runs plus the 5 reused notebook-11 C3q baselines, 20 Oct, T4$\times$2; ratio $>1$ = variant better).** The prediction "no variant BETTER" was wrong: four variants passed the BETTER rule. **Registered defaults unchanged.**
 
 | setting (default) | lower value | higher value |
 |---|---|---|
@@ -187,7 +187,7 @@ Reading:
 
 ### 5.8 Hardware (notebook 16)
 
-All $494$ protocol-v2 runs used Tesla T4. Notebook 16 (19 Oct) reran C1q/C3q on Burgers seeds $2000$–$2004$; the session GPU was **T4** (`HWT4_*`), not P100. **HW3 holds:** C3q vs C1q **$1.78\times$ ($5/5$)** on the new session. HW1/HW2 tables were incomplete without the original T4 `C1q`/`C3q` runs in the same results tree (`results_prior_nb14b.zip`). A P100 rerun is optional for cross-architecture drift (HW2).
+All $494$ protocol-v2 runs used Tesla T4. Notebook 16 (19 Oct) reran C1q/C3q on Burgers seeds $2000$–$2004$; the session GPU was **T4** (`HWT4_*`), not P100. **HW3 holds:** C3q vs C1q **$1.78\times$ ($5/5$)** on the new session. **HW1 holds (checked locally against the originals):** all $10$ reruns are bit-identical to the original runs, including every one of the $80$ logged evaluations per run. The originals were made 18 days earlier with code 0.4.0 on other Kaggle T4 machines; the reruns used code 0.12.0. Only wall-clock time differs. Cross-architecture drift (HW2, e.g. P100) remains untested.
 
 ---
 

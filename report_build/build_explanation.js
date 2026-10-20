@@ -70,10 +70,10 @@ TBL(['Part', 'What it explains'], [
   ['1. The problem', 'PDEs, physics-informed neural networks (PINNs), training points, and why their placement matters'],
   ['2. DREIS (the paper)', 'importance sampling, cells, energy, probing, smoothing, spreading to neighbours, sampling weights'],
   ['3. Our extension (DG-DREIS)', 'coarse and fine grids, splitting, area weighting, contact weights, merging, split shapes, direction-adaptive splitting'],
-  ['4. How we test fairly', 'error measures, seeds, paired comparisons, pre-registration, ablation, hyperparameter sources, reproducibility, the benchmark PDEs, experiment names, the Kaggle workflow'],
+  ['4. How we test fairly', 'error measures, seeds, paired comparisons, pre-registration, ablation, hyperparameter sources, reproducibility, the benchmark PDEs, experiment names, the Kaggle workflow, the sensitivity sweep'],
   ['5. What we found', 'coarse-start rescue, grid sensitivity, direction-adaptive splitting, merging, inverse problems and L-BFGS'],
   ['6. Glossary', 'every term in one or two lines']], [1.2, 3]);
-P('**How to read this document.** Each concept has the same structure: a one-sentence idea (blue box), a plain explanation, often a picture, an example (orange box) and why it matters for our project (green box). Numbers come from our 479 runs in `results/v2_all` (all on Tesla T4 GPUs). The project report (`DREIS_Project_Report.docx`) has the full details and every table.');
+P('**How to read this document.** Each concept has the same structure: a one-sentence idea (blue box), a plain explanation, often a picture, an example (orange box) and why it matters for our project (green box). Numbers come from our 564 runs in `results/v2_all` (all on Tesla T4 GPUs). The project report (`DREIS_Project_Report.docx`) has the full details and every table.');
 
 // ================================================================ PART 1
 H1('Part 1. The Problem We Are Solving');
@@ -260,7 +260,7 @@ TBL(['Setting', 'Value', 'Source'], [
   ['α, τ', '1, 1', 'our tuning on seed 1999 (validation residual)'],
   ['learning-rate decay', 'smooth, to 1%', 'ours: step decay caused 13× error swings late in training'],
   ['pool size N', '131,072', 'ours: enough candidates in the smallest cells'],
-  ['κ, β_E, β_p, η, batch, IC/BC weights', '1, 0.9, 0.9, 0.05, 2048, 1', 'assumptions; not tuned (a sweep would take ~5 GPU-hours)'],
+  ['κ, β_E, β_p, η, batch, IC/BC weights', '1, 0.9, 0.9, 0.05, 2048, 1', 'assumptions, then tested one at a time in notebook 15 (section 4.11)'],
   ['θ_split, P_split, K_G, k_warm, D_max', '2, 2, 500, 5000, 2–3', 'ours; supported by the ablation'],
   ['θ_merge, P_merge', '0.5, 3', 'ours; set below θ_split for hysteresis; untested'],
   ['dir_bins, dir_rho, dir_min', '4, 0.25, 64', 'ours; checked offline; sensitivity untested']], [2.6, 1.6, 2.4]);
@@ -269,8 +269,8 @@ H2('4.7 Reproducibility and machine dependency');
 IDEA('The same code, settings, seed and machine give exactly the same numbers; different hardware changes the last digits, which can grow over a long run.');
 B(['Each random stream (pool, network start, batches, probes, observations) has its own seed, so adding a feature does not shift the others.',
   'A run that is stopped and resumed from its **checkpoint** gives exactly the same result as an uninterrupted one (automated tests check this).',
-  'Runs from different Kaggle sessions, on different T4 machines and days, were bit-identical up to the first grid split (checked on 4 seeds).',
-  'Changing the number of CPU threads changed results by about 1 part in 10 million after 400 steps. Over a full run such tiny differences can grow: two code paths doing the same maths ended 25% apart on one seed. This is why every claim uses 5–15 paired seeds, and why all 479 runs used the same GPU type.']);
+  'Runs from different Kaggle sessions, on different T4 machines and days, are bit-identical. Notebook 16 reran 10 runs 18 days later with a newer code version (0.12.0 instead of 0.4.0) on another T4: all 10 matched the originals in every one of their 80 logged evaluations; only the wall-clock time differed.',
+  'Changing the number of CPU threads changed results by about 1 part in 10 million after 400 steps. Over a full run such tiny differences can grow: two code paths doing the same maths ended 25% apart on one seed. This is why every claim uses 5–15 paired seeds, and why all runs used the same GPU type (Tesla T4). A run on a different GPU type (P100) has not been made yet.']);
 
 H2('4.8 The benchmark PDEs');
 IDEA('We used the six problems of the paper, each with a different kind of difficulty.');
@@ -292,10 +292,24 @@ TBL(['Name', 'Meaning'], [
   ['A_*', 'ablation variants of C3q (section 4.5)'],
   ['D3q / D3 / D3m', 'direction-adaptive splitting from 6×6 / the paper grid / the 2× finer start with merging'],
   ['I0, I1, I1q, I3q, ID3q', 'inverse Burgers with the samplers of E0, E1, C1q, C3q, D3q'],
-  ['I0L … ID3qL', 'the same inverse runs finished with L-BFGS']], [1.4, 4.6]);
+  ['I0L … ID3qL', 'the same inverse runs finished with L-BFGS'],
+  ['H_*', 'C3q with one untuned setting changed (sensitivity sweep, section 4.11)'],
+  ['HWT4_C1q, HWT4_C3q', 'C1q and C3q rerun on another GPU session (hardware check, section 4.7)']], [1.4, 4.6]);
 
 H2('4.10 How the runs are done');
-P('The code is a Python package (`dreis_lab`, version 0.11.0, 82 automated tests). Experiments run on Kaggle\'s free GPUs (2× Tesla T4, about 30 GPU-hours per week): each experiment is a notebook that installs the code and data from uploaded Kaggle datasets, runs 4 trainings in parallel, prints a REPORT block with the pre-registered verdicts and saves the results. Earlier runs needed for a comparison are attached as a third dataset, so nothing is recomputed. Locally, every new run is merged into `results/v2_all`.');
+P('The code is a Python package (`dreis_lab`, version 0.12.0, 85 automated tests). Experiments run on Kaggle\'s free GPUs (2× Tesla T4, about 30 GPU-hours per week): each experiment is a notebook that installs the code and data from uploaded Kaggle datasets, runs 4 trainings in parallel, prints a REPORT block with the pre-registered verdicts and saves the results. Earlier runs needed for a comparison are attached as a third dataset, so nothing is recomputed. Locally, every new run is merged into `results/v2_all`.');
+
+H2('4.11 Testing the settings we never tuned (sensitivity sweep)');
+IDEA('A sensitivity sweep changes one setting at a time, a little up and a little down, and checks whether the result moves.');
+P('Notebook 15 changed each untuned setting of our main configuration (C3q, Burgers from 6×6) to a lower and a higher value, on 5 seeds, with the same pass/fail rules as always (within 10% = insensitive).');
+TBL(['Setting (default)', 'Lower', 'Higher', 'Reading'], [
+  ['batch size (2048)', '1024: 0.82×, worse', '4096: **1.52× better, 5/5**', 'more points per step clearly help (only 6% slower)'],
+  ['IC/BC weight (1)', '0.3: **0.52×, much worse**', '3: 1.63×, but only 3/5', 'never weaken the conditions; stronger is promising'],
+  ['β_E, energy memory (0.9)', '0.8: 0.88×', '0.95: 1.22×, 4/5', 'smoother energies help'],
+  ['β_p, probability memory (0.9)', '0.8: 1.13×, 4/5', '0.95: 0.93×', 'faster-reacting probabilities help'],
+  ['κ, neighbour weighting (1)', '0.5: 1.06×', '2: 1.13×, 4/5', 'probably noise: κ hardly changes the sampling'],
+  ['η, uniform floor (0.05)', '0.02: 1.02×', '0.10: 1.00×', 'no effect']], [1.6, 1.3, 1.4, 2.0]);
+WHY('The settings of the sampler itself are robust. The settings of the loss (batch size, condition weights) matter most; they are shared by every method, so our comparisons stay fair, but all methods could be about 1.5× more accurate with a larger batch. My prediction that no setting would be clearly better was wrong. "Better" results must be confirmed on fresh seeds before a default is changed, because any small change moves single runs by up to ±30%.');
 
 // ================================================================ PART 5
 H1('Part 5. What We Found');
@@ -331,7 +345,9 @@ TBL(['Question', 'Answer'], [
   ['Does it work for inverse problems?', 'It speeds up the Adam phase; after L-BFGS all samplers find ν to ~0.5% with no difference between them.'],
   ['Is it novel?', 'To our knowledge, for the DREIS-specific version; the closest prior work (Trynda et al. 2025) still has to be read in full. The DREIS paper itself lists an adaptive grid as future work.'],
   ['Does it help on every PDE?', 'Only where the grid size matters (Burgers, Schrödinger). On KdV, Allen–Cahn and the VCMS cases the grid hardly matters, and ours is neutral (KdV 1.00 with a quarter of the paper\'s cells).'],
-  ['What is still open?', 'Sensitivity of the untuned settings; a check on other hardware; new PDEs with sharp features; reading the closest prior work in full.']], [2.2, 3.8]);
+  ['Are the untuned settings a problem?', 'The sampler settings are robust. The batch size and IC/BC weights matter (batch 4096 is 1.52× better for every method alike); comparisons stay fair.'],
+  ['Does it depend on the machine?', 'On the same GPU type it is exactly reproducible (10/10 runs identical 18 days later). A different GPU type has not been tested yet.'],
+  ['What is still open?', 'Confirming the better settings on fresh seeds; a run on a different GPU type (P100); new PDEs with sharp features.']], [2.2, 3.8]);
 
 // ================================================================ PART 6
 H1('Part 6. Glossary');

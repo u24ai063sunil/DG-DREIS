@@ -15,6 +15,8 @@ const f3 = x => (x === null || x === undefined) ? '-' : Number(x).toFixed(3);
 const inv = s => (s && s.ratio) ? (1 / s.ratio).toFixed(2) + '×' : '-';
 const ci = s => (s && s.lo !== undefined) ? `${f2(s.lo)}–${f2(s.hi)}` : '-';
 const KP = M.nb13b.pairs, K13 = M.nb13b;
+const S15 = M.nb15, H16 = M.nb16;
+const sv = e => `${f2(S15[e].ratio)} (${S15[e].wins}/${S15[e].npair})`;
 const N10 = M.nb10, N11 = M.nb11, NB = M.nb10b, NBP = M.nb10b_pairs, N12 = M.nb12, Q5 = M.q5, N13 = M.nb13, N14 = M.nb14;
 const P13 = N13.pairs, I14 = N14.stats, J14 = N14.pairs, L14 = M.nb14b.stats, K14 = M.nb14b.pairs;
 const pc2 = x => (100 * x).toFixed(2) + '%';
@@ -70,7 +72,7 @@ function TBL(headers, rows, fr, fills = null) {
 // ============================================================ PAGE 1: title + summary
 body.push(new Paragraph({ spacing: { before: 200, after: 80 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Implementation of DREIS-PINN and Our Dynamic-Grid Solution', bold: true, size: 36, color: C.accent })] }));
 body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 60 }, children: [new TextRun({ text: 'Progress report for faculty review', size: 22, color: '444444' })] }));
-body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [new TextRun({ text: 'October 2026 — updated 17 October with the review follow-ups, notebooks 12–14b and 13b, related work and answers to the new questions', size: 20, color: '666666' })] }));
+body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [new TextRun({ text: 'October 2026 — updated 20 October with the review follow-ups, notebooks 12–16, related work and answers to the new questions', size: 20, color: '666666' })] }));
 H2('Summary');
 P('We implemented the DREIS sampler from **“DREIS-PINN: Dynamic Regional Energy-Based Importance Sampling for Physics-Informed Neural Networks”** (Yu et al.) and reproduced it on six benchmark settings. We then designed and tested **DG-DREIS**, our extension that replaces the paper’s fixed regional grid with a dynamic quadtree grid, the limitation the paper itself names as future work.');
 TBL(['Question', 'Short answer'], [
@@ -80,7 +82,7 @@ TBL(['Question', 'Short answer'], [
   ['Review follow-ups', `**Done (Section 6).** Too-fine grids (50×50, 100×100) cost little; “why 4 children”: the split direction matters, not the number; ablation: area weighting is essential (paper formulas: ${inv(N11.A_lit)} our error). Choosing the split direction per cell keeps the accuracy with about half the added cells (Section 6.4). Inverse problem (unknown viscosity): the advantages carry over to Adam training; finishing with L-BFGS identifies ν to about 0.5% with every sampler, after which they end level (Section 6.6).`],
   ['Related work; questions of 14 Oct', '**Section 8.** Closest prior art: Trynda et al. (2025), only its abstract read so far; novelty claimed “to our knowledge”. Short answers to all six questions.'],
   ['What could we not improve?', `Accuracy at the paper’s grid; staying within 10% of the tuned grid from every start (12×12: ${f3(N10.C3.ratio)}, needed 0.909); VCMS and Allen–Cahn/KdV/VCMS-FL from coarse starts; probe coverage, probe reuse and merging.`],
-  ['Scale of the study', `${M.n_runs} training runs, ~${Math.round(M.run_hours)} GPU run-hours on Kaggle (2× Tesla T4), 82 automated tests, decision rules fixed before each experiment.`]], [1.3, 4]);
+  ['Scale of the study', `${M.n_runs} training runs, ~${Math.round(M.run_hours)} GPU run-hours on Kaggle (2× Tesla T4), 85 automated tests, decision rules fixed before each experiment.`]], [1.3, 4]);
 box(`Our contribution is **protection against a poorly chosen grid**, not higher peak accuracy. The paper hand-tunes the grid for every equation; with a too-coarse grid fixed DREIS reaches ${f2(SPREAD_FIX)}× the error of the tuned grid, while ours stays within ${inv(N10.C3)} from every starting grid tested on Burgers (10 seeds). The ablation shows this needs our area-weighted (measure-consistent) formulas: with the paper’s per-region formulas the dynamic grid is worse than no refinement.`, C.good, 'Main finding.');
 
 FIG('gridsens.png', 470, 'Burgers (10 seeds): error vs grid choice. Fixed DREIS (grey) degrades on coarse grids; DG-DREIS (red) stays close to the tuned grid from every start. Too-fine grids cost little for either.');
@@ -89,7 +91,7 @@ FIG('gridsens.png', 470, 'Burgers (10 seeds): error vs grid choice. Fixed DREIS 
 H1('1. What We Did');
 TBL(['Step', 'What', 'Outcome'], [
   ['1. Analysis', 'Studied the paper’s equations (Eq. 1–6, Algorithm 1) and found that a naive dynamic grid would silently inflate sampling mass on split cells', 'Measure-consistent design (`complete_solution.docx`)'],
-  ['2. Implementation', 'Python package: 5 PDEs, reference solvers, DREIS sampler, quadtree grid, trainer, metrics', '82 tests; exact match to the paper’s equations verified'],
+  ['2. Implementation', 'Python package: 5 PDEs, reference solvers, DREIS sampler, quadtree grid, trainer, metrics', '85 tests; exact match to the paper’s equations verified'],
   ['3. Reproduction', 'Paper’s method (fixed DREIS) vs uniform sampling on all 6 settings', 'Mechanism reproduced; Burgers gain close to paper'],
   ['4. Tuning', 'Unreported values tuned once on a separate seed, by held-out PDE residual', 'α = 1, τ = 1 frozen for all runs'],
   ['5. Our method', 'DG-DREIS vs DREIS: same budget, paired seeds, pre-registered pass/fail rules', 'Equal accuracy at the paper grid; robust to coarse grids'],
@@ -239,7 +241,7 @@ H1('7. Reliability of the Results', false);
 B(['**Seed noise is large:** fixed DREIS on Burgers varies 2.8× between random seeds. With 5 seeds, effects under ~20% cannot be detected reliably.',
   '**Two apparent wins were retracted after fresh-seed confirmation:** ours 1.19× better than the paper grid (fresh seeds: 0.82×, pooled 0.99×) and full probe coverage +26% (fresh seeds: 0.86×). The coarse-grid advantage (1.69×) held on every one of 10 seeds.',
   '**End-of-training fluctuations** produced a fake 3.5× DREIS gain on Allen–Cahn in our first run; we switched to the median of the last 20% of training.',
-  '**Correctness checks:** 82 tests, including an exact match of our DREIS update to an independent implementation of the paper’s equations, mass conservation on splitting, and bit-identical resume after interruption.']);
+  '**Correctness checks:** 85 tests, including an exact match of our DREIS update to an independent implementation of the paper’s equations, mass conservation on splitting, and bit-identical resume after interruption.']);
 H2('Limitations');
 B(['Unreported paper settings prevent one-to-one comparison of absolute errors.',
   'VCMS is our own reconstruction from the paper’s description.',
@@ -265,12 +267,12 @@ TBL(['Related work', 'Relation to our method'], [
   ['DREIS paper (Yu et al.)', 'Lists “an adaptive grid that refines high-energy regions” as future work (p. 11); its region probability has no area factor, which on a refined grid is our failing A_lit variant'],
   ['RAD, R3, ASM II (Mao & Meng 2023), DMIS (Yang, Qiu & Fu 2023)', 'DREIS’s baselines. ASM II uses fixed subdomains; DMIS uses an adaptive mesh only to interpolate scores; none splits or merges sampling cells'],
   ['VEGAS, MISER, Foam (adaptive Monte Carlo)', 'Cell probability ∝ area × density is standard there (our rule); MISER and Foam split along a data-chosen axis (our notebook 12)'],
-  ['Trynda et al. 2025, h-adaptive PINN collocation', '**Closest prior art**: residual-driven mesh refinement for PINNs. Only the abstract could be read; must be read before a novelty claim']], [1.6, 3.4]);
+  ['Trynda et al. 2025, h-adaptive PINN collocation', '**Closest prior art**: residual-driven mesh refinement for PINNs. Read in full (19 Oct): refine-only FEM guiding mesh, no merging, no DREIS probing or tempered weights; our novelty claim stands']], [1.6, 3.4]);
 P('**Novelty, to our knowledge:** a split/merge grid inside a DREIS-style sampler, the evidence that area weighting is necessary there, and robustness to the starting grid; residual-driven refinement itself is not new.');
 TBL(['Question', 'Short answer'], [
-  ['1. How were hyperparameters chosen, with proof?', 'Paper values cited by page and table (Table 1 and caption, p. 5; Eqs. 3, 6). α = 1, τ = 1 tuned once on a held-out seed by the PDE residual, never the reference solution (other choices 1.5–2.5× worse); smooth learning-rate decay because step decay let the error swing 13×. Our method’s settings: ablation (Section 6.3). κ, β_E, β_p, η and batch size are untested defaults; a sweep (~5 h GPU) is proposed'],
+  ['1. How were hyperparameters chosen, with proof?', `Paper values cited by page and table (Table 1 and caption, p. 5; Eqs. 3, 6). α = 1, τ = 1 tuned once on a held-out seed by the PDE residual, never the reference solution (other choices 1.5–2.5× worse); smooth learning-rate decay because step decay let the error swing 13×. Our method’s settings: ablation (Section 6.3). **Swept in notebook 15:** κ, η insensitive; β_E/β_p moderate (need fresh seeds); the loss settings matter most: batch 4,096 ${sv('H_B4096')} better, IC/BC weight 0.3 ${sv('H_w0.3')}; shared by all methods, so comparisons stay fair; defaults unchanged`],
   ['2. Papers related to DREIS and our approach', 'Table above'],
-  ['3. Machine dependency', `All ${M.n_v2} final-protocol runs on Tesla T4; same setup and seed are bit-identical, including across Kaggle sessions (logs identical up to the first split, 4 seeds checked). Other hardware or thread counts change the last bits (1e-7 over 400 steps), which can grow to seed-sized differences over a run, hence all claims use 5–15 paired seeds`],
+  ['3. Machine dependency', `All ${M.n_v2} final-protocol runs on Tesla T4; same setup and seed are bit-identical, including across Kaggle sessions (logs identical up to the first split, 4 seeds checked). Other hardware or thread counts change the last bits (1e-7 over 400 steps), which can grow to seed-sized differences over a run, hence all claims use 5–15 paired seeds. **Notebook 16:** ${H16.n_ident}/${H16.n} reruns on another T4, 18 days later with newer code, bit-identical to the originals in every logged value; rescue reproduces (${rw(H16.hw3)}). A different GPU type (P100) is still untested`],
   ['4. Inverse problems', `**Tested (Section 6.6):** applies unchanged; DREIS vs uniform ${f2(J14.I1_I0.u.ratio)}×, coarse-grid rescue ${f2(J14.I3q_I1q.u.ratio)}×, parity with the paper grid at about half the cells, 5/5 seeds each. With L-BFGS finishing (notebook 14b) ν is identified to about 0.5% by every method, but the samplers then end level: the benefit is faster training, not a better final answer`],
   ['5. Other PDEs', `All 6 paper settings tested. Ours helps where resolution matters: Burgers ${rw(Q5.burgers.C3q_C1q)} and Schrödinger ${rw(Q5.schrodinger.C3q_C1q)} from 4× coarser; neutral on Allen–Cahn, VCMS and KdV (notebook 13b, 4× coarser: ${rw(KP.C3q_C1q)}; KdV is not grid-sensitive, fixed 63 cells vs paper grid ${rw(KP.E1_C1q)}, so nothing to rescue). Ours helps exactly where resolution matters`],
   ['6. Merging of cells', `Works from a too-fine start: equal error with 42% (Burgers) and ${Math.round(100 * (1 - NB.F3m.leaves / NB.F3.leaves))}% (Schrödinger) fewer cells, mostly right after warm-up; can never fire from a coarse start (refined cells stay hard). It saves cells, not error; combined with direction-adaptive splitting ${f2(N13.merge.D3m.ratio)}× more accurate with ${f2(N13.merge.D3m.cells / N13.merge.F3m.cells)}× the cells`]], [1.3, 4]);
@@ -280,11 +282,14 @@ H1('9. Future Options and Scope', false);
 TBL(['Option', 'What it would show', 'Effort', 'Priority'], [
   ['**A. Grid-sensitivity study**', `**Done** (Section 6.1): Burgers: coarse-grid protection confirmed, 10% rule narrowly missed; Schrödinger: fixed DREIS barely grid-sensitive`, '—', 'Done'],
   ['**H. Direction-adaptive splitting**', '**Done** (Section 6.4): half the added cells at equal accuracy from coarse starts; not adopted (one rule could not be passed)', '—', 'Done'],
-  ['**I. Related-work study**', '**Done** (Section 8); remaining: read Trynda et al. (2025) in full', 'Reading', 'Now'],
+  ['**I. Related-work study**', '**Done** (Section 8); Trynda et al., GRAR and ASRR read in full (19 Oct); novelty claim stands', '—', 'Done'],
   ['**J. Notebook 13**', '**Done** (Section 6.5): ~10% gain at equal cells confirmed on fresh seeds; merging + direction rule works', '—', 'Done'],
   ['**K. Inverse problems (notebook 14)**', '**Done** (Section 6.6): all advantages carry over to Adam training; ν identified after L-BFGS (Option M)', '—', 'Done'],
   ['**L. KdV from 4× coarser (notebook 13b)**', '**Done:** KdV is not grid-sensitive (fixed 63 cells within 12% of the paper grid); ours no gain, no harm (0.996×); our prediction was wrong', '—', 'Done'],
   ['**M. L-BFGS polishing (notebook 14b)**', '**Done** (Section 6.6): ν identified to ~0.5%; the samplers’ head start does not survive polishing', '—', 'Done'],
+  ['**N. Sensitivity sweep (notebook 15)**', `**Done:** sampler settings robust; batch 4,096 ${sv('H_B4096')}, IC/BC 0.3 ${sv('H_w0.3')}; 4 “better” variants need fresh seeds; our prediction was wrong`, '—', 'Done'],
+  ['**O. Reproducibility (notebook 16)**', `**Done on T4:** ${H16.n_ident}/${H16.n} bit-identical reruns; a P100 run (different GPU type) is optional`, '~1.5 h GPU', 'Low'],
+  ['**P. Fresh-seed check of notebook 15**', 'Rerun C1q/C3q/D3q with batch 4,096 (± IC/BC 3, β_E 0.95) on new seeds: do the conclusions keep their size?', '~2–3 h GPU', 'Medium'],
   ['**B. Sharper problems**', 'Burgers with 4× smaller viscosity (exact Cole–Hopf reference): a regime where resolution should matter and an accuracy gain may appear', '~1 day + 3–4 h GPU', 'High'],
   ['**C. Higher dimensions**', '2D space + time: fixed grids grow as n³, so adaptive grids should pay off most; the paper lists this as future work', 'New PDE module, 5–10 h GPU', 'Medium'],
   ['**D. Adaptive concentration**', 'Adjust α and τ during training; τ was the single most influential setting in our tuning', '~1 day + runs', 'Medium'],
@@ -292,8 +297,8 @@ TBL(['Option', 'What it would show', 'Effort', 'Priority'], [
   ['**F. Wider baselines**', 'Add RAD and ASM II for a complete comparison with the paper’s Table 2', '1–2 days + runs', 'Low–medium'],
   ['**G. Contact the authors**', 'Obtain unreported settings and VCMS definition to compare absolute numbers', 'Email', 'Now']], [1.3, 3, 1, 0.7]);
 H2('Proposed scope for the next phase');
-N(['Read Trynda et al. (2025) in full (Option I) and email the authors (Option G) now.',
-  'All registered experiments are done. Optional: a sensitivity sweep of the untuned defaults (~5 h) and a second-GPU check (~1.5 h), each with rules fixed before running.',
+N(['Email the authors (Option G) now; the related-work reading is complete.',
+  'All registered experiments are done (notebooks 15–16 were the last). Optional: the fresh-seed check of notebook 15 (Option P, ~2–3 h) and a P100 run (Option O, ~1.5 h), each with rules fixed before running.',
   'If quota allows, run the sharper Burgers test (Option B), where resolution may finally matter.',
   'Write up: reproduction study + measure-consistent dynamic grid + coarse-grid protection + ablation + direction-adaptive splitting + documented negative results (suitable for a workshop or reproducibility track).']);
 box('Even if Option B shows no further gain, the project already delivers a careful open reproduction of DREIS, a mathematically consistent dynamic-grid extension whose consistency is shown to be essential by ablation, a replicated practical benefit (protection against a too-coarse grid), and one confirmed accuracy gain: about 10% on Burgers at the same cell count from direction-adaptive splitting.', C.blue, 'Expected outcome.');
