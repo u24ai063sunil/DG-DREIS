@@ -1,15 +1,15 @@
 # Answers to the professor's questions of 14 Oct 2026
 
-*All numbers come from `results/v2_all` (494 runs, all on Tesla T4 GPUs; notebooks 12, 13, 14, 14b and 13b added 120 on 14–17 Oct) and the paper (`latest-rp-2.pdf`).
+*All numbers come from `results/v2_all` (554 runs, all on Tesla T4 GPUs; notebooks 12–15 added 180 on 14–20 Oct) and the paper (`latest-rp-2.pdf`).
 "Ratio" = error of the second method / error of the first, so > 1 means the first is better. "(w/n)" = the first
 wins on w of n paired seeds. Errors are the median relative L2 error over the last 20% of training (`l2re_med`).*
 
 
-**Status on 19 Oct (short answers; details below):**
+**Status on 20 Oct (short answers; details below):**
 
 | # | Question | Short answer |
 |---|---|---|
-| 1 | Hyperparameters, with proof | Each value is tagged and sourced: paper (page/table), tuned by us on a held-out seed with a criterion that does not use the reference solution, or justified by the ablation. Notebook 15 (the remaining defaults) is **running** on Kaggle T4×2 (`kavyabhatiya/dreis-nb15-sensitivity`). Paste the REPORT here when it finishes. |
+| 1 | Hyperparameters, with proof | Each value is tagged and sourced: paper (page/table), tuned by us on a held-out seed with a criterion that does not use the reference solution, or justified by the ablation. **Sensitivity sweep run (notebook 15, 20 Oct):** the sampler settings κ and η are insensitive. The two loss settings matter most: a batch of 4,096 instead of 2,048 is 1.52× better on 5/5 seeds at almost no extra time, and IC/BC weight 0.3 is 1.9× worse. β_E/β_p show moderate effects that still need fresh seeds. |
 | 2 | Related papers | `docs/RELATED_WORK.md`, 48 checked references. Trynda, GRAR and ASRR **full texts read 19 Oct**. Closest prior art is still Trynda (FEM guiding mesh, refine-only). Novelty locked: DREIS-specific probing + neighbour propagation + tempered IS; area-weighting necessity; robustness + direction-adaptive on Burgers. Optional extra PDEs not required. |
 | 3 | Machine dependency | Same machine + seed gives bit-identical results, also across Kaggle sessions (checked). Other hardware or thread counts change the last bits, and over a full run this can grow to seed-sized differences, so every claim uses 5–15 paired seeds. Notebook 16 is **running** on a P100 (`ojassrivastava05/dreis-nb16-hardware`). |
 | 4 | Inverse problems | **Tested (notebooks 14, 14b).** The method transfers: DREIS and our grid speed up the Adam phase (1.65×, 1.37×, 5/5). After L-BFGS polishing every method recovers ν to ~0.5%, and the sampler then gives no final advantage. |
@@ -70,11 +70,10 @@ The rules for every test were written **before** the runs (pre-registration). A 
 stays failed; thresholds are never moved afterwards. The seeds are separate: 1999 for tuning, 2000–2009 for the
 main study and 2010–2014 for the ablation.
 
-**Notebook 15 (launched 19 Oct).** The untuned defaults (κ, β_E, β_p, η, batch size, IC/BC weights) are swept
-one-at-a-time on C3q, Burgers, seeds 2010–2014, with verdicts registered before the run. Kernel:
-`kavyabhatiya/dreis-nb15-sensitivity`. The REPORT block from `nb15_report.txt` belongs here when the job
-finishes. Prediction written beforehand: most variants insensitive (within 10%); batch size and IC/BC weights
-most likely to matter; no variant BETTER by > 10% on 4/5 seeds.
+**Notebook 15 (run 20 Oct, kernel `kavyabhatiya/dreis-nb15-sensitivity`).** The untuned defaults (κ, β_E, β_p, η,
+batch size, IC/BC weights) were swept one at a time on C3q, Burgers, seeds 2010–2014, with verdicts registered before
+the run. The results are in "Notebook 15 result" at the end: the sampler settings are robust, and the loss settings
+(batch size, IC/BC weights) matter most.
 
 ---
 
@@ -408,3 +407,35 @@ The start is 9×7 = 63 cells; the paper grid is 36×30 = 1,080. Seeds 2000–200
 3. **This completes Q5.** Ours helps exactly where grid resolution matters (Burgers 1.63×, Schrödinger 1.16×). It is neutral
    wherever the grid does not matter (KdV 1.00, Allen–Cahn, the VCMS cases), and it never clearly hurt.
 
+## Notebook 15 result: sensitivity of the untuned settings (run 20 Oct 2026, 60 runs, T4) — answer to Q1
+
+One setting at a time was changed on C3q (Burgers from 6×6), seeds 2010–2014. Ratio > 1 means the **variant** is better
+than the default.
+
+| setting (default) | variant: ratio (wins/5), registered verdict | variant: ratio (wins/5), registered verdict | reading |
+|---|---|---|---|
+| batch size (2048) | 1024: 0.82 (1/5), **MATTERS** | 4096: **1.52 (5/5), BETTER**; every seed 1.28–1.91 | more residual points help clearly; 4096 took only 6% more wall time on T4 |
+| IC/BC weight (1) | 0.3: **0.52 (0/5), MATTERS** | 3: 1.63 (3/5), unclear (seeds 0.76–3.96) | weakening the conditions hurts badly; strengthening them often helps, but not reliably |
+| β_E, energy memory (0.9) | 0.8: 0.88 (3/5), unclear | 0.95: 1.22 (4/5), BETTER | consistent direction: smoother energies help |
+| β_p, probability memory (0.9) | 0.8: 1.13 (4/5), BETTER | 0.95: 0.93 (1/5), insensitive | consistent direction: faster-reacting probabilities help |
+| κ, neighbour weighting (1) | 0.5: 1.06 (4/5), insensitive | 2: 1.13 (4/5), BETTER | **probably noise**: κ barely changes the sampling probabilities (checked: at most ~2% of a cell's probability), and both directions came out "better" |
+| η, uniform floor (0.05) | 0.02: 1.02 (2/5), insensitive | 0.10: 1.00 (3/5), insensitive | insensitive |
+
+**My prediction ("no variant is BETTER") was wrong:** four variants passed the BETTER rule.
+
+**How much of this is noise.** Single runs are noisy. Any change, even one that barely touches the sampler (κ), moves
+individual seeds by up to ±30%. The default runs on seeds 2013 and 2014 are among C3q's worst (4.4e-3 and 5.8e-3; the
+seed 2000–2004 average is 3.1e-3), so a perturbed run tends to look better on those seeds. This is why the rule says
+"BETTER → confirm on fresh seeds" before any default is changed.
+
+**What is solid:**
+1. **The loss settings matter more than the sampler settings.** The batch size and the IC/BC weights produce the large,
+   consistent effects. The sampler's own settings (κ, η, and to a lesser degree β_E/β_p) are within noise or moderate.
+2. **The default batch is too small.** 4,096 points per step was better on every seed, 1.52× overall, for 6% more wall
+   time on T4; 1,024 was worse. This is a training-protocol setting shared by every method, uniform and DREIS included.
+   All our comparisons used the same batch for every method, so they remain fair, but absolute errors could be lower.
+3. **IC/BC weights below 1 hurt badly** (0.52, 0/5). Above 1 is promising but inconsistent across seeds.
+
+**Not yet known:** whether the main conclusions (coarse-start rescue, direction-adaptive gain) keep their size with a
+larger batch and a stronger IC/BC weight. A follow-up would rerun C1q/C3q/D3q with batch 4096 (and possibly IC/BC
+weight 3 and β_E 0.95) on fresh seeds. Rules would be fixed first, and it would take ~2–3 GPU-hours.

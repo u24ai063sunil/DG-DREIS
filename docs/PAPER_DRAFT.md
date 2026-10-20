@@ -169,7 +169,21 @@ Unknown viscosity $\nu$, $2{,}000$ observations with $1\%$ noise, start $16\time
 
 One-at-a-time $\times 1/2$ and $\times 2$ (or a nearby value) of $\kappa$, $\beta_E$, $\beta_p$, $\eta$, batch size, and IC/BC weights on C3q, Burgers, seeds $2010$–$2014$. Pre-registered verdicts: **insensitive** if the ratio vs C3q sits in $[1/1.10,\,1.10]$; **MATTERS** if the default is $>10\%$ better on $\ge 4/5$ seeds; **BETTER** if the variant is, which would need fresh seeds before adoption. Prediction, written before the run: most variants insensitive; batch size and IC/BC weights most likely to matter; no variant BETTER by $>10\%$ on $4/5$ seeds.
 
-*Results of the T4$\times$2 sweep are merged from the Kaggle output of `kavyabhatiya/dreis-nb15-sensitivity` into this subsection when `nb15_report.txt` is in `results/`.*
+**Result (60 runs, 20 Oct; ratio $>1$ = variant better).** The prediction "no variant BETTER" was wrong: four variants passed the BETTER rule.
+
+| setting (default) | lower value | higher value |
+|---|---|---|
+| batch size (2048) | 1024: $0.82$ ($1/5$), MATTERS | 4096: $1.52$ ($5/5$, every seed $1.28$–$1.91$), BETTER; $+6\%$ wall time |
+| IC/BC weight (1) | 0.3: $0.52$ ($0/5$), MATTERS | 3: $1.63$ ($3/5$, seeds $0.76$–$3.96$), unclear |
+| $\beta_E$ (0.9) | 0.8: $0.88$ ($3/5$), unclear | 0.95: $1.22$ ($4/5$), BETTER |
+| $\beta_p$ (0.9) | 0.8: $1.13$ ($4/5$), BETTER | 0.95: $0.93$ ($1/5$), insensitive |
+| $\kappa$ (1) | 0.5: $1.06$ ($4/5$), insensitive | 2: $1.13$ ($4/5$), BETTER |
+| $\eta$ (0.05) | 0.02: $1.02$, insensitive | 0.10: $1.00$, insensitive |
+
+Reading:
+- **The loss settings dominate.** Batch size and IC/BC weights give the large, consistent effects. These settings are shared by every method, and all our comparisons used the same values, so the relative conclusions are unaffected. Absolute errors could be about $1.5\times$ lower with a larger batch.
+- **The sampler's own settings are robust.** $\eta$ is insensitive. The $\kappa=2$ "BETTER" is probably noise: $\kappa$ changes cell probabilities by at most $\sim 2\%$, and both directions came out better. $\beta_E$ and $\beta_p$ move in consistent directions (smoother energies, faster-reacting probabilities) by $13$–$22\%$; they need fresh seeds.
+- **Caution.** Any perturbation moves single seeds by up to $\pm 30\%$, and the default C3q runs on seeds 2013–2014 are among its worst, which inflates "better" by regression to the mean. No default is changed without a fresh-seed confirmation.
 
 ### 5.8 Hardware (notebook 16)
 
