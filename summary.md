@@ -1,6 +1,6 @@
 # DG-DREIS: Project Summary
 
-*Status on 20 October 2026. Repository: github.com/u24ai063sunil/DG-DREIS (private).*
+*Status on 21 October 2026. All questions from both of the professor's reviews are answered with experiments. Repository: github.com/u24ai063sunil/DG-DREIS (private).*
 
 ## 1. What the project is
 
@@ -28,17 +28,18 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 |---|---|---|
 | Python package (PDEs, samplers, dynamic grid, trainer, inverse problems, L-BFGS polishing, analysis) | `dreis_lab/` (v0.12.0) | done |
 | Automated tests | `tests/` (85 tests, CPU) | all pass |
-| Kaggle notebooks 00–16 (each prints a REPORT with rules fixed in advance) | `notebooks/`, built by `scripts/build_notebooks.py` | **00–16 run** (15–16 finished 19–20 Oct; outputs local in `results/`, not in git) |
+| Kaggle notebooks 00–16 (each prints a REPORT with rules fixed in advance) | `notebooks/`, built by `scripts/build_notebooks.py` | **00–16 run** (16 also on the laptop CPU, 20–21 Oct; outputs local in `results/`, not in git) |
 | Reference data for 6 PDEs (including our own solvers for the two VCMS cases) | `data/` | done |
 | Training runs | `results/v2_all` (570 runs: 564 on Tesla T4, 6 on a laptop CPU; not in git) | done |
-| Project report (30 pages) | `DREIS_Project_Report.docx` | up to date to notebook 13b |
-| Mentor report (10 pages) | `report_implementation_DREIS_OUR_solution.docx` | up to date to notebook 13b |
-| Concept explanation (15 pages) | `explaination_full.docx` | up to date |
+| Project report (33 pages) | `DREIS_Project_Report.docx` | up to date (all notebooks, incl. the CPU check) |
+| Mentor report (10 pages) | `report_implementation_DREIS_OUR_solution.docx` | up to date |
+| Concept explanation (16 pages) | `explaination_full.docx` | up to date |
 | Design spec | `complete_solution.docx` (v2.0), `docs/ARCHITECTURE.md` | done |
 | Related work (48 checked references) | `docs/RELATED_WORK.md` | done; Trynda / GRAR / ASRR **full texts read 19 Oct**; novelty locked |
 | Methods paper draft | `docs/PAPER_DRAFT.md` | drafted 19 Oct from the mentor report + architecture |
-| Answers to the professor's questions | `docs/PROFESSOR_QA_OCT14.md` | done; **Q1 and Q3 updated 20 Oct** with nb15/nb16 REPORTs |
+| Answers to the professor's questions | `docs/PROFESSOR_QA_OCT14.md` | done; Q1 and Q3 completed 20–21 Oct (nb15, nb16 on T4 and CPU) |
 | Kaggle workflow | `docs/KAGGLE.md` | done |
+| Plan for the optional next steps | `docs/NEXT_STEPS_PLAN.md` | written 21 Oct (notebooks 17–18, not built) |
 | Git repository | GitHub, private | pushed |
 
 ## 3. What we did, in order
@@ -66,6 +67,8 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 | 18 Oct | Git repository created and pushed | – | private GitHub repo |
 | **19 Oct** | Trynda / GRAR / ASRR read in full; novelty locked; paper drafted; nb15/16 launched on two Kaggle accounts | 60+10 GPU | extras in §8 not started (overlap not large) |
 | **20 Oct** | nb15 merged; nb16 complete; docs updated | 65 + 10 | Q1 closed (batch/IC/BC matter; 4 BETTER variants need fresh seeds); Q3 HW3 on T4: C3q vs C1q **1.78× (5/5)** |
+| 20–21 Oct | nb16 HW2 on the laptop CPU (Kaggle offered no P100) | 6 | runs differ like seeds (median 6.4%, max 23.5%); conclusion unchanged (1.71× vs 1.77× on T4); Q3 closed |
+| 21 Oct | Plan for optional next steps | – | `docs/NEXT_STEPS_PLAN.md` |
 
 ## 4. Professor's first review (12 October): all done
 
@@ -108,22 +111,29 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 - Narrow misses were recorded as misses, never re-scored.
 - Wrong predictions are stated in the reports.
 
-## 7. What is still open (paper-ready plan)
+## 7. What is still open
 
-**Closed by the plan:** Trynda/GRAR/ASRR; novelty; methods draft; optional extra PDEs skipped; notebooks **15 and 16 run**;
-REPORTs in docs; nb15 and nb16 merged into `results/v2_all` (**564** runs on the full local archive). nb16 HW1 filled locally: **10/10 bit-identical** to the originals.
+**Nothing required.** Both reviews are fully answered. Closed items:
+* Trynda, GRAR and ASRR read in full; novelty locked.
+* Methods paper drafted (`docs/PAPER_DRAFT.md`).
+* Notebooks 15 and 16 run, notebook 16 also on CPU.
+* All reports and docs rebuilt from the full local archive (`results/v2_all`, 570 runs).
 
-**Optional (not blocking the paper story):**
+**Optional, planned in `docs/NEXT_STEPS_PLAN.md` (not built yet):**
 
-1. Fresh-seed confirmation (~2–3 h) before changing defaults: e.g. batch 4096 on C1q/C3q/D3q.
-2. Rebuild Word reports after `report_build/compute.py` with full `results/v2_all` + `results/P3*` locally.
+| step | question | runs | GPU time |
+|---|---|---|---|
+| **A. Notebook 17**: confirm the better training settings | Are batch 4096, β_E 0.95, β_p 0.8 really better on fresh seeds (2015–2019)? With the confirmed ones combined, do the main conclusions (rescue 1.6–1.8×, direction-adaptive gain) keep their size? | 35 | ~3 h |
+| **B. Notebook 18**: new PDEs with sharp, localised features | Sharp Burgers (viscosity ÷ 4, exact Cole–Hopf reference) and a 2-D Poisson problem with a sharp peak: does our method help *more* where the difficulty is sharper and more concentrated, and can it beat the paper's grid outright there? | 50 | ~4 h |
 
-## 8. Possible next steps (optional, not requested)
+A should come first (cheap; it decides the training settings for B). Each has rules and predictions written in the plan.
+The **paper draft** (`docs/PAPER_DRAFT.md`) can be finished in parallel. It needs no new runs.
 
-- **New PDEs with sharp, localised features**, where our method should help most: Burgers with 4× smaller viscosity
-  (exact Cole–Hopf reference), or a 2-D Poisson/Helmholtz problem with a peak or boundary layer.
+## 8. Further ideas (not planned)
+
 - **Moving hard regions**, where merging should matter for accuracy, not only for cell count.
-- **Confirming direction-adaptive splitting** on another PDE with an axis-aligned feature, before making it the default.
+- **Confirming direction-adaptive splitting** on another PDE with an axis-aligned feature before making it the
+  default (Sharp Burgers in notebook 18 is a first step).
 - **Write-up:** the defensible story is "robustness to the grid choice, area weighting as a necessary condition,
   direction-adaptive splitting as a confirmed improvement for axis-aligned features".
 
