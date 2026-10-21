@@ -187,7 +187,7 @@ Reading:
 
 ### 5.8 Hardware (notebook 16)
 
-All $494$ protocol-v2 runs used Tesla T4. Notebook 16 (19 Oct) reran C1q/C3q on Burgers seeds $2000$–$2004$; the session GPU was **T4** (`HWT4_*`), not P100. **HW3 holds:** C3q vs C1q **$1.78\times$ ($5/5$)** on the new session. **HW1 holds (checked locally against the originals):** all $10$ reruns are bit-identical to the original runs, including every one of the $80$ logged evaluations per run. The originals were made 18 days earlier with code 0.4.0 on other Kaggle T4 machines; the reruns used code 0.12.0. Only wall-clock time differs. Cross-architecture drift (HW2, e.g. P100) remains untested.
+All $494$ protocol-v2 runs used Tesla T4. Notebook 16 (19 Oct) reran C1q/C3q on Burgers seeds $2000$–$2004$; the session GPU was **T4** (`HWT4_*`), not P100. **HW3 holds:** C3q vs C1q **$1.78\times$ ($5/5$)** on the new session. **HW1 holds (checked locally against the originals):** all $10$ reruns are bit-identical to the original runs, including every one of the $80$ logged evaluations per run. The originals were made 18 days earlier with code 0.4.0 on other Kaggle T4 machines; the reruns used code 0.12.0. Only wall-clock time differs. **HW2 (different hardware, laptop CPU; Kaggle offered no P100):** C1q/C3q on seeds $2000$–$2002$. $0/6$ runs are identical; the per-run difference is median $6.4\%$, max $23.5\%$. For C1q seed $2000$ the two runs agree to $0.03\%$ at step $500$ and drift to seed-like differences by step $5{,}000$. **HW3 holds on CPU:** C3q vs C1q $1.71\times$ ($3/3$), against $1.77\times$ on T4 for the same seeds. Reproducibility is exact on the same hardware type; across hardware, single runs move like seeds, and paired multi-seed conclusions do not change.
 
 ---
 

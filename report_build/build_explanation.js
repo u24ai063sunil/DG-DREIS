@@ -73,7 +73,7 @@ TBL(['Part', 'What it explains'], [
   ['4. How we test fairly', 'error measures, seeds, paired comparisons, pre-registration, ablation, hyperparameter sources, reproducibility, the benchmark PDEs, experiment names, the Kaggle workflow, the sensitivity sweep'],
   ['5. What we found', 'coarse-start rescue, grid sensitivity, direction-adaptive splitting, merging, inverse problems and L-BFGS'],
   ['6. Glossary', 'every term in one or two lines']], [1.2, 3]);
-P('**How to read this document.** Each concept has the same structure: a one-sentence idea (blue box), a plain explanation, often a picture, an example (orange box) and why it matters for our project (green box). Numbers come from our 564 runs in `results/v2_all` (all on Tesla T4 GPUs). The project report (`DREIS_Project_Report.docx`) has the full details and every table.');
+P('**How to read this document.** Each concept has the same structure: a one-sentence idea (blue box), a plain explanation, often a picture, an example (orange box) and why it matters for our project (green box). Numbers come from our 570 runs in `results/v2_all` (all on Tesla T4 GPUs). The project report (`DREIS_Project_Report.docx`) has the full details and every table.');
 
 // ================================================================ PART 1
 H1('Part 1. The Problem We Are Solving');
@@ -270,7 +270,8 @@ IDEA('The same code, settings, seed and machine give exactly the same numbers; d
 B(['Each random stream (pool, network start, batches, probes, observations) has its own seed, so adding a feature does not shift the others.',
   'A run that is stopped and resumed from its **checkpoint** gives exactly the same result as an uninterrupted one (automated tests check this).',
   'Runs from different Kaggle sessions, on different T4 machines and days, are bit-identical. Notebook 16 reran 10 runs 18 days later with a newer code version (0.12.0 instead of 0.4.0) on another T4: all 10 matched the originals in every one of their 80 logged evaluations; only the wall-clock time differed.',
-  'Changing the number of CPU threads changed results by about 1 part in 10 million after 400 steps. Over a full run such tiny differences can grow: two code paths doing the same maths ended 25% apart on one seed. This is why every claim uses 5–15 paired seeds, and why all runs used the same GPU type (Tesla T4). A run on a different GPU type (P100) has not been made yet.']);
+  'Changing the number of CPU threads changed results by about 1 part in 10 million after 400 steps. Over a full run such tiny differences can grow: two code paths doing the same maths ended 25% apart on one seed. This is why every claim uses 5–15 paired seeds, and why all comparison runs used the same GPU type (Tesla T4).',
+  'On **different hardware** (our laptop CPU instead of a T4 GPU) the runs start almost identical (one example: 0.03% apart after 500 steps) but drift apart, and end like different seeds (median 6% different, at most 24%). The conclusion still holds: ours beats the fixed 6×6 grid 1.71× on the CPU (3/3 seeds) against 1.77× on the T4.']);
 
 H2('4.8 The benchmark PDEs');
 IDEA('We used the six problems of the paper, each with a different kind of difficulty.');
@@ -346,8 +347,8 @@ TBL(['Question', 'Answer'], [
   ['Is it novel?', 'To our knowledge, for the DREIS-specific version; the closest prior work (Trynda et al. 2025) still has to be read in full. The DREIS paper itself lists an adaptive grid as future work.'],
   ['Does it help on every PDE?', 'Only where the grid size matters (Burgers, Schrödinger). On KdV, Allen–Cahn and the VCMS cases the grid hardly matters, and ours is neutral (KdV 1.00 with a quarter of the paper\'s cells).'],
   ['Are the untuned settings a problem?', 'The sampler settings are robust. The batch size and IC/BC weights matter (batch 4096 is 1.52× better for every method alike); comparisons stay fair.'],
-  ['Does it depend on the machine?', 'On the same GPU type it is exactly reproducible (10/10 runs identical 18 days later). A different GPU type has not been tested yet.'],
-  ['What is still open?', 'Confirming the better settings on fresh seeds; a run on a different GPU type (P100); new PDEs with sharp features.']], [2.2, 3.8]);
+  ['Does it depend on the machine?', 'On the same GPU type it is exactly reproducible (10/10 runs identical 18 days later). On a CPU single runs differ like different seeds (median 6%), but the conclusions do not change (1.71× vs 1.77×).'],
+  ['What is still open?', 'Confirming the better settings on fresh seeds; new PDEs with sharp features.']], [2.2, 3.8]);
 
 // ================================================================ PART 6
 H1('Part 6. Glossary');

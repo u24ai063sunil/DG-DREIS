@@ -297,11 +297,34 @@ O["nb16"] = dict(rows=H16, n_ident=sum(r["same"] and r["same_log"] for v in H16.
                  n=sum(len(v) for v in H16.values()),
                  hw3=summ(V2, "HWT4_C3q", "burgers", seeds=range(2000, 2005), ref="HWT4_C1q"),
                  orig=summ(V2, "C3q", "burgers", seeds=range(2000, 2005), ref="C1q"))
+# 16 HW2: the different-hardware check ran on the laptop CPU (HWCPU_*, seeds 2000-2002; Kaggle offered no P100)
+S16C = range(2000, 2003)
+C16 = {}
+for e in ("C1q", "C3q"):
+    o, h = get(V2, e, "burgers", S16C), get(V2, "HWCPU_" + e, "burgers", S16C)
+    C16[e] = [dict(seed=k, t4=robust(o[k]), cpu=robust(h[k]), ratio=robust(h[k]) / robust(o[k]),
+                   same=bool(o[k]["final"]["l2re"] == h[k]["final"]["l2re"]), wall_t4=o[k]["wall_clock_s"],
+                   wall_cpu=h[k]["wall_clock_s"]) for k in sorted(set(o) & set(h))]
+_d = [abs(r["ratio"] - 1) for v in C16.values() for r in v]
+_drift = []
+if C16["C1q"]:
+    lo = get(V2, "C1q", "burgers", [2000])[2000]["log"]; lh = get(V2, "HWCPU_C1q", "burgers", [2000])[2000]["log"]
+    for a_, b_ in zip(lo, lh):
+        if int(a_["step"]) in (500, 1000, 2500, 5000):
+            _drift.append(dict(step=int(a_["step"]), diff=abs(b_["l2re"] - a_["l2re"]) / a_["l2re"]))
+O["nb16cpu"] = dict(rows=C16, n=len(_d), n_ident=sum(r["same"] for v in C16.values() for r in v),
+                    med=float(np.median(_d)) if _d else None, max=float(max(_d)) if _d else None,
+                    n_worse=sum(r["ratio"] > 1 for v in C16.values() for r in v), drift=_drift,
+                    hw3=summ(V2, "HWCPU_C3q", "burgers", seeds=S16C, ref="HWCPU_C1q"),
+                    t4=summ(V2, "C3q", "burgers", seeds=S16C, ref="C1q"),
+                    wall_cpu=[min(r["wall_cpu"] for v in C16.values() for r in v) / 3600, max(r["wall_cpu"] for v in C16.values() for r in v) / 3600] if _d else None,
+                    wall_t4=[min(r["wall_t4"] for v in C16.values() for r in v) / 60, max(r["wall_t4"] for v in C16.values() for r in v) / 60] if _d else None)
 # answers of 14 Oct, Q5: per-PDE summary (DREIS vs uniform; ours vs fixed from 2x and 4x coarser starts)
 O["q5"] = {s: dict(E1_E0=summ(V2, "E1", s, ref="E0"), C3_C1=summ(V2, "C3", s, ref="C1"), C3q_C1q=summ(V2, "C3q", s, ref="C1q"))
            for s in S6}
 O["n_runs"] = len(V2) + len(P3) + len(P3B)
 O["n_v2"] = len(V2)
-O["run_hours"] = sum(r["wall_clock_s"] for r in V2 + P3 + P3B) / 3600
+O["n_cpu"] = sum(r["exp_id"].startswith("HWCPU_") for r in V2)
+O["run_hours"] = sum(r["wall_clock_s"] for r in V2 + P3 + P3B if not r["exp_id"].startswith("HWCPU_")) / 3600   # GPU hours only
 json.dump(O, open(os.path.join(ROOT, "report_build", "metrics.json"), "w"), indent=1, default=float)
 print("runs", O["n_runs"], "run-hours", round(O["run_hours"], 1))

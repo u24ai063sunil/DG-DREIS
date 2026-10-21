@@ -26,7 +26,7 @@ run that the remaining notebooks need. Each notebook's first cells extract it in
 | 14_inverse_burgers | 25 | 0.10.0 | none | 2–2.5 h | done 15 Oct |
 | 14b_inverse_lbfgs | 25 | 0.11.0 | `results_prior_nb14b.zip` (contains the trained notebook-14 runs) | ~1 h | done 15 Oct |
 | 15_sensitivity | 60 (12 H variants × 5 seeds; +5 C3q if prior zip missing — in the 20 Oct run the prior zip was attached and C3q was reused) | 0.12.0 | optional `results_prior_nb14b.zip` (C3q is run in-notebook if absent) | ~5.3 h | **done** 20 Oct, `kavyabhatiya/dreis-nb15-sensitivity` |
-| 16_hardware_check | 10 per GPU | 0.12.0 | optional `results_prior_nb14b.zip` (needed only for bit-identity vs original T4 logs; HW3 does not) | ~0.9 h on T4 (session got T4, not P100) | **done** 19 Oct, `ojassrivastava05/dreis-nb16-hardware`; HW1 checked locally: 10/10 bit-identical |
+| 16_hardware_check | 10 per GPU | 0.12.0 | optional `results_prior_nb14b.zip` (needed only for bit-identity vs original T4 logs; HW3 does not) | ~0.9 h on T4 (session got T4, not P100) | **done** 19 Oct, `ojassrivastava05/dreis-nb16-hardware`; HW1 checked locally: 10/10 bit-identical. HW2 run on the laptop CPU instead (`scripts/run_hw_cpu.py`, no P100 offered): median 6.4% per-run difference, conclusion holds |
 
 The current upload set is `kaggle/dreis-lab-code.zip` (0.12.0) and `kaggle/dreis-lab-data.zip`. The prior-results zip
 (`results_prior_nb14b.zip`) is **not in git**; notebooks 15–16 were made runnable without it (15 runs C3q;

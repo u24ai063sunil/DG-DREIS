@@ -15,7 +15,8 @@ const f3 = x => (x === null || x === undefined) ? '-' : Number(x).toFixed(3);
 const inv = s => (s && s.ratio) ? (1 / s.ratio).toFixed(2) + '×' : '-';
 const ci = s => (s && s.lo !== undefined) ? `${f2(s.lo)}–${f2(s.hi)}` : '-';
 const KP = M.nb13b.pairs, K13 = M.nb13b;
-const S15 = M.nb15, H16 = M.nb16;
+const S15 = M.nb15, H16 = M.nb16, HC = M.nb16cpu;
+const pcd = x => (100 * x).toFixed(1) + '%';
 const sv = e => `${f2(S15[e].ratio)} (${S15[e].wins}/${S15[e].npair})`;
 const N10 = M.nb10, N11 = M.nb11, NB = M.nb10b, NBP = M.nb10b_pairs, N12 = M.nb12, Q5 = M.q5, N13 = M.nb13, N14 = M.nb14;
 const P13 = N13.pairs, I14 = N14.stats, J14 = N14.pairs, L14 = M.nb14b.stats, K14 = M.nb14b.pairs;
@@ -272,7 +273,7 @@ P('**Novelty, to our knowledge:** a split/merge grid inside a DREIS-style sample
 TBL(['Question', 'Short answer'], [
   ['1. How were hyperparameters chosen, with proof?', `Paper values cited by page and table (Table 1 and caption, p. 5; Eqs. 3, 6). α = 1, τ = 1 tuned once on a held-out seed by the PDE residual, never the reference solution (other choices 1.5–2.5× worse); smooth learning-rate decay because step decay let the error swing 13×. Our method’s settings: ablation (Section 6.3). **Swept in notebook 15:** κ, η insensitive; β_E/β_p moderate (need fresh seeds); the loss settings matter most: batch 4,096 ${sv('H_B4096')} better, IC/BC weight 0.3 ${sv('H_w0.3')}; shared by all methods, so comparisons stay fair; defaults unchanged`],
   ['2. Papers related to DREIS and our approach', 'Table above'],
-  ['3. Machine dependency', `All ${M.n_v2} final-protocol runs on Tesla T4; same setup and seed are bit-identical, including across Kaggle sessions (logs identical up to the first split, 4 seeds checked). Other hardware or thread counts change the last bits (1e-7 over 400 steps), which can grow to seed-sized differences over a run, hence all claims use 5–15 paired seeds. **Notebook 16:** ${H16.n_ident}/${H16.n} reruns on another T4, 18 days later with newer code, bit-identical to the originals in every logged value; rescue reproduces (${rw(H16.hw3)}). A different GPU type (P100) is still untested`],
+  ['3. Machine dependency', `**Same hardware:** exactly reproducible. ${H16.n_ident}/${H16.n} reruns on another T4, 18 days later with newer code, bit-identical to the originals in every logged value. **Different hardware** (laptop CPU; Kaggle offered no P100): runs differ like seeds (median ${pcd(HC.med)}, max ${pcd(HC.max)}), but the rescue holds (${rw(HC.hw3)} vs ${rw(HC.t4)} on T4). Hence all claims use 5–15 paired seeds, and all ${M.n_v2 - M.n_cpu} comparison runs used one GPU type (T4)`],
   ['4. Inverse problems', `**Tested (Section 6.6):** applies unchanged; DREIS vs uniform ${f2(J14.I1_I0.u.ratio)}×, coarse-grid rescue ${f2(J14.I3q_I1q.u.ratio)}×, parity with the paper grid at about half the cells, 5/5 seeds each. With L-BFGS finishing (notebook 14b) ν is identified to about 0.5% by every method, but the samplers then end level: the benefit is faster training, not a better final answer`],
   ['5. Other PDEs', `All 6 paper settings tested. Ours helps where resolution matters: Burgers ${rw(Q5.burgers.C3q_C1q)} and Schrödinger ${rw(Q5.schrodinger.C3q_C1q)} from 4× coarser; neutral on Allen–Cahn, VCMS and KdV (notebook 13b, 4× coarser: ${rw(KP.C3q_C1q)}; KdV is not grid-sensitive, fixed 63 cells vs paper grid ${rw(KP.E1_C1q)}, so nothing to rescue). Ours helps exactly where resolution matters`],
   ['6. Merging of cells', `Works from a too-fine start: equal error with 42% (Burgers) and ${Math.round(100 * (1 - NB.F3m.leaves / NB.F3.leaves))}% (Schrödinger) fewer cells, mostly right after warm-up; can never fire from a coarse start (refined cells stay hard). It saves cells, not error; combined with direction-adaptive splitting ${f2(N13.merge.D3m.ratio)}× more accurate with ${f2(N13.merge.D3m.cells / N13.merge.F3m.cells)}× the cells`]], [1.3, 4]);
@@ -288,7 +289,7 @@ TBL(['Option', 'What it would show', 'Effort', 'Priority'], [
   ['**L. KdV from 4× coarser (notebook 13b)**', '**Done:** KdV is not grid-sensitive (fixed 63 cells within 12% of the paper grid); ours no gain, no harm (0.996×); our prediction was wrong', '—', 'Done'],
   ['**M. L-BFGS polishing (notebook 14b)**', '**Done** (Section 6.6): ν identified to ~0.5%; the samplers’ head start does not survive polishing', '—', 'Done'],
   ['**N. Sensitivity sweep (notebook 15)**', `**Done:** sampler settings robust; batch 4,096 ${sv('H_B4096')}, IC/BC 0.3 ${sv('H_w0.3')}; 4 “better” variants need fresh seeds; our prediction was wrong`, '—', 'Done'],
-  ['**O. Reproducibility (notebook 16)**', `**Done on T4:** ${H16.n_ident}/${H16.n} bit-identical reruns; a P100 run (different GPU type) is optional`, '~1.5 h GPU', 'Low'],
+  ['**O. Reproducibility (notebook 16)**', `**Done:** T4 ${H16.n_ident}/${H16.n} bit-identical reruns; laptop CPU (instead of P100) median ${pcd(HC.med)} difference, rescue holds ${rw(HC.hw3)}`, '~1 h GPU + 8 h CPU', 'Low'],
   ['**P. Fresh-seed check of notebook 15**', 'Rerun C1q/C3q/D3q with batch 4,096 (± IC/BC 3, β_E 0.95) on new seeds: do the conclusions keep their size?', '~2–3 h GPU', 'Medium'],
   ['**B. Sharper problems**', 'Burgers with 4× smaller viscosity (exact Cole–Hopf reference): a regime where resolution should matter and an accuracy gain may appear', '~1 day + 3–4 h GPU', 'High'],
   ['**C. Higher dimensions**', '2D space + time: fixed grids grow as n³, so adaptive grids should pay off most; the paper lists this as future work', 'New PDE module, 5–10 h GPU', 'Medium'],
@@ -298,7 +299,7 @@ TBL(['Option', 'What it would show', 'Effort', 'Priority'], [
   ['**G. Contact the authors**', 'Obtain unreported settings and VCMS definition to compare absolute numbers', 'Email', 'Now']], [1.3, 3, 1, 0.7]);
 H2('Proposed scope for the next phase');
 N(['Email the authors (Option G) now; the related-work reading is complete.',
-  'All registered experiments are done (notebooks 15–16 were the last). Optional: the fresh-seed check of notebook 15 (Option P, ~2–3 h) and a P100 run (Option O, ~1.5 h), each with rules fixed before running.',
+  'All registered experiments are done (notebooks 15–16 were the last). Optional: the fresh-seed check of notebook 15 (Option P, ~2–3 h), with rules fixed before running.',
   'If quota allows, run the sharper Burgers test (Option B), where resolution may finally matter.',
   'Write up: reproduction study + measure-consistent dynamic grid + coarse-grid protection + ablation + direction-adaptive splitting + documented negative results (suitable for a workshop or reproducibility track).']);
 box('Even if Option B shows no further gain, the project already delivers a careful open reproduction of DREIS, a mathematically consistent dynamic-grid extension whose consistency is shown to be essential by ablation, a replicated practical benefit (protection against a too-coarse grid), and one confirmed accuracy gain: about 10% on Burgers at the same cell count from direction-adaptive splitting.', C.blue, 'Expected outcome.');

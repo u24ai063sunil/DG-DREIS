@@ -30,7 +30,7 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 | Automated tests | `tests/` (85 tests, CPU) | all pass |
 | Kaggle notebooks 00–16 (each prints a REPORT with rules fixed in advance) | `notebooks/`, built by `scripts/build_notebooks.py` | **00–16 run** (15–16 finished 19–20 Oct; outputs local in `results/`, not in git) |
 | Reference data for 6 PDEs (including our own solvers for the two VCMS cases) | `data/` | done |
-| Training runs | `results/v2_all` (564 runs, all on Tesla T4; not in git) | done |
+| Training runs | `results/v2_all` (570 runs: 564 on Tesla T4, 6 on a laptop CPU; not in git) | done |
 | Project report (30 pages) | `DREIS_Project_Report.docx` | up to date to notebook 13b |
 | Mentor report (10 pages) | `report_implementation_DREIS_OUR_solution.docx` | up to date to notebook 13b |
 | Concept explanation (15 pages) | `explaination_full.docx` | up to date |
@@ -82,7 +82,7 @@ Every concept is explained in simple terms in `explaination_full.docx`.
 |---|---|---|---|
 | 1 | How were the hyperparameters chosen, with proof? | **Done** (nb15, 20 Oct) | Each setting is tagged: paper, tuned on held-out seed, or ablation-backed. **Sweep (nb15):** κ and η insensitive; batch 4096 **1.52× (5/5)** and IC/BC 0.3 **0.52× (0/5)**; four variants BETTER on 4/5 seeds need fresh seeds before adoption. **Registered defaults unchanged.** Full table: `docs/PROFESSOR_QA_OCT14.md`. |
 | 2 | Papers related to DREIS and our approach | **Done** | See row 3 of section 4. Area weighting is standard in adaptive Monte Carlo (VEGAS, Foam); binary direction-chosen splits are standard in MISER. Our contribution is showing both are needed inside DREIS. |
-| 3 | Does the implementation depend on the machine? | **Done on T4** (nb16, 19 Oct; the session got a T4, not a P100); a different GPU type is still open | Same machine + seed → bit-identical. **nb16 HW1 (checked locally 20 Oct):** all 10 reruns are bit-identical to the originals, every logged evaluation included, although the originals ran 18 days earlier with code 0.4.0 on other Kaggle T4 machines. **HW3:** C3q vs C1q 1.78× (5/5). Different hardware or thread counts change the last digits, which can grow over a run, so every claim uses 5–15 paired seeds. **Open (HW2):** a run on a different GPU type (P100). |
+| 3 | Does the implementation depend on the machine? | **Done** (nb16 on T4, 19 Oct; on the laptop CPU, 20–21 Oct, because Kaggle offered no P100) | **Same hardware (T4):** all 10 reruns bit-identical to the originals, every logged evaluation included, although the originals ran 18 days earlier with code 0.4.0. **Different hardware (CPU vs T4):** 0/6 identical; runs differ like different seeds (median 6.4%, max 23.5%), drifting apart after the first ~1,000 steps. **Conclusion unchanged:** ours vs fixed 6×6 1.71× (3/3) on CPU vs 1.77× on T4. So every claim uses paired multi-seed comparisons. |
 | 4 | Does the method work for inverse problems? | **Done** (nb14, nb14b) | Burgers with unknown viscosity ν, learned from 2,000 noisy observations. **Adam phase:** DREIS beats uniform 1.65×, and ours rescues the coarse grid 1.37× (5/5), with parity to the paper grid at half the cells. **After L-BFGS:** every method recovers ν to ~0.5%, the u error is ~6×10⁻⁴, and the sampler no longer matters (uniform slightly better). |
 | 5 | Does it work on other PDEs? | **Done** (all 6 paper PDEs; KdV coarse start in nb13b) | Ours helps where the grid size matters: Burgers 1.63× (15/15) and Schrödinger 1.16× (5/5) against a fixed coarse grid. It is neutral where it does not: KdV 1.00, Allen–Cahn, the two VCMS cases. It never clearly hurt. |
 | 6 | Does merging cells help? | **Done** (nb10, nb10b, nb13) | It saves cells but does not improve accuracy: 29–42% fewer cells at equal error from a too-fine start. With direction-adaptive splitting it is 9.5% more accurate with 10% fewer cells. It never fires from a coarse start (refined cells stay hard). |
@@ -116,8 +116,7 @@ REPORTs in docs; nb15 and nb16 merged into `results/v2_all` (**564** runs on the
 **Optional (not blocking the paper story):**
 
 1. Fresh-seed confirmation (~2–3 h) before changing defaults: e.g. batch 4096 on C1q/C3q/D3q.
-2. **nb16 on P100** for HW2 cross-architecture drift (19 Oct session was **T4**; HW1 and HW3 already hold).
-3. Rebuild Word reports after `report_build/compute.py` with full `results/v2_all` + `results/P3*` locally.
+2. Rebuild Word reports after `report_build/compute.py` with full `results/v2_all` + `results/P3*` locally.
 
 ## 8. Possible next steps (optional, not requested)
 

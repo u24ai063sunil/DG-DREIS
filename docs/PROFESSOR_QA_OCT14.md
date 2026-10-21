@@ -1,6 +1,6 @@
 # Answers to the professor's questions of 14 Oct 2026
 
-*All numbers come from `results/v2_all` (564 runs, all on Tesla T4 GPUs; notebooks 12–16 added 190 on 14–20 Oct) and the paper (`latest-rp-2.pdf`).
+*All numbers come from `results/v2_all` (570 runs: 564 on Tesla T4 GPUs plus 6 on a laptop CPU; notebooks 12–16 added 196 on 14–21 Oct) and the paper (`latest-rp-2.pdf`).
 "Ratio" = error of the second method / error of the first, so > 1 means the first is better. "(w/n)" = the first
 wins on w of n paired seeds. Errors are the median relative L2 error over the last 20% of training (`l2re_med`).*
 
@@ -11,7 +11,7 @@ wins on w of n paired seeds. Errors are the median relative L2 error over the la
 |---|---|---|
 | 1 | Hyperparameters, with proof | Each value is tagged and sourced: paper (page/table), tuned by us on a held-out seed with a criterion that does not use the reference solution, or justified by the ablation. **Notebook 15 (20 Oct, T4×2):** κ and η insensitive; batch 4096 **1.52× (5/5)**; IC/BC 0.3 **0.52× (0/5)**; four variants BETTER on 4/5 seeds need fresh seeds before adoption. **Registered defaults unchanged.** See Q1 and "Notebook 15 result" at the end. |
 | 2 | Related papers | `docs/RELATED_WORK.md`, 48 checked references. Trynda, GRAR and ASRR **full texts read 19 Oct**. Closest prior art is still Trynda (FEM guiding mesh, refine-only). Novelty locked: DREIS-specific probing + neighbour propagation + tempered IS; area-weighting necessity; robustness + direction-adaptive on Burgers. Optional extra PDEs not required. |
-| 3 | Machine dependency | **Notebook 16 done on T4** (19 Oct; the session got a T4, not a P100). **HW1:** all 10 reruns are bit-identical to the originals, including every logged evaluation, despite 18 days, code 0.4.0 → 0.12.0 and another Kaggle machine. **HW3:** C3q vs C1q 1.78× (5/5). Still open: **HW2**, a different GPU type (P100 rerun). |
+| 3 | Machine dependency | **Done** (notebook 16). **Same hardware (T4):** all 10 reruns bit-identical to the originals, every logged evaluation included, 18 days and code 0.4.0 → 0.12.0 apart. **Different hardware (laptop CPU, no P100 on Kaggle):** runs differ like different seeds (median 6.4%, max 23.5%), but the conclusion holds: ours vs fixed 6×6 1.71× (3/3) on CPU vs 1.77× on T4. |
 | 4 | Inverse problems | **Tested (notebooks 14, 14b).** The method transfers: DREIS and our grid speed up the Adam phase (1.65×, 1.37×, 5/5). After L-BFGS polishing every method recovers ν to ~0.5%, and the sampler then gives no final advantage. |
 | 5 | Other PDEs | All 6 paper PDEs were tested. Ours helps where grid resolution matters (Burgers 1.63×, Schrödinger 1.16×) and is neutral elsewhere. **KdV tested (notebook 13b): not grid-sensitive, ours neutral (1.00) with a quarter of the cells.** |
 | 6 | Merging | Works as a cell-economy tool: 29–42% fewer cells at equal error from a too-fine start. Combined with direction-adaptive splitting it is 9.5% more accurate (5/5) with 10% fewer cells. It never fires from a coarse start. |
@@ -166,8 +166,30 @@ machine, the results are identical to the last bit.
 **HW3 (coarse-start rescue on the new session): holds**: 1.78× with 5/5 wins, identical to the original 1.78× on these
 seeds (as it must be, since every run is identical).
 
-**Still open (HW2):** a different GPU architecture. A P100 (or any non-T4) rerun would measure cross-architecture
-drift. The notebook detects and tags the GPU itself; in the 19 Oct session the accelerator setting did not take.
+**HW2 (different hardware): run on the laptop CPU, 20–21 Oct.** Kaggle offered no P100 (only T4 ×2 and a TPU, which
+our PyTorch/CUDA code cannot use), so the different-hardware test ran on an Intel laptop CPU instead. That is a larger
+change than P100 vs T4: a different processor type and different maths libraries. C1q and C3q, seeds 2000–2002 (the
+short version, so HW3 needs 3/3 wins), tagged `HWCPU_*`.
+
+| run | seed | T4 | CPU | CPU / T4 |
+|---|---|---|---|---|
+| C1q | 2000 | 8.59e-3 | 8.87e-3 | 1.03 |
+| C1q | 2001 | 3.32e-3 | 3.48e-3 | 1.05 |
+| C1q | 2002 | 7.39e-3 | 8.03e-3 | 1.09 |
+| C3q | 2000 | 4.78e-3 | 5.90e-3 | 1.23 |
+| C3q | 2001 | 1.76e-3 | 1.91e-3 | 1.08 |
+| C3q | 2002 | 4.50e-3 | 4.41e-3 | 0.98 |
+
+* **HW2:** 0/6 runs identical; per-run difference median **6.4%**, max **23.5%**, as predicted ("a few percent up to
+  about 25%"). The logs show how this happens: for C1q seed 2000, the CPU and T4 runs agree to 0.03% at step 500, 0.3% at step 1,000, 8% at
+  step 2,500 and 34% at step 5,000. After that, the run behaves like a different seed. Five of the six CPU runs ended
+  slightly worse than their T4 twin; with 6 runs this is not evidence of a systematic effect.
+* **HW3 on CPU: holds.** Ours vs fixed 6×6 is **1.71× (3/3)**, against 1.77× on the T4 for the same seeds.
+* **Cost:** about 2.6–3.4 h per run on the CPU, against 13–20 min on a T4 (about 10× slower).
+
+**Answer to Q3:** the implementation is exactly reproducible on the same hardware type (T4: every logged number
+identical, 18 days and eight code versions apart). On different hardware (CPU vs GPU), individual runs differ like
+different seeds (median 6%), but the conclusions, which are always paired comparisons over several seeds, do not change.
 
 ---
 
