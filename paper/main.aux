@@ -1,0 +1,109 @@
+\relax 
+\citation{raissi2019physics}
+\citation{wu2023comprehensive,daw2023mitigating}
+\citation{lu2021deepxde}
+\citation{wu2023comprehensive}
+\citation{yu2024dreis}
+\citation{yu2024dreis}
+\citation{yu2024dreis}
+\@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-A}}Motivation: The Fixed-Grid Bottleneck}{1}{}\protected@file@percent }
+\citation{lu2021deepxde}
+\citation{wu2023comprehensive}
+\citation{daw2023mitigating}
+\citation{mao2023physics}
+\citation{yang2023dmis}
+\citation{trynda2025residual}
+\citation{song2024volume}
+\citation{yu2024dreis}
+\citation{lu2021deepxde}
+\citation{wu2023comprehensive}
+\citation{daw2023mitigating}
+\citation{mao2023physics}
+\citation{gao2025grar}
+\citation{lu2026rpinn}
+\citation{yu2024dreis}
+\citation{trynda2025residual}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Burgers' equation relative $L_2$ error versus initial grid resolution across 10 paired seeds. Fixed DREIS fluctuates by $1.71\times $ and degrades severely on coarse grids. DG-DREIS maintains stability near the tuned-grid baseline ($\sim 1.09\times $ spread), rescuing under-resolved grids.}}{2}{}\protected@file@percent }
+\newlabel{fig:gridsens}{{1}{2}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-B}}The Measure-Consistency Challenge}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-C}}Principal Contributions}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {II}Related Work}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-A}}Point-Wise and Fixed-Cell Samplers}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-B}}Mesh-Guided and Measure-Consistent Sampling}{2}{}\protected@file@percent }
+\citation{lepage1978new,lepage2021adaptive}
+\citation{press1990recursive}
+\citation{jadach2003foam}
+\citation{muller2017practical}
+\citation{song2024volume}
+\citation{zhou2025asrr}
+\citation{yu2024dreis}
+\citation{katharopoulos2018not}
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Comparative Overview of Adaptive Sampling and Collocation Methods for PINNs}}{3}{}\protected@file@percent }
+\newlabel{tab:related_work}{{I}{3}}
+\@writefile{toc}{\contentsline {section}{\numberline {III}Methodology: DG-DREIS}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}Problem Formulation and Fixed-Grid DREIS}{3}{}\protected@file@percent }
+\newlabel{eq:residual_loss}{{2}{3}}
+\newlabel{eq:nbr_fallback}{{3}{3}}
+\newlabel{eq:importance_weights}{{4}{3}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Dynamic Grid Representation}{3}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Visualizing the measure-consistency requirement. Left: Initial state with 4 equal cells ($25\%$ mass each). Center: Naive per-cell weighting ($1/L$) amplifies split region mass by $16/7 \approx 2.29\times $ (from $25\%$ to $57.1\%$) and quadruples child density relative to unrefined cells. Right: Measure-consistent area weighting preserves exact regional mass ($25\%$) and baseline density.}}{4}{}\protected@file@percent }
+\newlabel{fig:area}{{2}{4}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}Measure Consistency and Probability Mass Conservation}{4}{}\protected@file@percent }
+\newlabel{sec:measure_consistency}{{\mbox  {III-C}}{4}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-D}}Contact-Weighted Neighbor Propagation}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-E}}Split and Merge Dynamics}{4}{}\protected@file@percent }
+\citation{press1990recursive}
+\citation{yu2024dreis}
+\citation{yu2024dreis}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-F}}Direction-Adaptive Splitting Variant}{5}{}\protected@file@percent }
+\newlabel{sec:direction_adaptive}{{\mbox  {III-F}}{5}}
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Experimental Setup}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Benchmark PDEs and Training Protocol}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Evaluation Metric and Pre-Registered Rules}{5}{}\protected@file@percent }
+\@writefile{loa}{\contentsline {algorithm}{\numberline {1}{\ignorespaces DG-DREIS Training and Collocation Sampling}}{5}{}\protected@file@percent }
+\newlabel{alg:dgdreis}{{1}{5}}
+\citation{yu2024dreis}
+\@writefile{toc}{\contentsline {section}{\numberline {V}Results and Discussion}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}Baseline Reproduction of DREIS}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Coarse-Grid Robustness}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Grid Sensitivity and Decision Boundaries}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Ablation Study: Necessity of Area Weighting}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-E}}Direction-Adaptive Splitting Confirmation}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-F}}Cell Economy via Sibling Merging}{6}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces Coarse-Grid Recovery and Grid Sensitivity Across Benchmark PDEs and Discretizations}}{7}{}\protected@file@percent }
+\newlabel{tab:coarse_and_sens}{{II}{7}}
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces Ablation Analysis of DG-DREIS (Burgers, 5 Fresh Seeds)}}{7}{}\protected@file@percent }
+\newlabel{tab:ablation}{{III}{7}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-G}}Cross-PDE Neutrality: Boundary Characterization}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-H}}Inverse Problems and Post-Training Polishing}{7}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {IV}{\ignorespaces Asymptotic Time and Space Complexity Comparison}}{7}{}\protected@file@percent }
+\newlabel{tab:complexity}{{IV}{7}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-I}}Environmental Reproducibility and Hardware Invariance}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Computational Complexity and Efficiency}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-A}}Theoretical Complexity Analysis}{7}{}\protected@file@percent }
+\bibstyle{IEEEtran}
+\bibdata{references}
+\bibcite{raissi2019physics}{1}
+\bibcite{wu2023comprehensive}{2}
+\bibcite{daw2023mitigating}{3}
+\bibcite{lu2021deepxde}{4}
+\bibcite{yu2024dreis}{5}
+\bibcite{mao2023physics}{6}
+\bibcite{yang2023dmis}{7}
+\bibcite{trynda2025residual}{8}
+\bibcite{song2024volume}{9}
+\bibcite{gao2025grar}{10}
+\bibcite{lu2026rpinn}{11}
+\bibcite{lepage1978new}{12}
+\bibcite{lepage2021adaptive}{13}
+\bibcite{press1990recursive}{14}
+\bibcite{jadach2003foam}{15}
+\bibcite{muller2017practical}{16}
+\bibcite{zhou2025asrr}{17}
+\bibcite{katharopoulos2018not}{18}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-B}}Autograd Domination and Probing Overhead}{8}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VII}Limitations}{8}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VIII}Conclusion}{8}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{References}{8}{}\protected@file@percent }
+\gdef \@abspage@last{8}

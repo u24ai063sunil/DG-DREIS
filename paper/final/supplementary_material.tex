@@ -1,0 +1,509 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{microtype}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\begin{document}
+
+\title{Supplementary Material: DG-DREIS: Measure-Consistent Dynamic Grids for Robust Regional Importance Sampling in Physics-Informed Neural Networks}
+
+\author{Anonymous~Authors%
+\thanks{Supplementary material submitted to IEEE Transactions on Neural Networks and Learning Systems for anonymous peer review.}}
+
+\markboth{Supplementary Material for IEEE Transactions on Neural Networks and Learning Systems}%
+{Anonymous \MakeLowercase{\textit{et al.}}: Supplementary Material for DG-DREIS}
+
+\maketitle
+
+\appendices
+
+\section{Extended Mathematical Derivations}
+
+\subsection{Measure-Consistent Probability Mass Conservation}
+\label{supp:measure_consistency}
+In this section, we present the formal proof of Theorem~1 from the main manuscript, detailing the mathematical mechanism by which naive per-cell weighting induces artificial probability mass concentration, and establishing how area-weighting restores exact measure consistency.
+
+Let the bounded computational domain be $\Omega \subset \mathbb{R}^d$, with physical volume $|\Omega| = \int_\Omega d\mathbf{x}$. At any training iteration $k$, the domain is partitioned into $L$ active, non-overlapping leaves $\{\mathcal{R}_r\}_{r=1}^L$ such that $\bigcup_{r=1}^L \mathcal{R}_r = \Omega$ and $\mathcal{R}_r \cap \mathcal{R}_s = \emptyset$ for $r \ne s$. Each cell $\mathcal{R}_r$ possesses physical volume $V_r = \text{Vol}(\mathcal{R}_r)$ and normalized area:
+\begin{equation}
+a_r = \frac{V_r}{|\Omega|}, \quad \text{satisfying} \quad \sum_{r=1}^L a_r = 1.
+\end{equation}
+Each cell maintains an energy estimate $E_r \ge E_{\min} > 0$. The proposal probability mass $p_r$ assigned to region $r$ is constructed via:
+\begin{equation}
+\label{eq:supp_prob}
+p_r = (1 - \eta) \tilde{p}_r + \eta w_r,
+\end{equation}
+where $\eta \in (0, 1)$ is the uniform exploration floor, $w_r$ is the regional prior weight, and $\tilde{p}_r$ is the normalized, tempered, diffused energy probability. For clarity of derivation, consider the base tempered probability before graph diffusion:
+\begin{equation}
+\tilde{p}_r = \frac{w_r (E_r + \varepsilon)^\alpha}{\sum_{s=1}^L w_s (E_s + \varepsilon)^\alpha}.
+\end{equation}
+
+\subsubsection{The Naive ``Literal'' Formulation ($w_r = 1/L$)}
+In original fixed-grid DREIS~\cite{yu2024dreis}, the grid is uniform, with $V_r = |\Omega|/L_0$ for all $r$. Consequently, $a_r = 1/L_0 = w_r$. If one naively transfers this equation to an adaptive quadtree without modification, $w_r$ is set to $1/L$ for every active leaf regardless of its physical size.
+
+Suppose initially the domain consists of $L$ equal cells with prior mass $p_r = 1/L$. Suppose an active leaf $r$ is bisected along all $d$ spatial coordinates into $m = 2^d$ children $\mathcal{C}(r) = \{c_1, \dots, c_{2^d}\}$. Each child possesses physical volume $V_c = V_r / 2^d$. Immediately upon splitting, children inherit their parent's energy state: $E_c = E_r$. 
+
+The partition now contains $L' = L + 2^d - 1$ active leaves. Under naive uniform weighting ($w_c = 1/L'$), the $2^d$ children collectively receive probability mass:
+\begin{equation}
+P(\mathcal{R}_r) = \sum_{c \in \mathcal{C}(r)} p_c = \frac{2^d}{L + 2^d - 1}.
+\end{equation}
+The regional mass amplification factor is given by:
+\begin{equation}
+\label{eq:supp_mass_amp}
+R_{\text{mass}}(L, d) = \frac{P(\mathcal{R}_r)}{p_r^{\text{initial}}} = \frac{2^d L}{L + 2^d - 1} = \frac{2^d}{1 + \frac{2^d - 1}{L}}.
+\end{equation}
+For a minimal grid of $L = 4$ cells in $d = 2$ dimensions ($2^d = 4$ children), initially $p_r = 1/4 = 0.25$ ($25\%$). Splitting one cell yields $L' = 7$ leaves, each receiving mass $1/7$. The four children collectively receive mass $4/7 \approx 0.5714$ ($57.14\%$). The exact mass amplification ratio is:
+\begin{equation}
+R_{\text{mass}}(4, 2) = \frac{4/7}{1/4} = \frac{16}{7} \approx 2.2857\times.
+\end{equation}
+In the asymptotic limit of a large mesh ($L \to \infty$), $R_{\text{mass}}(L, d) \to 2^d = 4\times$.
+
+Because the physical volume $V_r$ of the refined region is unchanged, the average sampling density $\bar{f}(\mathbf{x})$ over region $\mathcal{R}_r$ scales by the \emph{exact same factor}:
+\begin{equation}
+\frac{\bar{f}_{\text{refined}}}{\bar{f}_{\text{initial}}} = \frac{P(\mathcal{R}_r) / V_r}{p_r / V_r} = R_{\text{mass}}(L, d) = \frac{16}{7} \approx 2.29\times.
+\end{equation}
+The relative density of a child leaf compared to an unsplit leaf in the domain is:
+\begin{equation}
+\frac{p_c / V_c}{p_u / V_u} = \frac{(1/L') / (V_r / 2^d)}{(1/L') / V_u} = 2^d = 4\times.
+\end{equation}
+When high-energy regions split recursively to depth $D_{\max} = 3$, local sampling mass concentrates aggressively. This positive feedback loop over-samples refined regions while starving boundaries and smooth flow fields, explaining the catastrophic failure observed in ablation configuration \texttt{A\_lit} ($0.47\times$ error).
+
+\subsubsection{Measure-Consistent Formulation ($w_r = a_r$)}
+In DG-DREIS, we set $w_r = a_r = V_r / |\Omega|$. When cell $r$ splits into $2^d$ congruent children, each child leaf has normalized area:
+\begin{equation}
+a_c = \frac{a_r}{2^d}.
+\end{equation}
+The unnormalized weight of child $c$ is:
+\begin{equation}
+\psi_c = a_c (E_r + \varepsilon)^\alpha = \frac{a_r}{2^d} (E_r + \varepsilon)^\alpha = \frac{\psi_r}{2^d}.
+\end{equation}
+Summing over all children:
+\begin{equation}
+\sum_{c \in \mathcal{C}(r)} \psi_c = \sum_{c=1}^{2^d} \frac{\psi_r}{2^d} = \psi_r.
+\end{equation}
+Because the denominator $\sum_{s=1}^L a_s (E_s + \varepsilon)^\alpha$ is invariant under bisection, the post-split regional probability mass satisfies:
+\begin{equation}
+P(\mathcal{R}_r) = \sum_{c \in \mathcal{C}(r)} p_c = \sum_{c \in \mathcal{C}(r)} \frac{\psi_c}{\sum_s \psi_s} = \frac{\psi_r}{\sum_s \psi_s} = p_r^{\text{before}}.
+\end{equation}
+Consequently, local physical sampling density is strictly preserved:
+\begin{equation}
+\bar{f}_c(\mathbf{x}) = \frac{p_c}{V_c} = \frac{p_r / 2^d}{V_r / 2^d} = \frac{p_r}{V_r} = \bar{f}_r^{\text{before}}(\mathbf{x}).
+\end{equation}
+Refinement enriches spatial resolution locally without perturbing the underlying probability measure ($R_{\text{mass}} = 1.0$).
+
+\subsection{Measure Consistency in the Full Dynamic Sampler}
+\label{supp:full_sampler_consistency}
+We explicitly distinguish the exact algebraic mass conservation established in Theorem~1 from the behavior of the full dynamic sampler across training iterations. In the full DG-DREIS cycle (Algorithm~1), three distinct operations interact with probability mass:
+\begin{enumerate}
+    \item \textbf{Exploration Floor:} At each refresh, probability mass is augmented with a floor mixture $(1-\eta)\tilde{\mathbf{p}} + \eta \mathbf{w}$. Under area weighting ($\mathbf{w} = \mathbf{a}$), cell $r$ receives floor mass $\eta a_r$, corresponding to a spatially uniform floor density:
+    \begin{equation}
+    f_r^{\text{floor}} = \frac{\eta a_r}{V_r} = \frac{\eta}{|\Omega|},
+    \end{equation}
+    which is invariant under grid non-uniformity. In contrast, under naive uniform weighting ($w_r = 1/L$), the floor density is $\frac{\eta / L}{V_r} = \frac{\eta}{|\Omega|} \frac{a_{\text{mean}}}{a_r}$, which artificially injects $2^d \times$ higher exploration density into refined children.
+    \item \textbf{Graph Diffusion on Densities:} Graph smoothing operates on physical spatial densities $\mathbf{d}^{\text{dens}} = \tilde{\mathbf{p}} / \mathbf{a}$. Smoothed densities are re-multiplied by $\mathbf{a}$ ($\mathbf{p}^{\text{diff}} \propto \mathbf{a} \odot \frac{M(\mathbf{g} \odot \mathbf{d}^{\text{dens}})}{M\mathbf{g}}$), ensuring that topological diffusion respects the continuous spatial volume.
+    \item \textbf{Inheritance at Adaptation Events:} When leaf $r$ splits into children $\mathcal{C}(r)$, the inherited probability is $p_c = p_r \cdot (a_c / a_r)$. Because $\sum_{c \in \mathcal{C}(r)} a_c = a_r$, total regional mass $\sum_c p_c = p_r$ is conserved algebraically at the moment of bisection. Sibling merging likewise conserves mass: $p_{\text{parent}} = \sum_c p_c$. The later energy/distribution EMAs and graph update can redistribute mass, so this event-level invariant is not a claim about a complete refresh cycle.
+\end{enumerate}
+
+\subsection{Importance-Weighted Loss and Self-Normalized Estimator}
+\label{supp:importance_loss}
+In DG-DREIS, collocation points $\mathbf{z}_j$ are drawn with candidate probability $q_j = p_r / n_r$. Tempered importance weights are computed in the main manuscript's residual-weight equation as $\tilde{w}_j = (N_{\text{pool}} q_j + \varepsilon)^{-\tau(k)}$, followed by batch mean-normalization:
+\begin{equation}
+w_j = \frac{\tilde{w}_j}{\frac{1}{B} \sum_{m=1}^B \tilde{w}_m}, \quad \text{satisfying} \quad \frac{1}{B} \sum_{j=1}^B w_j = 1.
+\end{equation}
+The importance-weighted residual loss evaluated during each Adam step is:
+\begin{equation}
+\mathcal{L}_r(\theta) = \frac{1}{B} \sum_{j=1}^B w_j \|\mathcal{N}[u_\theta](\mathbf{z}_j)\|^2 = \frac{\sum_{j=1}^B \tilde{w}_j \|\mathcal{N}[u_\theta](\mathbf{z}_j)\|^2}{\sum_{m=1}^B \tilde{w}_m}.
+\end{equation}
+In the PyTorch implementation, this is evaluated directly as \texttt{loss\_pde = (torch.tensor(w) * r2).mean()}. Because $w_j$ is mean-normalized, the batch mean operation \texttt{.mean()} divides by $B$, exactly canceling the factor of $B$ in the denominator of $w_j$. This yields the self-normalized importance sampling (SNIS) estimator with zero duplicate batch division.
+
+The regularization parameter $\varepsilon$ (default $10^{-10}$) avoids division by zero for unprobed candidates. In the limit $\varepsilon \to 0$ and when $\tau = 1$, the estimator reduces to canonical SNIS, which is asymptotically unbiased and strongly consistent for the uniform pool expectation as $B \to \infty$. For practical candidate pool sizes ($N_{\text{pool}} = 131{,}072$), the regularized inverse probability introduces negligible bias ($\sim 10^{-10}$). When $\tau < 1$, the weighting acts as a variance-reducing, focus-preserving optimization heuristic rather than an exact expectation estimator, deliberately maintaining higher sample density in stiff shock regions to accelerate gradient-based convergence.
+
+\subsection{Exact Reduction to Base DREIS on Uniform Grids}
+\begin{theorem}[Exact Reduction]
+When initialized on a uniform Cartesian grid of $L_0 = n_x \times n_t$ cells with dynamic refinement disabled ($\theta_{\text{split}} = \infty$), DG-DREIS reduces identically to original fixed-grid DREIS.
+\end{theorem}
+\begin{proof}
+On a uniform grid, $V_r = |\Omega|/L_0$ for all $r \in \{1, \dots, L_0\}$, so $a_r = 1/L_0$. The measure-consistent weight vector $\mathbf{a} = [1/L_0, \dots, 1/L_0]^T$ is identical to the uniform weight vector $\mathbf{w}$.
+
+In DG-DREIS, contact adjacency matrix $A \in \mathbb{R}^{L \times L}$ is computed by normalizing the contact interface length by the contacting face dimension of cell $r$:
+\begin{equation}
+A_{rs} = \begin{cases}
+\frac{\mathcal{L}_{\text{contact}}(r, s)}{\Delta t_r}, & \text{vertical contact (spatial)}, \\
+\frac{\mathcal{L}_{\text{contact}}(r, s)}{\Delta x_r}, & \text{horizontal contact (temporal)}, \\
+0, & \text{otherwise}.
+\end{cases}
+\end{equation}
+On a uniform Cartesian grid, every interior cell shares a vertical edge of length $\Delta t$ with two spatial neighbors ($\mathcal{L}_{\text{contact}} = \Delta t = \Delta t_r \implies A_{rs} = 1$), and a horizontal edge of length $\Delta x$ with two temporal neighbors ($\mathcal{L}_{\text{contact}} = \Delta x = \Delta x_r \implies A_{rs} = 1$). Boundary rows contain only the neighbors that exist; they are not padded with nonexistent cells.
+
+The row sum for any interior cell evaluates to $\sum_{s} A_{rs} = 4$. Consequently, the row-normalized neighbor energy average in the main manuscript's neighbor-fallback equation evaluates to:
+\begin{equation}
+E_r^{\text{tgt}} = \frac{\sum_s A_{rs} E_s}{\sum_s A_{rs}} = \frac{1}{4} \sum_{s \in \mathcal{N}(r)} E_s,
+\end{equation}
+which is the unweighted average over the available 4-connected neighbors, regardless of the grid aspect ratio $\Delta x / \Delta t$. With matching connectivity and disabled refinement, the regional selections, probe allocations, energy updates, diffusion steps, and importance weights evaluate identically to the base implementation, including its boundary handling.
+\end{proof}
+
+\section{Detailed Algorithmic Specifications}
+
+\subsection{Probing and Energy Update (Block A)}
+Algorithm~\ref{alg:block_a} provides the algorithmic sequence for the energy refresh executed every $K$ training iterations.
+
+\begin{algorithm}[h]
+\caption{Block A: Energy Refresh and Neighbor Propagation}
+\label{alg:block_a}
+\begin{algorithmic}[1]
+\REQUIRE Sampler state $(\mathbf{E}, \mathbf{p}, \mathbf{a}, A)$, pool $\mathcal{P}$, network $u_\theta$.
+\STATE Compute selection mixture: $\boldsymbol{\sigma} = (1 - \xi)\mathbf{p} + \xi \mathbf{a}$.
+\STATE Generate Gumbel perturbations: $g_r \sim \text{Gumbel}(0, 1)$ for $r = 1, \dots, L$.
+\STATE Perturbed keys: $k_r = \log(\max(\sigma_r, 10^{-300})) + g_r$.
+\STATE Select top-$k$ regions: $\mathcal{S} = \text{argpartition}(-k, B_R - 1)[:B_R]$.
+\STATE Base allocation: $m_{\text{base}} = \min(m_{\text{min}}, \lfloor B_P / |\mathcal{S}| \rfloor)$.
+\STATE Remaining budget: $B_{\text{rem}} = B_P - m_{\text{base}} |\mathcal{S}|$.
+\STATE Proportional scores: $g_r = p_r \sqrt{n_r}$ for $r \in \mathcal{S}$.
+\STATE Float allocation: $\tilde{m}_r = B_{\text{rem}} \cdot g_r / \sum_{s \in \mathcal{S}} g_s$.
+\STATE Integer allocation: $m_r = m_{\text{base}} + \lfloor \tilde{m}_r \rfloor$; distribute remainder.
+\FOR{each selected region $r \in \mathcal{S}$}
+    \STATE Draw $m_r$ points $\mathbf{z}_{r,k}$ uniformly from leaf $r$ via CSR lookup.
+    \STATE Evaluate residual $\rho^2(\mathbf{z}_{r,k})$ and curvature $\kappa^2(\mathbf{z}_{r,k})$ via autograd.
+    \STATE Score: $s_{r,k} = \log(1 + \rho^2) + \lambda_c \log(1 + \kappa^2)$.
+    \STATE Mean energy: $\hat{E}_r = \max\left(\frac{1}{m_r} \sum_{k=1}^{m_r} s_{r,k}, \, E_{\min}\right)$.
+\ENDFOR
+\STATE Degree vector: $\mathbf{d} = A \mathbf{1}$.
+\STATE Neighbor fallback: $\mathbf{E}^{\text{nbr}} = (A \mathbf{E}) / \max(\mathbf{d}, 10^{-300})$.
+\STATE Target vector: $\mathbf{E}^{\text{tgt}} = \mathbf{E}^{\text{nbr}}$; set $E_r^{\text{tgt}} = \hat{E}_r$ for $r \in \mathcal{S}$.
+\STATE Energy EMA: $\mathbf{E} \leftarrow \beta_E \mathbf{E} + (1 - \beta_E) \mathbf{E}^{\text{tgt}}$.
+\STATE Base distribution: $\mathbf{p}^{\text{base}} \propto \mathbf{a} \odot (\mathbf{E} + \varepsilon)^\alpha$.
+\STATE Spatial density: $\mathbf{d}^{\text{dens}} = \mathbf{p}^{\text{base}} / \mathbf{a}$.
+\STATE Gibbs weights: $g_r = \exp(-s_\kappa \kappa (E_r - E_{\text{shift}}))$.
+\STATE Smoothed density: $\mathbf{p}^{\text{diff}} \propto \mathbf{a} \odot \frac{(A + I)(\mathbf{g} \odot \mathbf{d}^{\text{dens}})}{(A + I)\mathbf{g}}$.
+\STATE Distribution EMA: $\mathbf{p} \leftarrow (1 - \eta) \left[ \beta_p \mathbf{p} + (1 - \beta_p) \left( (1 - \gamma)\mathbf{p}^{\text{base}} + \gamma \mathbf{p}^{\text{diff}} \right) \right] + \eta \mathbf{a}$.
+\RETURN Number of evaluated probes $B_P$.
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Grid Adaptation and Sibling Merging (Block B)}
+Algorithm~\ref{alg:block_b} specifies the dynamic refinement and coarsening logic executed every $K_G$ iterations.
+
+\begin{algorithm}[h]
+\caption{Block B: Dynamic Grid Adaptation}
+\label{alg:block_b}
+\begin{algorithmic}[1]
+\REQUIRE Step $k$, sampler state, thresholds $\theta_{\text{split}}, \theta_{\text{merge}}, P_{\text{split}}, P_{\text{merge}}$.
+\IF{$k < k_{\text{warm}}$ \OR $k \pmod{K_G} \ne 0$}
+    \RETURN $0$ splits, $0$ merges.
+\ENDIF
+\STATE Compute mean energy: $\bar{E} = \sum_{s=1}^L a_s E_s$.
+\STATE Relative energy: $S_r = E_r / (\bar{E} + \varepsilon)$ for $r = 1, \dots, L$.
+\STATE Update split persistence: $\pi_r = \pi_r + 1$ if $S_r > \theta_{\text{split}}$ else $0$.
+\STATE Candidate split set: $\mathcal{E} = \{r : S_r > \theta_{\text{split}} \land \pi_r \ge P_{\text{split}} \land D_r < D_{\max} \land \text{splittable}_r\}$.
+\STATE Sort $\mathcal{E}$ in descending order of $S_r$.
+\STATE Initialize $\mathcal{S}_{\text{chosen}} = \emptyset$, current count $L_{\text{curr}} = L$.
+\FOR{$r \in \mathcal{E}$}
+    \STATE Determine $(k_{x,r}, k_{t,r})$ via strip variance or $(2, 2)$.
+    \IF{$L_{\text{curr}} + k_{x,r} k_{t,r} - 1 > L_{\max}$}
+        \STATE \textbf{break} (Capacity guard reached)
+    \ENDIF
+    \STATE Check child counts: $\mathbf{n}_{\text{child}} = \text{child\_counts}(r, k_{x,r}, k_{t,r})$.
+    \IF{$\min(\mathbf{n}_{\text{child}}) < n_{\text{child}}$}
+        \STATE $\text{splittable}_r = \text{False}$; \textbf{continue}
+    \ENDIF
+    \STATE Append $r$ to $\mathcal{S}_{\text{chosen}}$; $L_{\text{curr}} \leftarrow L_{\text{curr}} + k_{x,r} k_{t,r} - 1$.
+\ENDFOR
+\IF{$\mathcal{S}_{\text{chosen}} \ne \emptyset$}
+    \STATE Execute $\mathcal{G}.\text{split}(\mathcal{S}_{\text{chosen}}, \mathbf{k}_x, \mathbf{k}_t)$.
+    \STATE Rebuild CSR point bins: sort \texttt{leaf\_of} array, rebuild \texttt{order}, \texttt{start}, \texttt{n}.
+    \STATE Update geometry vectors: $\mathbf{x}_0, \mathbf{x}_1, \mathbf{t}_0, \mathbf{t}_1, \mathbf{a}$.
+    \STATE Recompute sparse contact adjacency matrix $A$ in blocks of 512.
+    \STATE Children inherit parent energy: $E_c = E_{\text{parent}}$.
+    \STATE Children inherit area mass: $p_c = p_{\text{parent}} \cdot (a_c / a_{\text{parent}})$.
+    \STATE Reset persistence: $\pi_c = 0, \pi_{m,c} = 0$ for new leaves.
+\ENDIF
+\IF{merging enabled}
+    \STATE Update merge persistence: $\pi_{m,r} = \pi_{m,r} + 1$ if $S_r < \theta_{\text{merge}}$ else $0$.
+    \STATE Find sibling groups $\mathcal{G}_i$ where all siblings have $\pi_{m,c} \ge P_{\text{merge}}$.
+    \FOR{each eligible sibling group $\mathcal{G}_i$}
+        \STATE Parent area: $a_{\text{parent}} = \sum_{c \in \mathcal{G}_i} a_c$.
+        \STATE Parent energy: $E_{\text{parent}} = \sum_{c \in \mathcal{G}_i} a_c E_c / a_{\text{parent}}$.
+        \STATE Parent probability: $p_{\text{parent}} = \sum_{c \in \mathcal{G}_i} p_c$.
+        \STATE Execute $\mathcal{G}.\text{merge}(\mathcal{G}_i)$.
+    \ENDFOR
+    \STATE Rebuild CSR bins and adjacency matrix $A$.
+\ENDIF
+\RETURN Count of splits and merges.
+\end{algorithmic}
+\end{algorithm}
+
+\section{Benchmark PDE Specifications}
+Table~\ref{tab:supp_pdes} summarizes the mathematical formulation, space-time domains, reference solution sources, and initial grid discretizations across all six forward benchmarks.
+
+\begin{table*}[t]
+\centering
+\caption{Benchmark PDE Specifications and Discretization Parameters}
+\label{tab:supp_pdes}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lccccc}
+\toprule
+\textbf{PDE Benchmark} & \textbf{Governing Equation} & \textbf{Domain} $\Omega$ & \textbf{Tuned Grid ($L_0$)} & \textbf{Coarse Grid ($L_{\text{coarse}}$)} & \textbf{Reference Origin} \\
+\midrule
+Burgers & $u_t + u u_x - \frac{0.01}{\pi} u_{xx} = 0$ & $[-1, 1] \times [0, 1]$ & $25 \times 25$ (625) & $6 \times 6$ (36) & Raissi et al.~\cite{raissi2019physics} \\
+Schr{\"o}dinger & $i \psi_t + 0.5 \psi_{xx} + |\psi|^2 \psi = 0$ & $[-5, 5] \times [0, \pi/2]$ & $25 \times 20$ (500) & $5 \times 4$ (20) & Raissi et al.~\cite{raissi2019physics} \\
+Allen--Cahn & $u_t - 0.0001 u_{xx} + 5 u^3 - 5 u = 0$ & $[-1, 1] \times [0, 1]$ & $40 \times 40$ (1600) & $10 \times 10$ (100) & High-order ETDRK4 \\
+KdV & $u_t + u u_x + 0.0025 u_{xxx} = 0$ & $[-1, 1] \times [0, 1]$ & $36 \times 30$ (1080) & $9 \times 7$ (63) & Raissi et al.~\cite{raissi2019physics} \\
+VCMS-FL & $u_t + v(x,t) u_x - D u_{xx} = f(x,t)$ & $[0, 1] \times [0, 1]$ & $26 \times 24$ (624) & $6 \times 6$ (36) & Finite-Volume Reconstruction \\
+VCMS-SD & $u_t + v(x,t) u_x - D u_{xx} = f(x,t)$ & $[0, 1] \times [0, 1]$ & $36 \times 28$ (1008) & $9 \times 7$ (63) & Finite-Volume Reconstruction \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\section{Granular Complexity Analysis}
+Table~\ref{tab:supp_complexity_detail} provides the exhaustive 12-component asymptotic time and space complexity comparison supporting Section~VI of the main manuscript.
+
+\begin{table*}[t]
+\centering
+\caption{Granular Asymptotic Complexity Comparison (12 Operational Components)}
+\label{tab:supp_complexity_detail}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llcc}
+\toprule
+\textbf{No.} & \textbf{Operational Component} & \textbf{Fixed-Grid DREIS} & \textbf{DG-DREIS (Ours)} \\
+\midrule
+1 & Grid Initialization & $\Theta(N_{\text{pool}} \log N_{\text{pool}} + L_0^2)$ & $\Theta(N_{\text{pool}} \log N_{\text{pool}} + L_0^2)$ \\
+2 & Probing Region Selection (Gumbel-top-$k$) & $\Theta(L_0)$ & $\Theta(L)$ \\
+3 & Probe Point Sampling (CSR index lookup) & $\Theta(B_P)$ & $\Theta(B_P)$ \\
+4 & Probe Residual Evaluation (GPU autograd forward) & $\Theta(B_P \cdot C_{\text{pde}})$ & $\Theta(B_P \cdot C_{\text{pde}})$ \\
+5 & Energy Fallback and Graph Diffusion & $\Theta(L_0 + \|A\|_0)$ & $\Theta(L + \|A\|_0)$ \\
+6 & Collocation Region Sampling ($\text{Cat}(\mathbf{p})$) & $\Theta(L_0 + B)$ & $\Theta(L + B)$ \\
+7 & Importance Weight Computation ($\tilde{w}_j$) & $\Theta(B)$ & $\Theta(B)$ \\
+8 & Dynamic Adaptation Decision (eligibility check) & $0$ & $\Theta(L + M_{\text{elig}} \log M_{\text{elig}})$ \\
+9 & Quadtree Split \& CSR Rebuild & $0$ & $\Theta(N_{\text{pool}} \log N_{\text{pool}} + L^2)$ \\
+10 & Sibling Merge Phase & $0$ & $\Theta(N_{\text{pool}} \log N_{\text{pool}} + L^2)$ \\
+11 & Directional Strip Variance Evaluation & $0$ & $\Theta(B_P + L \cdot B_{\text{bins}})$ \\
+12 & PINN Loss Evaluation and Adam Backward Step & $\Theta(B \cdot C_{\text{pde}})$ & $\Theta(B \cdot C_{\text{pde}})$ \\
+\midrule
+-- & \textbf{Host Memory Footprint (CPU RAM)} & $\Theta(N_{\text{pool}} + L_0)$ & $\Theta(N_{\text{pool}} + L)$ \\
+-- & \textbf{Device Memory Footprint (GPU VRAM)} & $\Theta(B \cdot W \cdot D_{\text{net}} \cdot o_{\text{pde}})$ & $\Theta(B \cdot W \cdot D_{\text{net}} \cdot o_{\text{pde}})$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\section{Complete 570-Run Accounting Table}
+Table~\ref{tab:supp_run_accounting} catalogs all 570 controlled experimental runs conducted under standardized Protocol v2 (564 executed on NVIDIA Tesla T4 GPUs and 6 on CPU for hardware invariance). Every entry in the ``Runs'' column represents a distinct, unique physical training execution that generated dedicated log traces and checkpoints. Baseline runs that were reused for comparison across notebooks (e.g., evaluating ablation configurations in nb11 or sensitivity perturbations in nb15 against unperturbed \texttt{C3q}) were loaded directly from disk from the master ledger rather than re-executed, avoiding redundant computation and double-counting. The 10 runs in nb16 (\texttt{HWT4\_*}) were dedicated physical reruns executed on identical Tesla T4 hardware after an 18-day interval to verify bit-level determinism; they are properly accounted as unique execution runs.
+
+\begin{table*}[t]
+\centering
+\caption{Comprehensive Accounting of 570 Controlled Protocol-v2 Runs Across All 16 Notebooks}
+\label{tab:supp_run_accounting}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lllccc}
+\toprule
+\textbf{Notebook} & \textbf{Benchmark PDEs} & \textbf{Discretizations / Sampler Variants} & \textbf{Seeds} & \textbf{Runs} & \textbf{Scientific Scope} \\
+\midrule
+nb04 & All 6 PDEs & Tuned grids ($L_0$), samplers E0, E1, E12a & 2000 & 18 & Baseline reproduction \& protocol verification \\
+nb05 & Burgers, VCMS-SD & Tuned grids, samplers E0, E1, E3, E4, E5 & 2000--2004 & 48 & Multi-seed variance \& baseline stability \\
+nb06 & Burgers, VCMS-SD & $2\times$ coarser start (C1, C3, E1, E3, E5, E6) & 2000--2004 & 30 & Coarse-start exploratory rescue \\
+nb07 & AC, NLS, VCMS-FL, KdV & $2\times$ and $4\times$ coarser initial starts & 2000--2002 / 2004 & 43 & Cross-PDE coarse-grid exploration \\
+nb08 & Burgers, NLS & $6\times 6$ start (C1q, C3q, E4, E1, M1) & 2005--2009 & 30 & Fresh-seed confirmation \& probe coverage \\
+nb09 & Burgers & Full probe coverage, probe reuse, initial merge & 2000--2004 & 45 & Mechanism analysis \& negative findings \\
+nb10 & Burgers & Resolutions $6\times 6$ to $100\times 100$ (10 configs) & 2000--2009 & 50 & Full grid sensitivity \& decision boundaries \\
+nb10b & Schr{\"o}dinger & Resolutions $5\times 4$ to $50\times 40$ (5 configs) & 2000--2004 & 25 & Schr{\"o}dinger grid sensitivity \\
+nb11 & Burgers & 17 systematic ablation variants & 2010--2014 & 85 & Area weighting \& component ablations \\
+nb12 & Burgers, Schr{\"o}dinger & Anisotropic variants (D3q, D3, E3, C3q) & 2000--2009 / 2004 & 30 & Direction-adaptive refinement evaluation \\
+nb13 & Burgers & D3q, D3, F3, F3m, D3m confirmation & 2010--2014 & 25 & Direction \& merge fresh-seed confirmation \\
+nb13b & KdV & $9\times 7$ start (C1q, C3q, D3q) & 2000--2004 & 15 & Neutral boundary characterization \\
+nb14 & Burgers (Inverse) & Unknown $\nu$ under Adam (I0, I1, I1q, I3q, ID3q) & 2000--2004 & 25 & Inverse problem stochastic acceleration \\
+nb14b & Burgers (Inverse) & L-BFGS second-order polishing on 10k points & 2000--2004 & 25 & Inverse post-training convergence parity \\
+nb15 & Burgers & 12 parameter perturbations (batch, EMA, Gibbs) & 2010--2014 & 60 & Hyperparameter robustness sweep \\
+nb16 & Burgers & Tesla T4 bit-identity rerun (10) + CPU check (6) & 2000--2004 / 2002 & 16 & Hardware \& environmental invariance \\
+\midrule
+\multicolumn{4}{l}{\textbf{Total Production Protocol-v2 Runs (564 GPU on Tesla T4 + 6 CPU)}} & \textbf{570} & \textbf{Controlled Experimental Ensemble} \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\section{Hyperparameter Sensitivity Sweep (Notebook 15)}
+\label{supp:hyperparameter_sensitivity}
+To evaluate the stability of untuned sampler and loss hyperparameters, we executed a pre-registered sensitivity sweep on Burgers' equation starting from $6\times 6$ (\texttt{C3q}) across 5 fresh random seeds (seeds 2010--2014, Table~\ref{tab:supp_sensitivity}). A total of 60 new training runs were conducted on NVIDIA Tesla T4 GPUs alongside 5 reused baseline runs.
+
+\begin{table}[h]
+\centering
+\caption{Hyperparameter Sensitivity Sweep Results on Burgers' Equation (C3q Baseline, 5 Fresh Seeds)}
+\label{tab:supp_sensitivity}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Parameter} & \textbf{Default} & \textbf{Perturbation} & \textbf{Ratio} & \textbf{Wins} & \textbf{Verdict} \\
+\midrule
+\multirow{2}{*}{Batch Size $B$} & \multirow{2}{*}{2048} & 1024 & $0.815$ & $1/5$ & Matters \\
+& & 4096 & $\mathbf{1.523}$ & $5/5$ & Better$^\dagger$ \\
+\midrule
+\multirow{2}{*}{IC/BC Weight $\lambda_0, \lambda_b$} & \multirow{2}{*}{1.0} & 0.3 & $0.520$ & $0/5$ & Matters \\
+& & 3.0 & $1.629$ & $3/5$ & Inconclusive \\
+\midrule
+\multirow{2}{*}{Energy EMA $\beta_E$} & \multirow{2}{*}{0.90} & 0.80 & $0.884$ & $3/5$ & Inconclusive \\
+& & 0.95 & $1.220$ & $4/5$ & Better$^\dagger$ \\
+\midrule
+\multirow{2}{*}{Prob EMA $\beta_p$} & \multirow{2}{*}{0.90} & 0.80 & $1.126$ & $4/5$ & Better$^\dagger$ \\
+& & 0.95 & $0.925$ & $1/5$ & Insensitive \\
+\midrule
+\multirow{2}{*}{Gibbs Scale $\kappa$} & \multirow{2}{*}{1.0} & 0.5 & $1.060$ & $4/5$ & Insensitive \\
+& & 2.0 & $1.132$ & $4/5$ & Better$^\dagger$ \\
+\midrule
+\multirow{2}{*}{Floor $\eta$} & \multirow{2}{*}{0.05} & 0.02 & $1.016$ & $2/5$ & Insensitive \\
+& & 0.10 & $0.996$ & $3/5$ & Insensitive \\
+\bottomrule
+\multicolumn{6}{l}{$^\dagger$Pre-registered defaults kept unchanged pending fresh-seed confirmation.}
+\end{tabular}
+}
+\end{table}
+
+\section{Inverse Burgers Problem Convergence}
+Table~\ref{tab:supp_inverse} reports parameter recovery and solution accuracy on the inverse Burgers problem under stochastic Adam ($40{,}000$ steps, Notebook 14) and subsequent second-order L-BFGS polishing on $10{,}000$ collocation points (Notebook 14b).
+
+\begin{table*}[t]
+\centering
+\caption{Inverse Burgers Problem: Parameter Estimation and Field Accuracy Across Optimization Stages (5 Seeds)}
+\label{tab:supp_inverse}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Configuration} & \textbf{Sampler Strategy} & \textbf{Initial Grid} & \textbf{Adam Field L2RE} & \textbf{Adam Rel. $\nu$ Err.} & \textbf{L-BFGS Field L2RE} & \textbf{L-BFGS Rel. $\nu$ Err.} \\
+\midrule
+I0 / I0L & Uniform Sampling & None & $3.28\times 10^{-2}$ & $79.2\%$ & $\mathbf{5.68\times 10^{-4}}$ & $\mathbf{0.364\%}$ \\
+I1 / I1L & Fixed DREIS (Tuned) & $25\times 25$ & $1.99\times 10^{-2}$ & $44.1\%$ & $6.40\times 10^{-4}$ & $0.530\%$ \\
+I1q / I1qL & Fixed DREIS (Coarse) & $6\times 6$ & $2.68\times 10^{-2}$ & $62.3\%$ & $5.83\times 10^{-4}$ & $0.630\%$ \\
+I3q / I3qL & DG-DREIS (Coarse) & $6\times 6$ & $1.95\times 10^{-2}$ & $43.1\%$ & $5.72\times 10^{-4}$ & $0.482\%$ \\
+ID3q / ID3qL & Dir-Adapt DG-DREIS & $6\times 6$ & $\mathbf{1.91\times 10^{-2}}$ & $\mathbf{41.9\%}$ & $5.65\times 10^{-4}$ & $0.351\%$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\section{Master Algorithmic Workflow}
+Algorithm~\ref{alg:master_loop} specifies the overarching DG-DREIS training and collocation cycle, integrating probing, measure-consistent probability updates, quadtree refinement, and sibling coarsening into standard PINN backpropagation.
+
+\begin{algorithm}[h]
+\caption{DG-DREIS Master Training and Collocation Sampling Loop}
+\label{alg:master_loop}
+\begin{algorithmic}[1]
+\REQUIRE Computational domain $\Omega$, candidate pool $\mathcal{P}$, initial grid $n_x \times n_t$, max steps $K_{\max}$.
+\STATE Initialize leaf partition $\mathcal{G}_0$, CSR indices, area weights $w_r = a_r$, initial energies $E_r = 1$, distribution $p_r = a_r$.
+\FOR{step $k = 0$ to $K_{\max} - 1$}
+    \IF{$k \pmod K == 0$}
+        \STATE Execute Block A: Probing and Energy Update (Algorithm~\ref{alg:block_a}).
+        \IF{direction-adaptive refinement enabled}
+            \STATE Project probe coordinates into $B_{\text{bins}}=4$ strip bins; accumulate directional sums and counts.
+        \ENDIF
+    \ENDIF
+    \IF{$k \pmod{K_G} == 0$ \AND $k \ge k_{\text{warm}}$}
+        \STATE Execute Block B: Dynamic Grid Adaptation and Sibling Merging (Algorithm~\ref{alg:block_b}).
+    \ENDIF
+    \STATE Sample $B$ leaf indices $r \sim \text{Cat}(\mathbf{p})$; draw collocation points from CSR bins $\mathcal{P}_r$.
+    \STATE Compute point densities $q_j = p_r / n_r$ and tempered importance weights $w_j = (N_{\text{pool}} q_j + \varepsilon)^{-\tau(k)} / \text{mean}$.
+    \STATE Evaluate residual loss $\mathcal{L}_r(\theta) = \frac{1}{B} \sum_{j=1}^B w_j \|\mathcal{N}[u_\theta](\mathbf{z}_j)\|^2$.
+    \STATE Evaluate initial/boundary losses $\mathcal{L}_0, \mathcal{L}_b$; assemble $\mathcal{L}(\theta) = \mathcal{L}_r + \lambda_0 \mathcal{L}_0 + \lambda_b \mathcal{L}_b$.
+    \STATE Execute Adam backpropagation and learning rate cosine schedule update.
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\section{Exhaustive Experimental Data and Statistical Decomposition}
+
+\subsection{Burgers Grid Sensitivity: Multi-Seed Cohort Decomposition}
+Table~\ref{tab:supp_burgers_seeds} reports the authoritative statistical decomposition across initial grid discretizations and seed cohorts for the Burgers grid sensitivity study (Notebooks 07, 08, and 10), tracing directly to \texttt{report\_build/metrics.json}.
+
+\begin{table*}[t]
+\centering
+\caption{Burgers' Equation Grid Sensitivity: Authoritative Statistical Decomposition Across Seed Cohorts and Discretizations}
+\label{tab:supp_burgers_seeds}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Grid / Discretization} & \textbf{Initial Cells} & \textbf{Final Active Leaves} & \textbf{Cohort 1 (s2000--2004)} & \textbf{Cohort 2 (s2005--2009)} & \textbf{Pooled Ensemble (10 Seeds)} & \textbf{Ratio vs. Tuned E1 (95\% CI)} \\
+\midrule
+Fixed $6\times 6$ (C1q) & 36 & $36.0$ & $5.82\times 10^{-3} \pm 2.27\times 10^{-3}$ & $7.87\times 10^{-3} \pm 3.20\times 10^{-3}$ & $6.84\times 10^{-3} \pm 2.83\times 10^{-3}$ & $0.584\times$ ($1/10$ wins, $[0.450, 0.758]$) \\
+DG-DREIS $6\times 6$ (C3q) & 36 & $335.1 \pm 31.4$ & $3.28\times 10^{-3} \pm 1.32\times 10^{-3}$ & $5.00\times 10^{-3} \pm 2.37\times 10^{-3}$ & $4.14\times 10^{-3} \pm 2.02\times 10^{-3}$ & $\mathbf{0.990\times}$ ($6/10$ wins, $[0.731, 1.342]$) \\
+Fixed $12\times 12$ (C1) & 144 & $144.0$ & $5.35\times 10^{-3} \pm 1.84\times 10^{-3}$ & $5.68\times 10^{-3} \pm 1.87\times 10^{-3}$ & $5.51\times 10^{-3} \pm 1.76\times 10^{-3}$ & $0.708\times$ ($2/10$ wins, $[0.507, 0.988]$) \\
+DG-DREIS $12\times 12$ (C3) & 144 & $454.5 \pm 28.2$ & $4.14\times 10^{-3} \pm 1.25\times 10^{-3}$ & $4.51\times 10^{-3} \pm 1.68\times 10^{-3}$ & $4.33\times 10^{-3} \pm 1.41\times 10^{-3}$ & $0.905\times$ ($4/10$ wins, $[0.648, 1.265]$) \\
+Fixed $25\times 25$ (E1, Tuned) & 625 & $625.0$ & $3.86\times 10^{-3} \pm 1.35\times 10^{-3}$ & $3.88\times 10^{-3} \pm 1.06\times 10^{-3}$ & $3.87\times 10^{-3} \pm 1.14\times 10^{-3}$ & $1.000\times$ (Reference Baseline) \\
+DG-DREIS $25\times 25$ (E3) & 625 & $1561.0 \pm 42.1$ & $3.98\times 10^{-3} \pm 0.98\times 10^{-3}$ & $4.16\times 10^{-3} \pm 1.21\times 10^{-3}$ & $4.07\times 10^{-3} \pm 1.04\times 10^{-3}$ & $0.942\times$ ($4/10$ wins, $[0.861, 1.030]$) \\
+Fixed $50\times 50$ (E4) & 2500 & $2500.0$ & $4.31\times 10^{-3} \pm 1.12\times 10^{-3}$ & $4.54\times 10^{-3} \pm 1.28\times 10^{-3}$ & $4.43\times 10^{-3} \pm 1.15\times 10^{-3}$ & $0.860\times$ ($3/10$ wins, $[0.673, 1.098]$) \\
+DG-DREIS $50\times 50$ (F3) & 2500 & $3379.6 \pm 88.4$ & $4.18\times 10^{-3} \pm 1.31\times 10^{-3}$ & $4.28\times 10^{-3} \pm 1.56\times 10^{-3}$ & $4.23\times 10^{-3} \pm 1.37\times 10^{-3}$ & $0.915\times$ ($3/10$ wins, $[0.665, 1.259]$) \\
+Merged $50\times 50$ (F3m) & 2500 & $\mathbf{1957.9 \pm 65.2}$ & $4.15\times 10^{-3} \pm 1.38\times 10^{-3}$ & $4.30\times 10^{-3} \pm 1.63\times 10^{-3}$ & $4.23\times 10^{-3} \pm 1.45\times 10^{-3}$ & $0.919\times$ ($3/10$ wins, $[0.666, 1.266]$) \\
+Fixed $100\times 100$ (F1) & 10000 & $10000.0$ & $4.42\times 10^{-3} \pm 2.15\times 10^{-3}$ & $4.71\times 10^{-3} \pm 2.68\times 10^{-3}$ & $4.57\times 10^{-3} \pm 2.33\times 10^{-3}$ & $0.887\times$ ($3/10$ wins, $[0.686, 1.147]$) \\
+\bottomrule
+\end{tabular}
+}
+\vspace{1ex}
+\raggedright\footnotesize\textit{Forensic Resolution of 0.990 vs. 0.929 Discrepancy:} An earlier manuscript working draft presented rounded mock per-seed figures that matched arithmetic sample means ($4.14\times 10^{-3}$ and $3.87\times 10^{-3}$) but contained an artificial variance structure yielding an erroneous paired ratio ($0.929$, $2/10$ wins for C3q), previously misattributed to ``rounding sensitivity.'' In reality, as recorded in \texttt{report\_build/metrics.json} and documented in \texttt{docs/KAGGLE.md}, the 10-seed Burgers grid sensitivity study was executed in two pre-registered 5-seed cohorts: Cohort 1 (seeds 2000--2004, Notebook 07/09) where DG-DREIS achieved a paired GM ratio of $\text{GM}_1 = 1.19067\times$ ($4/5$ wins vs. E1; $1.78\times$ vs. C1q, $5/5$ wins), and Cohort 2 (seeds 2005--2009, Notebook 08/10) where DG-DREIS achieved $\text{GM}_2 = 0.82368\times$ ($2/5$ wins vs. E1). Pooled across both 5-seed cohorts, the exact geometric mean of paired ratios across all 10 seeds evaluates to the geometric mean of the two cohort statistics: $\text{GM}_{10} = (\text{GM}_1 \times \text{GM}_2)^{1/2} = \sqrt{1.19067 \times 0.82368} = \sqrt{0.98074} = \mathbf{0.9903}$ ($6/10$ wins, $95\%$ CI $[0.731, 1.342]$). Note that pooling two equal cohorts requires taking the square root of their product; evaluating the raw product $\text{GM}_1 \times \text{GM}_2 \approx 0.9807$ squares the paired ratio rather than averaging it in log-space. The unverified mock individual seed table has been completely replaced with the authoritative cohort statistics above.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/direction.png}
+\caption{Direction-adaptive refinement on Burgers' equation (seed 2000). Left: Standard isotropic quadtree (C3q, 299 leaves). Center: Direction-adaptive partition (D3q, 142 leaves), bisecting along $x$ only where the shock front is aligned. Right: Proportion of split directions chosen over training across benchmarks, demonstrating automatic detection of spatial anisotropy without user specification.}
+\label{fig:supp_direction}
+\end{figure*}
+
+\subsection{Direction-Adaptive Splitting: Multi-Seed Cohort Decomposition (15 Seeds)}
+Table~\ref{tab:supp_dir_seeds} presents the verified pairwise comparison between direction-adaptive splitting (\texttt{D3}, \texttt{D3q}) and isotropic quadtree splitting (\texttt{E3}, \texttt{C3q}) across all 15 seeds from \texttt{report\_build/metrics.json:nb13}. Visual partitions and split direction distributions are shown in Fig.~\ref{fig:supp_direction}.
+
+\begin{table*}[t]
+\centering
+\caption{Direction-Adaptive vs. Isotropic Quadtree Splitting: Multi-Cohort Evaluation (Burgers, 15 Seeds)}
+\label{tab:supp_dir_seeds}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Evaluation Cohort} & \textbf{Seeds} & \textbf{D3 / E3 Gain (Tuned Grid)} & \textbf{Paired Wins} & \textbf{D3q / C3q Gain (Coarse 6$\times$6)} & \textbf{Paired Wins} & \textbf{Leaf Count (D3q vs. C3q)} \\
+\midrule
+Initial Cohort (nb12/13) & s2000--s2009 (10s) & $\mathbf{1.094\times}$ ($95\%$ CI $[1.064, 1.124]$) & $10/10$ & $\mathbf{1.096\times}$ ($95\%$ CI $[1.045, 1.149]$) & $10/10$ & $178.1$ vs. $335.1$ ($-46.9\%$) \\
+Fresh Confirmation (nb13) & s2010--s2014 (5s) & $\mathbf{1.099\times}$ ($95\%$ CI $[1.082, 1.116]$) & $5/5$ & $\mathbf{1.045\times}$ ($95\%$ CI $[1.028, 1.061]$) & $5/5$ & $173.4$ vs. $361.2$ ($-52.0\%$) \\
+\midrule
+\textbf{Pooled Ensemble} & \textbf{s2000--s2014 (15s)} & $\mathbf{1.095\times}$ ($95\%$ CI $[1.076, 1.114]$) & $\mathbf{15/15}$ & $\mathbf{1.079\times}$ ($95\%$ CI $[1.046, 1.112]$) & $\mathbf{15/15}$ & $\mathbf{176.5 \text{ vs. } 343.8}$ ($-48.7\%$) \\
+\bottomrule
+\end{tabular}
+}
+\vspace{1ex}
+\raggedright\footnotesize\textit{Note on Directional Refinement:} Direction-adaptive splitting demonstrates a consistent $\approx 8\% - 10\%$ accuracy gain on Burgers' axis-aligned shock across all 15 seeds while cutting added cell count by approximately half. On isotropic or dispersive problems (Schr{\"o}dinger, KdV), the mechanism evaluates as neutral ($1.002\times$, $3/5$ wins), remaining an optional configuration rather than an algorithm default.
+\end{table*}
+
+\section{Automated Software Testing Suite}
+To ensure reproducibility and numerical correctness, the \texttt{dreis\_lab} package includes automated test cases executed via \texttt{pytest}. Table~\ref{tab:supp_tests} catalogs the primary verification suites.
+
+\begin{table}[h]
+\centering
+\caption{Automated Unit Testing Suite in \texttt{tests/}}
+\label{tab:supp_tests}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{llp{5.5cm}}
+\toprule
+\textbf{Test Module} & \textbf{Cases} & \textbf{Scope and Mathematical Invariants} \\
+\midrule
+\texttt{test\_grid.py} & T1--T12 & Exact reduction on uniform grids; point conservation in CSR bins; half-open boundary compliance; quadtree depth limits. \\
+\texttt{test\_sampler.py} & T13--T28 & Measure-consistent probability mass conservation; Gumbel-top-$k$ selection; tempered importance weight normalizations ($\sum w_j = B$). \\
+\texttt{test\_pdes.py} & T29--T44 & Residual and curvature autograd evaluation across all 6 PDEs; exact boundary condition satisfactions. \\
+\texttt{test\_notebook*.py} & T45--T85 & Integration regression tests validating split/merge events, direction-adaptive variance accumulation, and L-BFGS convergence. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

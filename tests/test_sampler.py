@@ -137,6 +137,16 @@ def test_T9b_importance_weights():
     np.testing.assert_allclose(w, 1.0)                    # tau = 0 at step 0 -> unweighted
 
 
+def test_T9c_mean_normalized_weights_match_snis_loss():
+    raw = np.array([0.5, 1.0, 2.0, 4.0])
+    residual_sq = np.array([4.0, 1.0, 9.0, 16.0])
+    weights = raw / raw.mean()
+    implemented = np.mean(weights * residual_sq)
+    snis = np.sum(raw * residual_sq) / np.sum(raw)
+    assert weights.mean() == pytest.approx(1.0)
+    assert implemented == pytest.approx(snis)
+
+
 def test_T10_guards():
     cfg, s = make(weighting="area", adjacency="contact", dynamic=True, theta_split=2.0, P_split=2, k_warm=100,
                   K_G=10, n_child=8, D_max=1, L_max_factor=41.5 / 35)
