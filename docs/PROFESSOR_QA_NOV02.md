@@ -192,3 +192,46 @@ The first row is exactly the professor's mechanism: chasing the small hard regio
 | Q2 wasted splits under uniform difficulty | **diagnosed** | KdV: 99% of sibling families identical; Allen–Cahn: already prevented | split only if heterogeneous (F-test); merge similar siblings |
 | Q3 stale energies | **measured** | gap ≤ 5 steps in our main setting; 50–90 steps on large grids; removing staleness gave ≤ 1.09× (not significant) | age-aware probing / confidence-aware energy for large grids |
 | Q4 high residual ≠ useful update | **partly protected** | over-focus hurts (0.47×, 0.15–0.33×, 0.59×); unbiased weights; hard Burgers cells kept improving | learning-progress energy; gradient-norm or NTK-based importance |
+
+---
+
+## Notebook 17 result (Q2 and Q4 tested; 25 runs on T4, seeds 2000–2004)
+
+**Q2: heterogeneity gate + similarity merge (G3q vs C3q).**
+
+| PDE | cells: C3q → G3q | error ratio G3q vs C3q | still beats fixed coarse grid | gate blocks / similarity merges |
+|---|---|---|---|---|
+| **KdV** | 258 → **114 (0.44×)** | **1.009 (5/5)** | – | 2,315 / 98 |
+| Burgers | 329 → 331 | 0.989 (1/5) | 1.76× (5/5) | 0.4 / 1.4 per run |
+| Schrödinger | 352 → 349 | 1.004 (4/5) | 1.17× (5/5) | 180 / 0 |
+
+* **H1 holds:** on KdV, G3q ends with 0.44× the cells at the same accuracy (slightly better on all 5 seeds). The
+  useless KdV refinement is removed.
+* **H2 holds:** no harm on Burgers or Schrödinger, and the coarse-start rescue is unchanged. On Burgers the gate
+  almost never fires, as the offline check predicted (0%). Two seeds made no gate decision and no merge, and they are
+  **bit-identical to C3q**, even though C3q ran on code 0.4.0 and G3q on 0.13.0. The new rules are inert unless they act.
+* **A weakness found: churn on KdV.** G3q keeps splitting and merging back throughout training (seed 2000: 96 splits
+  and 81 merges by step 100k), while the cell count stays near 110. Cells close to the split threshold (strips differ
+  by ≥ 20%) are split on a noisy reading, then merged back by the similarity rule (siblings within 10%). It costs
+  almost nothing in time, but it is not clean. **Proposed fix:** a wider gap between the thresholds (e.g. split at
+  ≥ 30%), or a cooldown that forbids re-splitting a family merged for similarity for some grid events.
+
+**Q4: learning-progress energy (L3q vs C3q).**
+
+| PDE | error ratio L3q vs C3q | verdict |
+|---|---|---|
+| Burgers | **0.794 (1/5)** | **worse** (26% higher error) |
+| Schrödinger | **0.884 (1/5)** | **worse** |
+
+* **My prediction ("no harm") was wrong.** Mixing in learning progress moved samples away from the hardest cells
+  (top-10% share 0.20 vs 0.23 on Burgers). The damage happened early: at step 10k the error was 57% higher than
+  C3q's (3.39e-2 vs 2.16e-2), the phase in which the shock is learned.
+* **Answer to Q4 from the data:** in our benchmarks the high-residual regions are *not* unfixable. They keep improving
+  as fast as the rest (Q4 analysis above), so taking samples away from them because they improve more slowly in
+  absolute terms costs accuracy. The residual **level** is the better signal here. The professor's scenario, a region
+  that cannot be fixed, did not occur on these PDEs.
+* **Still untested:** the gradient-based proposals (gradient-norm importance, NTK/PINNACLE-style influence). They target
+  the "medium residual but useful update" case directly rather than through learning progress.
+
+**Recommendation:** adopt the Q2 rules (gate + similarity merge) as an option for problems with spread-out difficulty,
+after fixing the churn. Do not adopt the learning-progress energy.
