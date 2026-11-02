@@ -167,6 +167,15 @@ def hardware_ids(tag: str) -> list:
     return ids
 
 
+# Notebook 17 (pre-registered 2026-11-02, from the professor's questions of 2 Nov): two refinement rules on C3q.
+#   G3q = C3q + split only heterogeneous leaves (split_gate) + merge similar sibling families (Q2: useless splits)
+#   L3q = C3q + learning-progress energy: sample by energy level mixed with its recent decrease (Q4)
+EXPERIMENTS["G3q"] = dict(EXPERIMENTS["C3q"], split_gate="hetero", merge=True, merge_similar=True)
+EXPERIMENTS["L3q"] = dict(EXPERIMENTS["C3q"], energy_mode="progress")
+for _e in ("G3q", "L3q"):
+    SETTING_OVERRIDES[(_e, "schrodinger")] = dict(L_max_factor=16.6)
+    SETTING_OVERRIDES[(_e, "kdv")] = dict(L_max_factor=17.1)
+
 # C3m is defined but not run: in all 10 C3q Burgers runs no sibling group ever had S < 1 (median group max-S 4-17),
 # so merging cannot fire on a static shock. Merging is kept for problems whose difficulty moves during training.
 
@@ -181,6 +190,7 @@ DESCRIPTIONS = {
     "A_skm": "C3q, s_kappa -1", "A_b2x": "C3q, 2 children (x)", "A_b2t": "C3q, 2 children (t)", "A_b9": "C3q, 9 children (3x3)",
     "D3q": "DG-DREIS direction-adaptive, 4x coarser start", "D3": "DG-DREIS direction-adaptive, paper grid",
     "D3m": "DG-DREIS direction-adaptive, 2x finer start + merging",
+    "G3q": "C3q + heterogeneity gate + similarity merge", "L3q": "C3q + learning-progress energy",
     "H_kap0.5": "C3q, kappa 0.5", "H_kap2": "C3q, kappa 2", "H_bE0.8": "C3q, beta_E 0.8", "H_bE0.95": "C3q, beta_E 0.95",
     "H_bp0.8": "C3q, beta_p 0.8", "H_bp0.95": "C3q, beta_p 0.95", "H_eta0.02": "C3q, eta 0.02", "H_eta0.1": "C3q, eta 0.1",
     "H_B1024": "C3q, batch 1024", "H_B4096": "C3q, batch 4096", "H_w0.3": "C3q, IC/BC weight 0.3", "H_w3": "C3q, IC/BC weight 3",

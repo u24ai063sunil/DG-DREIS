@@ -63,7 +63,14 @@ class RegionalSampler:
         self.n_merges = 0
         self.reuse_idx = np.zeros(0, int)
         self.adaptive = cfg.split_dir == "adaptive"
+        self.gate = cfg.split_gate == "hetero"
+        self.track = self.adaptive or self.gate    # per-leaf probe-strip statistics are collected
+        self.progress = cfg.energy_mode == "progress"
         self.n_shape = np.zeros(3, int)            # adaptive splits chosen: x only, t only, both
+        self.n_blocked = 0                         # hot leaves not split by the heterogeneity gate
+        self.n_sim_merges = 0                      # merges of similar (not cold) sibling families
+        self.psim = np.zeros(grid.L, int)          # persistence of "my sibling family is similar"
+        self.E_slow = np.ones(grid.L) if self.progress else None
         self._reset_dir()
 
     # ------------------------------------------------------------------ helpers
@@ -110,7 +117,7 @@ class RegionalSampler:
         pos = np.repeat(np.arange(len(S)), m)
         Ehat = np.maximum(np.bincount(pos, weights=score, minlength=len(S)) / m, c.E_min)
         self.update(S, Ehat)
-        if self.adaptive:
+        if self.track:
             self._accumulate(idx, reg, score)
         if c.reuse_frac > 0:   # keep the highest-residual probe points for the next batch
             k = int(round(c.reuse_frac * c.batch_size))
@@ -128,7 +135,11 @@ class RegionalSampler:
         tgt[S] = Ehat
         self.E = c.beta_E * self.E + (1 - c.beta_E) * tgt
         w = self.mass_w()
-        pt = w * (self.E + c.eps) ** c.alpha
+        if self.progress:
+            self.E_slow = c.lp_beta * self.E_slow + (1 - c.lp_beta) * self.E
+            pt = w * (self.progress_score(w) + c.eps) ** c.alpha
+        else:
+            pt = w * (self.E + c.eps) ** c.alpha
         pt /= pt.sum()
         dens = pt / w
         shift = self.E.min() if c.s_kappa > 0 else self.E.max()
@@ -156,6 +167,9 @@ class RegionalSampler:
         elig = np.nonzero(hot & (self.pi >= c.P_split) & room & g.splittable)[0]
         chosen, kxs, kts, L = [], [], [], g.L
         for r in elig[np.argsort(-S[elig], kind="stable")]:
+            if self.gate and not self.heterogeneous(r):
+                self.n_blocked += 1
+                continue
             kx, kt = self.split_shape(r) if self.adaptive else (c.split_kx, c.split_kt)
             if kx * kt == 1:                       # the informative direction is already at full depth
                 continue
@@ -180,22 +194,26 @@ class RegionalSampler:
             self.p /= self.p.sum()
             self.pi = np.where(child, 0, self.pi[src])
             self.pim = np.where(child, 0, self.pim[src])
+            self.psim = np.where(child, -c.P_merge, self.psim[src])   # grace period before a new family can merge
+            if self.progress:
+                self.E_slow = self.E_slow[src]
             self.counts = np.zeros(g.L)
             self.n_splits += len(chosen)
             if self.adaptive:
                 for kx, kt in zip(kxs, kts):
                     self.n_shape[0 if kt == 1 else 1 if kx == 1 else 2] += 1
         n_merge = self._merge_phase() if c.merge else 0
-        if self.adaptive:
+        if self.track:
             self._reset_dir()
         return {"n_split": len(chosen), "n_merge": n_merge}
 
     # ------------------------------------------------------------------ direction-adaptive splitting ([OURS], nb 12)
     def _reset_dir(self):
         """Probe-score accumulators per leaf, collected between two grid events: [leaf, axis (x, t), strip]."""
-        if self.adaptive:
+        if self.track:
             self.acc_s = np.zeros((self.grid.L, 2, self.cfg.dir_bins))
             self.acc_n = np.zeros((self.grid.L, 2, self.cfg.dir_bins))
+            self.acc_q = np.zeros((self.grid.L, 2, self.cfg.dir_bins)) if self.gate else None
 
     def _accumulate(self, idx, reg, score):
         g, nb = self.grid, self.cfg.dir_bins
@@ -207,6 +225,8 @@ class RegionalSampler:
             flat = (reg * 2 + axis) * nb + b
             self.acc_s += np.bincount(flat, weights=score, minlength=size).reshape(g.L, 2, nb)
             self.acc_n += np.bincount(flat, minlength=size).reshape(g.L, 2, nb)
+            if self.gate:
+                self.acc_q += np.bincount(flat, weights=score * score, minlength=size).reshape(g.L, 2, nb)
 
     def split_shape(self, r):
         """(kx, kt) for hot leaf r. The probe scores of r are binned into strips along x and along t; the
@@ -225,26 +245,74 @@ class RegionalSampler:
         use = V >= c.dir_rho * V.max()
         return (2 if use[0] and room[0] else 1), (2 if use[1] and room[1] else 1)
 
+    def heterogeneous(self, r):
+        """Split gate (Q2): does the residual vary inside leaf r? The probe scores of r are binned into dir_bins strips
+        along x and along t. On some axis, the highest and lowest strip means must differ by a factor >= gate_spread
+        and by more than gate_z standard errors. Strips, not halves, so that a feature in the middle of the leaf
+        (equal halves) still counts. A uniformly hard leaf fails the test and is not split. Too few probes -> True."""
+        c = self.cfg
+        n, s, q = self.acc_n[r], self.acc_s[r], self.acc_q[r]
+        if n[0].sum() < c.gate_min:
+            return True
+        for d in (0, 1):
+            ok = n[d] >= 2
+            if ok.sum() < 2:
+                continue
+            m = s[d, ok] / n[d, ok]
+            v = np.maximum(q[d, ok] / n[d, ok] - m * m, 0.0) / n[d, ok]
+            i, j = int(np.argmax(m)), int(np.argmin(m))
+            if m[i] / max(m[j], 1e-12) >= c.gate_spread and m[i] - m[j] > c.gate_z * math.sqrt(v[i] + v[j]):
+                return True
+        return False
+
+    def progress_score(self, w):
+        """Q4: mix of the energy level and its recent decrease (slow EMA minus current energy), each normalised
+        to an area-weighted mean of 1. A leaf that stays hard without improving loses weight; one that responds gains."""
+        c = self.cfg
+        lvl = self.E / ((w * self.E).sum() + c.eps)
+        lp = np.maximum(self.E_slow - self.E, 0.0)
+        tot = (w * lp).sum()
+        if tot <= 0:
+            return lvl
+        return (1 - c.lp_mix) * lvl + c.lp_mix * lp / tot
+
     def _merge_phase(self):
         """Coarsens sibling groups whose leaves have all stayed easy (S < theta_merge) for P_merge events."""
         c = self.cfg
         w = self.mass_w()
         S = self.E / ((w * self.E).sum() + c.eps)
         self.pim = np.where(S < c.theta_merge, self.pim + 1, 0)
-        groups = [g for g in self.grid.sibling_groups().values() if (self.pim[g] >= c.P_merge).all()]
+        fams = list(self.grid.sibling_groups().values())
+        if c.merge_similar:
+            similar = np.zeros(self.grid.L, bool)
+            for g in fams:
+                if self.E[g].max() < c.sim_ratio * max(self.E[g].min(), c.eps):
+                    similar[g] = True
+            self.psim = np.where(similar, self.psim + 1, np.minimum(self.psim, 0))
+        groups, n_sim = [], 0
+        for g in fams:
+            if (self.pim[g] >= c.P_merge).all():
+                groups.append(g)
+            elif c.merge_similar and (self.psim[g] >= c.P_merge).all():
+                groups.append(g); n_sim += 1
         if not groups:
             return 0
         a = self.grid.area
         E_new = [float((a[g] * self.E[g]).sum() / a[g].sum()) for g in groups]
         p_new = [float(self.p[g].sum()) for g in groups]
+        Es_new = [float((a[g] * self.E_slow[g]).sum() / a[g].sum()) for g in groups] if self.progress else None
         keep, groups = self.grid.merge(groups)
         self.E = np.concatenate([self.E[keep], E_new])
         self.p = np.concatenate([self.p[keep], p_new])
         self.p /= self.p.sum()
         self.pi = np.concatenate([self.pi[keep], np.zeros(len(groups), int)])
         self.pim = np.concatenate([self.pim[keep], np.zeros(len(groups), int)])
+        self.psim = np.concatenate([self.psim[keep], np.zeros(len(groups), int)])
+        if self.progress:
+            self.E_slow = np.concatenate([self.E_slow[keep], Es_new])
         self.counts = np.zeros(self.grid.L)
         self.n_merges += len(groups)
+        self.n_sim_merges += n_sim
         return len(groups)
 
     # ------------------------------------------------------------------ C. sampling
@@ -269,6 +337,10 @@ class RegionalSampler:
         self.counts = np.zeros(g.L)
         extra = dict(split_x=int(self.n_shape[0]), split_t=int(self.n_shape[1]), split_xt=int(self.n_shape[2]),
                      max_lx=int(g.lx.max()), max_lt=int(g.lt.max())) if self.adaptive else {}
+        if self.gate:
+            extra["gate_blocked"] = self.n_blocked
+        if self.cfg.merge_similar:
+            extra["merge_similar_total"] = self.n_sim_merges
         return dict(**extra, leaf_count=g.L, max_depth=int(g.depth.max()), split_total=self.n_splits, merge_total=self.n_merges,
                     refined_area_frac=float(g.area[g.depth > 0].sum()),
                     mass_refined=float(p[g.depth > 0].sum()),
@@ -282,7 +354,8 @@ class RegionalSampler:
     def state_dict(self):
         return dict(E=self.E, p=self.p, pi=self.pi, pim=self.pim, n_splits=self.n_splits, n_merges=self.n_merges,
                     reuse_idx=self.reuse_idx, grid=self.grid.state_dict(), n_shape=self.n_shape,
-                    acc=(np.stack([self.acc_s, self.acc_n]) if self.adaptive else None),
+                    acc=(np.stack([self.acc_s, self.acc_n] + ([self.acc_q] if self.gate else [])) if self.track else None),
+                    psim=self.psim, E_slow=self.E_slow, n_blocked=self.n_blocked, n_sim_merges=self.n_sim_merges,
                     rng=[r.bit_generator.state for r in (self.rng_select, self.rng_probe, self.rng_batch)])
 
     def load_state_dict(self, s):
@@ -294,7 +367,14 @@ class RegionalSampler:
         self.reuse_idx = np.asarray(s.get("reuse_idx", np.zeros(0, int)), int).copy()
         self.counts = np.zeros(self.grid.L)
         self.n_shape = np.asarray(s.get("n_shape", np.zeros(3, int)), int).copy()
-        if self.adaptive:
-            self.acc_s, self.acc_n = (np.asarray(a).copy() for a in s["acc"])
+        if self.track:
+            acc = [np.asarray(a).copy() for a in s["acc"]]
+            self.acc_s, self.acc_n = acc[0], acc[1]
+            self.acc_q = acc[2] if self.gate else None
+        self.psim = np.asarray(s.get("psim", np.zeros(self.grid.L, int)), int).copy()
+        if self.progress:
+            self.E_slow = np.asarray(s["E_slow"]).copy()
+        self.n_blocked = int(s.get("n_blocked", 0))
+        self.n_sim_merges = int(s.get("n_sim_merges", 0))
         for r, st in zip((self.rng_select, self.rng_probe, self.rng_batch), s["rng"]):
             r.bit_generator.state = st

@@ -880,3 +880,51 @@ print('=== REPORT END ===')
 open(os.path.join(WORK, f'nb16_{TAG}_report.txt'), 'w').write(t)
 export_results(RES, os.path.join(WORK, f'results_nb16_{TAG}.zip'))'''),
 ])
+
+
+write("17_refinement_rules.ipynb", [
+    md("""# 17 — Refinement rules from the professor's questions (2 Nov 2026)
+
+**Q2 (useless splits where difficulty is uniform).** On KdV, 99% of the sibling families our method created had equal
+energies, so those splits changed nothing. **G3q** = C3q plus two rules:
+* split a hot cell only if its probes vary inside it (strip test);
+* merge sibling families whose energies stay within 10% of each other.
+
+**Q4 (a high residual is not always a useful update).** **L3q** = C3q with a sampling energy that mixes the energy level
+with its recent decrease, so cells that stay hard without improving lose weight.
+
+| runs | PDEs | seeds |
+|---|---|---|
+| **G3q** | KdV, Burgers, Schrödinger | 2000–2004 |
+| **L3q** | Burgers, Schrödinger | 2000–2004 |
+| C3q, C1q (reused) | KdV, Burgers, Schrödinger | 2000–2004 |
+
+25 new runs, about 4.5–5 h on GPU T4 ×2. Rules H1, H2 and P1 are fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.13.0+**; the first cell checks), dreis-lab-data, dreis-prior-results (version
+with `results_prior_nb17.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1, gate_min=8, P_merge=1)
+    cfgs = plan(['G3q', 'L3q'], ['burgers'], [2000], **OVR)
+else:
+    S5 = [2000, 2001, 2002, 2003, 2004]
+    cfgs = plan(['G3q'], ['kdv', 'schrodinger', 'burgers'], S5, **OVR) + plan(['L3q'], ['schrodinger', 'burgers'], S5, **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, refine_rules_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 17 (new runs)', end=False)
+t = refine_rules_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb17_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb17.zip'))'''),
+])

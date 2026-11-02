@@ -91,7 +91,7 @@ dreis_lab/
   experiments.py  registry (E*, C*, F*, A_*, D*, I*, I*L) → config overrides
   analysis.py     run loading and the pre-registered report of every notebook
   runner.py       batch execution, skip-completed, multi-process per GPU, REPORT block
-tests/            pytest T1–T40 (85 tests, CPU)
+tests/            pytest T1–T47 (93 tests, CPU)
 notebooks/        thin Kaggle drivers (00_setup, 01_reference, 02_baseline, …)
 ```
 
@@ -144,3 +144,18 @@ Data flow: `pool (seeded) → sampler state → batch indices → trainer → lo
 - **Observed in notebook 13:** at the same cell count (both runs fill the `L_max` cap from the paper grid), direction-adaptive
   splitting is ~10% more accurate on Burgers, confirmed on fresh seeds (15/15 overall). With merging (D3m) it was 9.5%
   more accurate with 10% fewer cells: the cells saved per split were spent on twice as many splits.
+- **Refinement rules from the professor's questions of 2 Nov (0.13.0, notebook 17).** All three are off by default; with
+  the defaults the code is bit-identical to 0.12.0 (checked on 7 configurations, including merging, direction-adaptive
+  and inverse runs).
+  * `split_gate="hetero"`: a hot leaf is split only if its probe scores vary inside it. Using the same strip
+    accumulators as direction-adaptive splitting, plus sums of squares, the highest and lowest of the 4 strip means
+    along some axis must differ by a factor of at least `gate_spread` (1.2) and by more than `gate_z` (3) standard
+    errors. Strips, not halves, so that a feature in the middle of a leaf is not missed. A first, halves-based version
+    would have blocked 52% of the hot Schrödinger cells on trained models; the strip version blocks 0% on Burgers and 27%
+    on Schrödinger.
+  * `merge_similar=True` (with `merge=True`): a complete sibling family is merged back if its energies stay within
+    `sim_ratio` (10%) of each other for `P_merge` grid events. New children start with a grace period of `P_merge`
+    events, so they are measured before they can be merged.
+  * `energy_mode="progress"`: the tempered term mixes the normalised energy level with its normalised recent decrease
+    (slow EMA, `lp_beta` 0.99, minus the current energy), weight `lp_mix` (0.5). Split decisions still use the level.
+

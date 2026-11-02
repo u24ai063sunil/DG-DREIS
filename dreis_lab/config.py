@@ -80,6 +80,18 @@ class RunConfig:
     dir_min: int = 64                      # adaptive: fewer probe points than this in the cell since the last
                                            #   grid event -> no evidence, fall back to 2 x 2
     L_max_factor: float = 2.5
+    # --- refinement rules from the professor's questions of 2 Nov 2026 ([OURS], notebook 17) ---
+    split_gate: str = "none"               # "none" | "hetero": split a hot leaf only if its probes vary inside it: on some
+                                           #   axis the highest and lowest of dir_bins strip means differ by >= gate_spread
+                                           #   and by > gate_z standard errors; a uniformly hard leaf is not split (Q2)
+    gate_spread: float = 1.2
+    gate_z: float = 3.0
+    gate_min: int = 64                     # fewer probes since the last grid event -> no evidence, the split is allowed
+    merge_similar: bool = False            # merge a complete sibling family whose energies stay within sim_ratio of each
+    sim_ratio: float = 1.1                 #   other for P_merge events (needs merge=True); new children get a grace period
+    energy_mode: str = "level"             # "level" (DREIS) | "progress": the tempered term mixes the energy level with
+    lp_beta: float = 0.99                  #   its recent decrease (slow EMA minus current energy), weight lp_mix (Q4)
+    lp_mix: float = 0.5
     merge: bool = False                    # [OURS] notebook 09: coarsen easy sibling groups back into their parent
     theta_merge: float = 0.5               # merge when all 4 siblings have S_r < theta_merge ...
     P_merge: int = 3                       # ... for P_merge consecutive grid events (hysteresis vs theta_split)

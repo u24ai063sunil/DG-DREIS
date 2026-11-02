@@ -832,3 +832,56 @@ def hardware_report(runs, seeds=range(2000, 2005)):
              "with per-run differences of a few percent up to about 25% (seed-like scatter, HW2); the rescue holds on every "
              "GPU (HW3).")
     return "\n".join(out + v)
+
+
+def refine_rules_report(runs, seeds=range(2000, 2005)):
+    """Notebook 17 (rules fixed 2026-11-02, before any run), on l2re_med; ratio > 1 = first-named better.
+    Q2 rule G3q = C3q + heterogeneity gate + similarity merge; Q4 rule L3q = C3q + learning-progress energy.
+    H1 (KdV, where 99% of C3q's sibling families had equal energies): G3q ends with <= 0.60x C3q's cells AND
+       G3q vs C3q >= 1/1.10 (no accuracy loss).
+    H2 (Burgers, Schrodinger, where refinement helps): G3q vs C3q >= 1/1.10 AND G3q still beats fixed C1q by > 1.10
+       with >= 4/5 wins (coarse-start rescue kept).
+    P1 (Q4, exploratory): L3q vs C3q on Burgers and Schrodinger: BETTER if > 1.10 with >= 4/5 wins; no harm if
+       >= 1/1.10; otherwise WORSE."""
+    import numpy as np
+    out = ["# Notebook 17: refinement rules from the professor's questions (Q2 gate + similarity merge, Q4 progress energy)"]
+    v = ["", "## Automatic verdicts (pre-registered 2026-11-02; ratio > 1 = first-named is better)"]
+    complete = True
+    for s in ("kdv", "burgers", "schrodinger"):
+        rs = _subset(runs, s, seeds)
+        out += ["", f"## {s}", "method | seeds | geo-mean L2RE | cells | splits | blocked by gate | similar merges"]
+        for e in ("C1q", "C3q", "G3q", "L3q"):
+            rr = [r for r in rs if r["exp_id"] == e]
+            if not rr:
+                continue
+            g = [r.get("grid") or {} for r in rr]
+            m = lambda k: np.mean([x.get(k) or 0 for x in g])
+            out.append(f"{e} | {len(rr)} | {np.exp(np.mean(np.log([robust(r) for r in rr]))):.3e} | {m('leaf_count'):.0f} | "
+                       f"{m('split_total'):.0f} | {m('gate_blocked'):.0f} | {m('merge_similar_total'):.0f}")
+        rg, wg, ng = _paired(rs, s, "G3q", "C3q")
+        if ng < len(list(seeds)):
+            complete = False
+            continue
+        if s == "kdv":
+            cg, cc = _cells(runs, "G3q", s, seeds), _cells(runs, "C3q", s, seeds)
+            ok = cg <= 0.60 * cc and rg >= 1 / 1.10
+            v.append(f"H1 KdV: cells {cg:.0f} vs {cc:.0f} ({cg / cc:.2f}x), accuracy {rg:.3f} ({wg}/{ng}) -> "
+                     + ("HOLDS (fewer cells, no loss)" if ok else "NOT met"))
+        else:
+            rr_, wr, nr = _paired(rs, s, "G3q", "C1q")
+            ok = rg >= 1 / 1.10 and rr_ > 1.10 and wr >= _need(nr)
+            v.append(f"H2 {s}: G3q vs C3q {rg:.3f} ({wg}/{ng}), rescue vs C1q {rr_:.3f} ({wr}/{nr}) -> "
+                     + ("HOLDS (no harm, rescue kept)" if ok else "NOT met"))
+            rl, wl, nl = _paired(rs, s, "L3q", "C3q")
+            if nl < len(list(seeds)):
+                complete = False
+                continue
+            verdict = ("BETTER" if rl > 1.10 and wl >= _need(nl) else "no harm" if rl >= 1 / 1.10 else "WORSE")
+            v.append(f"P1 {s}: L3q vs C3q {rl:.3f} ({wl}/{nl}) -> {verdict}")
+    if not complete:
+        v.append("incomplete data")
+    v.append("Predictions registered before running: H1 holds (KdV ends near 60-120 cells instead of ~258, same accuracy); "
+             "H2 holds on both PDEs (few Burgers/Schrodinger families are uniform: 3% / 8%; offline check on the trained C3q "
+             "models: the gate would block 0% of hot Burgers cells and 27% of hot Schrodinger cells); P1 'no harm' on both, with no "
+             "clear gain on Burgers, because its hardest cells keep improving as fast as the rest (energy left 0.07 vs 0.08).")
+    return "\n".join(out + v)

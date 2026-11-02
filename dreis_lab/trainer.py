@@ -222,7 +222,7 @@ def train(cfg: RunConfig, log=print) -> dict:
                  wall_clock_s=train_time, train_evals=train_evals, probe_evals=probe_evals,
                  iso_loss=iso_accuracy(losses[:step], times[:step]),
                  grid={k: last.get(k) for k in ("leaf_count", "max_depth", "split_total", "merge_total", "refined_area_frac",
-                                               "split_x", "split_t", "split_xt", "max_lx", "max_lt",
+                                               "split_x", "split_t", "split_xt", "max_lx", "max_lt", "gate_blocked", "merge_similar_total",
                                                "mass_refined", "top10_share", "band_precision", "band_recall",
                                                "mass_in_band", "centroid_err")},
                  device=str(dev), gpu=(torch.cuda.get_device_name(dev) if dev.type == "cuda" else platform.processor()),

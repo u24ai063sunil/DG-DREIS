@@ -1,4 +1,4 @@
-# Plan for the two optional next steps (written 21 Oct 2026)
+# Plan for the two optional next steps (written 21 Oct 2026; renumbered 2 Nov: notebook 17 is now the refinement-rules experiment)
 
 Both steps are optional: every question from the professor's two reviews is already answered. Each step follows the
 project's usual protocol:
@@ -9,14 +9,14 @@ project's usual protocol:
 
 | Step | What it answers | New code | Runs | GPU time (T4 ×2) |
 |---|---|---|---|---|
-| **A. Notebook 17**: confirm the better training settings | Are the notebook-15 "BETTER" settings real, and do our main conclusions keep their size with them? | registry entries only (~1 h) | 35 | ~3 h |
-| **B. Notebook 18**: new PDEs with sharp, localised features | Does our method help *more* where the difficulty is sharper and more concentrated? | 2 new PDE classes + references (~1 day) | 50 | ~4 h |
+| **A. Notebook 18**: confirm the better training settings | Are the notebook-15 "BETTER" settings real, and do our main conclusions keep their size with them? | registry entries only (~1 h) | 35 | ~3 h |
+| **B. Notebook 19**: new PDEs with sharp, localised features | Does our method help *more* where the difficulty is sharper and more concentrated? | 2 new PDE classes + references (~1 day) | 50 | ~4 h |
 
 Suggested order: **A first** (cheap, no new physics; its result decides the training settings for B), then **B**.
 
 ---
 
-## A. Notebook 17: confirm the better settings on fresh seeds
+## A. Notebook 18: confirm the better settings on fresh seeds
 
 **Background.** Notebook 15 found four variants of C3q that were > 10% better on 4 of 5 seeds:
 * batch 4096: 1.52, 5/5;
@@ -70,7 +70,7 @@ all past comparisons) stay as they are, because changing them would invalidate t
 
 ---
 
-## B. Notebook 18: new PDEs with sharp, localised features
+## B. Notebook 19: new PDEs with sharp, localised features
 
 **Why.** Our method helps where the grid resolution matters (Burgers 1.63×, Schrödinger 1.16×). It is neutral where the
 difficulty is spread out (KdV, Allen–Cahn, VCMS). Its strongest case should therefore be a problem with a **sharper**
