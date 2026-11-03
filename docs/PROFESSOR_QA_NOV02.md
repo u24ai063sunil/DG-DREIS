@@ -42,7 +42,7 @@ what the data shows, and a concrete proposal with a test design.
 2. **Where to cut, not only which axis.** We always halve at the midpoint. Like a k-d tree, the cut could be placed at
    the strip boundary that maximises the difference between the two halves, so one child holds most of the difficulty.
 3. **Make it the default?** Our pre-registered rule kept 2×2 as the default because the gain was confirmed on one
-   equation only. Confirming it on a second axis-aligned problem (e.g. Burgers with ν/4, already planned as notebook 18)
+   equation only. Confirming it on a second axis-aligned problem (e.g. Burgers with ν/4, planned as notebook 19 in `NEXT_STEPS_PLAN.md`)
    would justify switching.
 
 ---
@@ -191,7 +191,7 @@ The first row is exactly the professor's mechanism: chasing the small hard regio
 | Q1 direction-aware splitting | **done** | +9.5% at equal cells on Burgers (15/15); KdV 38% fewer cells | oblique splits for diagonal features; confirm on a second PDE |
 | Q2 wasted splits under uniform difficulty | **solved (nb17, confirmed nb17b)** | KdV: 99% of sibling families identical; gate + similarity merge + cooldown (G4q) uses 0.35× cells at equal accuracy on fresh seeds; no harm on Burgers | residual split/merge cycling (cosmetic): escalating cooldown |
 | Q3 stale energies | **measured** | gap ≤ 5 steps in our main setting; 50–90 steps on large grids; removing staleness gave ≤ 1.09× (not significant) | age-aware probing / confidence-aware energy for large grids |
-| Q4 high residual ≠ useful update | **partly protected** | over-focus hurts (0.47×, 0.15–0.33×, 0.59×); unbiased weights; hard Burgers cells kept improving | learning-progress energy; gradient-norm or NTK-based importance |
+| Q4 high residual ≠ useful update | **answered, two alternatives tested (nb17, nb17c)** | over-focus hurts (0.47×, 0.15–0.33×, 0.59×); unbiased weights; hard Burgers cells kept improving; learning-progress (0.79×) and log-normalised gradient-norm (0.76×) energies both worse on Burgers; residual correlates 0.88 with the gradient norm | optional: raw gradient-norm energy; NTK/PINNACLE-style influence |
 
 ---
 
