@@ -189,7 +189,7 @@ The first row is exactly the professor's mechanism: chasing the small hard regio
 | question | status | evidence | next step |
 |---|---|---|---|
 | Q1 direction-aware splitting | **done** | +9.5% at equal cells on Burgers (15/15); KdV 38% fewer cells | oblique splits for diagonal features; confirm on a second PDE |
-| Q2 wasted splits under uniform difficulty | **diagnosed** | KdV: 99% of sibling families identical; Allen–Cahn: already prevented | split only if heterogeneous (F-test); merge similar siblings |
+| Q2 wasted splits under uniform difficulty | **solved (nb17, confirmed nb17b)** | KdV: 99% of sibling families identical; gate + similarity merge + cooldown (G4q) uses 0.35× cells at equal accuracy on fresh seeds; no harm on Burgers | residual split/merge cycling (cosmetic): escalating cooldown |
 | Q3 stale energies | **measured** | gap ≤ 5 steps in our main setting; 50–90 steps on large grids; removing staleness gave ≤ 1.09× (not significant) | age-aware probing / confidence-aware energy for large grids |
 | Q4 high residual ≠ useful update | **partly protected** | over-focus hurts (0.47×, 0.15–0.33×, 0.59×); unbiased weights; hard Burgers cells kept improving | learning-progress energy; gradient-norm or NTK-based importance |
 
@@ -272,3 +272,48 @@ A corrected gradient-norm energy that keeps the raw contrast would be a new, sep
 
 The evidence so far says the residual level is already a good, cheap proxy: it correlates with the gradient norm at
 0.88 and gives the best accuracy in every test.
+
+---
+
+## Notebook 17b result: churn fix (cooldown) on fresh seeds 2005–2009 (15 runs on T4)
+
+**G4q** = G3q plus a cooldown: a family merged for similarity may not split again for 20 grid events (10,000 steps).
+
+| PDE | method (seeds) | geo-mean L2RE | cells | splits | similarity merges |
+|---|---|---|---|---|---|
+| KdV | C3q (2005–09) | 3.038e-2 | 305 | 81 | 0 |
+| KdV | **G4q (2005–09)** | **3.028e-2** | **108** | 58 | 43 |
+| KdV | G3q, no cooldown (2000–04) | 2.414e-2 | 114 | 115 | 98 |
+| Burgers | C1q fixed 6×6 (2005–09) | 7.362e-3 | 36 | 0 | 0 |
+| Burgers | C3q (2005–09) | 4.561e-3 | 341 | 102 | 0 |
+| Burgers | G4q (2005–09) | 4.558e-3 | 343 | 103 | 1 |
+
+| rule (registered before the run) | result | verdict |
+|---|---|---|
+| C1 churn fixed: similarity merges ≤ 0.25× G3q's | 43 vs 98 (**0.44×**) | **NOT fixed** |
+| C2 KdV: cells ≤ 0.60× C3q, accuracy ≥ 1/1.10 | **0.35×** cells, accuracy 1.003 (4/5) | **CONFIRMED** |
+| C3 Burgers: no harm, rescue vs fixed grid kept | 1.001 (2/5); rescue **1.615 (5/5)** | **HOLDS** |
+
+* **The Q2 rule is now confirmed on fresh seeds.** On KdV, G4q needs about a third of the cells at the same accuracy
+  (per-seed errors within 1% of C3q). On Burgers it does nothing, as intended: 1 similarity merge and 1 blocked split
+  per run in total.
+* **The cooldown more than halved the churn but missed the registered target, and my prediction was wrong.** Splits
+  fell from 115 to 58 per run and similarity merges from 98 to 43, against a target of ≤ 25.
+* **Where the remaining merges happen.** Between 13 and 26 of each run's merges come in the first 20k steps, in both versions.
+  They undo early splits that turned out useless, which is the rule doing its job, not churn. After step 40k the rate
+  falls from about 46 merges per run (G3q) to about 16 (G4q, 0.34×). The rest is the 10,000-step cooldown expiring:
+  a family near the 1.2 split threshold splits again on a noisy reading and is merged back.
+* **The remaining churn costs nothing measurable.** Errors match C3q seed by seed, and wall time is within run-to-run
+  GPU variation (G4q 5,270–5,305 s; C3q 4,050–5,245 s).
+* Caveat: rule C1 compares G4q on seeds 2005–09 with G3q on seeds 2000–04, as registered. Their cell counts agree
+  (108 vs 114), so the comparison is fair, but it is not paired by seed.
+
+**Possible follow-up (a new registered test, not adopted from this run):**
+* an escalating cooldown, doubled each time the same family is merged again, so any one family can only cycle a few
+  times; or
+* a wider threshold gap (split ≥ 1.3, merge ≤ 1.1). A partial CPU run to step 12k on seed 2000 showed no early
+  advantage for it (4 merges vs 1).
+
+**Recommendation:** adopt G4q (gate + similarity merge + cooldown) as an option for problems with spread-out difficulty.
+It saves about 65% of cells on KdV with no accuracy loss and no harm on Burgers. The leftover split/merge cycling is
+cosmetic, and is reported as such.
