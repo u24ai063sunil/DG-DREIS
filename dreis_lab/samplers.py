@@ -70,7 +70,11 @@ class RegionalSampler:
         self.n_blocked = 0                         # hot leaves not split by the heterogeneity gate
         self.n_sim_merges = 0                      # merges of similar (not cold) sibling families
         self.psim = np.zeros(grid.L, int)          # persistence of "my sibling family is similar"
+        self.cool = np.zeros(grid.L, int)          # grid events left before a similarity-merged leaf may split
         self.E_slow = np.ones(grid.L) if self.progress else None
+        self.gradnorm = cfg.energy_mode == "gradnorm"
+        self.Gam = np.ones(grid.L) if self.gradnorm else None   # gradient energy (sampling only; splits still use E)
+        self.n_refresh = 0
         self._reset_dir()
 
     # ------------------------------------------------------------------ helpers
@@ -102,8 +106,9 @@ class RegionalSampler:
             m[np.argsort(-(raw - m))[:rem]] += 1
         return m + base
 
-    def refresh(self, step, residual_fn):
-        """One DREIS refresh. residual_fn(idx) -> (rho2, curv2 or None) as numpy arrays."""
+    def refresh(self, step, residual_fn, grad_fn=None):
+        """One DREIS refresh. residual_fn(idx) -> (rho2, curv2 or None) as numpy arrays. grad_fn(idx) -> estimated
+        loss-gradient norms at the probes (energy_mode="gradnorm" only, every gn_every-th refresh)."""
         c = self.cfg
         S = self.select_regions()
         m = self.allocate(S)
@@ -116,6 +121,12 @@ class RegionalSampler:
             score = score + c.lambda_c * np.log1p(curv2)
         pos = np.repeat(np.arange(len(S)), m)
         Ehat = np.maximum(np.bincount(pos, weights=score, minlength=len(S)) / m, c.E_min)
+        if self.gradnorm and grad_fn is not None and self.n_refresh % c.gn_every == 0:
+            G = grad_fn(idx)
+            gs = np.log1p(G / max(G.mean(), 1e-30))
+            Ghat = np.maximum(np.bincount(pos, weights=gs, minlength=len(S)) / m, c.E_min)
+            self.Gam = self._ema_fallback(self.Gam, S, Ghat)
+        self.n_refresh += 1
         self.update(S, Ehat)
         if self.track:
             self._accumulate(idx, reg, score)
@@ -125,6 +136,15 @@ class RegionalSampler:
             _, first = np.unique(ranked, return_index=True)      # drop duplicate probe points, keep best rank
             self.reuse_idx = ranked[np.sort(first)][:k]
         return len(idx)
+
+    def _ema_fallback(self, field, S, obs):
+        """Eq. 4 for an arbitrary per-leaf field: probed leaves move toward their observation, the others toward the
+        (contact-weighted) mean of their neighbours."""
+        A = self.grid.A
+        deg = np.asarray(A.sum(axis=1)).ravel()
+        tgt = np.where(deg > 0, (A @ field) / np.maximum(deg, 1e-300), field)
+        tgt[S] = obs
+        return self.cfg.beta_E * field + (1 - self.cfg.beta_E) * tgt
 
     def update(self, S, Ehat):
         """Eq. 4 with (contact-weighted) neighbour fallback, then C6-C8 / Eq. 5."""
@@ -138,6 +158,8 @@ class RegionalSampler:
         if self.progress:
             self.E_slow = c.lp_beta * self.E_slow + (1 - c.lp_beta) * self.E
             pt = w * (self.progress_score(w) + c.eps) ** c.alpha
+        elif self.gradnorm:
+            pt = w * (self.Gam + c.eps) ** c.alpha
         else:
             pt = w * (self.E + c.eps) ** c.alpha
         pt /= pt.sum()
@@ -164,6 +186,9 @@ class RegionalSampler:
         self.pi = np.where(hot, self.pi + 1, 0)
         g = self.grid
         room = ((g.lx < c.D_max) | (g.lt < c.D_max)) if self.adaptive else (g.depth < c.D_max)
+        if c.merge_cooldown:
+            room = room & (self.cool <= 0)
+            self.cool = np.maximum(self.cool - 1, 0)
         elig = np.nonzero(hot & (self.pi >= c.P_split) & room & g.splittable)[0]
         chosen, kxs, kts, L = [], [], [], g.L
         for r in elig[np.argsort(-S[elig], kind="stable")]:
@@ -195,8 +220,11 @@ class RegionalSampler:
             self.pi = np.where(child, 0, self.pi[src])
             self.pim = np.where(child, 0, self.pim[src])
             self.psim = np.where(child, -c.P_merge, self.psim[src])   # grace period before a new family can merge
+            self.cool = np.where(child, 0, self.cool[src])
             if self.progress:
                 self.E_slow = self.E_slow[src]
+            if self.gradnorm:
+                self.Gam = self.Gam[src]
             self.counts = np.zeros(g.L)
             self.n_splits += len(chosen)
             if self.adaptive:
@@ -289,18 +317,19 @@ class RegionalSampler:
                 if self.E[g].max() < c.sim_ratio * max(self.E[g].min(), c.eps):
                     similar[g] = True
             self.psim = np.where(similar, self.psim + 1, np.minimum(self.psim, 0))
-        groups, n_sim = [], 0
+        groups, n_sim, sim_flag = [], 0, []
         for g in fams:
             if (self.pim[g] >= c.P_merge).all():
-                groups.append(g)
+                groups.append(g); sim_flag.append(False)
             elif c.merge_similar and (self.psim[g] >= c.P_merge).all():
-                groups.append(g); n_sim += 1
+                groups.append(g); sim_flag.append(True); n_sim += 1
         if not groups:
             return 0
         a = self.grid.area
         E_new = [float((a[g] * self.E[g]).sum() / a[g].sum()) for g in groups]
         p_new = [float(self.p[g].sum()) for g in groups]
         Es_new = [float((a[g] * self.E_slow[g]).sum() / a[g].sum()) for g in groups] if self.progress else None
+        Gm_new = [float((a[g] * self.Gam[g]).sum() / a[g].sum()) for g in groups] if self.gradnorm else None
         keep, groups = self.grid.merge(groups)
         self.E = np.concatenate([self.E[keep], E_new])
         self.p = np.concatenate([self.p[keep], p_new])
@@ -308,8 +337,11 @@ class RegionalSampler:
         self.pi = np.concatenate([self.pi[keep], np.zeros(len(groups), int)])
         self.pim = np.concatenate([self.pim[keep], np.zeros(len(groups), int)])
         self.psim = np.concatenate([self.psim[keep], np.zeros(len(groups), int)])
+        self.cool = np.concatenate([self.cool[keep], np.array([c.merge_cooldown if f else 0 for f in sim_flag], int)])
         if self.progress:
             self.E_slow = np.concatenate([self.E_slow[keep], Es_new])
+        if self.gradnorm:
+            self.Gam = np.concatenate([self.Gam[keep], Gm_new])
         self.counts = np.zeros(self.grid.L)
         self.n_merges += len(groups)
         self.n_sim_merges += n_sim
@@ -355,7 +387,7 @@ class RegionalSampler:
         return dict(E=self.E, p=self.p, pi=self.pi, pim=self.pim, n_splits=self.n_splits, n_merges=self.n_merges,
                     reuse_idx=self.reuse_idx, grid=self.grid.state_dict(), n_shape=self.n_shape,
                     acc=(np.stack([self.acc_s, self.acc_n] + ([self.acc_q] if self.gate else [])) if self.track else None),
-                    psim=self.psim, E_slow=self.E_slow, n_blocked=self.n_blocked, n_sim_merges=self.n_sim_merges,
+                    psim=self.psim, cool=self.cool, E_slow=self.E_slow, Gam=self.Gam, n_refresh=self.n_refresh, n_blocked=self.n_blocked, n_sim_merges=self.n_sim_merges,
                     rng=[r.bit_generator.state for r in (self.rng_select, self.rng_probe, self.rng_batch)])
 
     def load_state_dict(self, s):
@@ -372,8 +404,12 @@ class RegionalSampler:
             self.acc_s, self.acc_n = acc[0], acc[1]
             self.acc_q = acc[2] if self.gate else None
         self.psim = np.asarray(s.get("psim", np.zeros(self.grid.L, int)), int).copy()
+        self.cool = np.asarray(s.get("cool", np.zeros(self.grid.L, int)), int).copy()
         if self.progress:
             self.E_slow = np.asarray(s["E_slow"]).copy()
+        if self.gradnorm:
+            self.Gam = np.asarray(s["Gam"]).copy()
+        self.n_refresh = int(s.get("n_refresh", 0))
         self.n_blocked = int(s.get("n_blocked", 0))
         self.n_sim_merges = int(s.get("n_sim_merges", 0))
         for r, st in zip((self.rng_select, self.rng_probe, self.rng_batch), s["rng"]):

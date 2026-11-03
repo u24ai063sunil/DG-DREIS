@@ -91,7 +91,7 @@ dreis_lab/
   experiments.py  registry (E*, C*, F*, A_*, D*, I*, I*L) → config overrides
   analysis.py     run loading and the pre-registered report of every notebook
   runner.py       batch execution, skip-completed, multi-process per GPU, REPORT block
-tests/            pytest T1–T47 (93 tests, CPU)
+tests/            pytest T1–T52 (98 tests, CPU)
 notebooks/        thin Kaggle drivers (00_setup, 01_reference, 02_baseline, …)
 ```
 
@@ -158,4 +158,14 @@ Data flow: `pool (seeded) → sampler state → batch indices → trainer → lo
     events, so they are measured before they can be merged.
   * `energy_mode="progress"`: the tempered term mixes the normalised energy level with its normalised recent decrease
     (slow EMA, `lp_beta` 0.99, minus the current energy), weight `lp_mix` (0.5). Split decisions still use the level.
+- **Merge cooldown and gradient-norm energy (0.14.0, notebooks 17b/17c).** Both are off by default; with the defaults
+  the code is bit-identical to 0.13.0 (10 configurations, including G3q and L3q).
+  * `merge_cooldown`: a family merged for similarity may not split again for this many grid events (G4q uses 20).
+    This stops the split/merge cycles seen on KdV in notebook 17.
+  * `energy_mode="gradnorm"`: every `gn_every`-th refresh (5), `trainer.fd_grad_norm` estimates ||d rho^2/d theta|| at
+    the probes by central differences along `gn_dirs` (2) random weight directions, step `gn_eps` (1e-3). The weights
+    are copied back exactly afterwards, and the directions have their own seed stream (saved in checkpoints). Against
+    exact per-point gradients the estimate is unbiased (correlation 0.999 with 200 directions; 0.85 with 2). Each cell
+    keeps a gradient energy (mean of log(1 + G/mean G), with the same EMA and neighbour fallback as E). It drives
+    sampling only; splits still use E.
 

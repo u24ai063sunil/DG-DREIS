@@ -38,6 +38,35 @@ def make_obs(cfg, xr, tr, Ur, dev):
     return [torch.tensor(a, dtype=torch.float32, device=dev) for a in (xr[oi], tr[oi], uo)]
 
 
+def fd_grad_norm(model, pde, x, t, gen, dirs=2, eps=1e-3):
+    """Estimate ||d rho^2(z_i) / d theta|| for each point by central differences along `dirs` random weight directions
+    v ~ N(0, I): E[(g.v)^2] = ||g||^2. The weights are restored exactly afterwards (copied back, not re-added)."""
+    params = list(model.parameters())
+    saved = [q.detach().clone() for q in params]
+    flags = [q.requires_grad for q in params]
+    for q in params:
+        q.requires_grad_(False)
+    acc = torch.zeros(len(x), device=x.device)
+    try:
+        for _ in range(dirs):
+            vs = [torch.randn(q.shape, generator=gen).to(x.device) for q in params]
+            vals = []
+            for sgn in (1.0, -1.0):
+                with torch.no_grad():
+                    for q, q0, v in zip(params, saved, vs):
+                        q.copy_(q0 + sgn * eps * v)
+                r2, _ = pde.residual(model, x.clone(), t.clone())
+                vals.append(r2.detach())
+            acc += ((vals[0] - vals[1]) / (2 * eps)) ** 2
+    finally:
+        with torch.no_grad():
+            for q, q0 in zip(params, saved):
+                q.copy_(q0)
+        for q, f in zip(params, flags):
+            q.requires_grad_(f)
+    return torch.sqrt(acc / dirs).cpu().numpy().astype(np.float64)
+
+
 def train(cfg: RunConfig, log=print) -> dict:
     if cfg.polish_from:                  # notebook 14b: L-BFGS polishing of a finished run (dreis_lab/polish.py)
         from .polish import polish
@@ -107,6 +136,13 @@ def train(cfg: RunConfig, log=print) -> dict:
         r2, c2 = pde.residual(model, x, t, curvature=use_curv)
         return r2.detach().cpu().numpy().astype(np.float64), (c2.detach().cpu().numpy().astype(np.float64) if c2 is not None else None)
 
+    grad_fn, gen_dir = None, None
+    if cfg.energy_mode == "gradnorm":    # notebook 17c: loss-gradient norm at the probes by random-direction differences
+        gen_dir = torch.Generator().manual_seed(int(np.random.SeedSequence(cfg.seed).spawn(9)[8].generate_state(1)[0]))
+
+        def grad_fn(idx):
+            return fd_grad_norm(model, pde, pool[idx, 0], pool[idx, 1], gen_dir, cfg.gn_dirs, cfg.gn_eps)
+
     def predict():
         model.eval()
         with torch.no_grad():
@@ -129,6 +165,8 @@ def train(cfg: RunConfig, log=print) -> dict:
         sampler.load_state_dict(ck["sampler"]); gen.set_state(ck["gen"])
         if inv is not None:
             inv.data.copy_(ck["inv"].to(dev))
+        if gen_dir is not None:
+            gen_dir.set_state(ck["gen_dir"])
         step, train_time, train_evals, probe_evals = ck["step"], ck["train_time"], ck["train_evals"], ck["probe_evals"]
         losses[:step], times[:step] = ck["losses"][:step], ck["times"][:step]
         rows, best = ck["rows"], ck["best"]
@@ -138,7 +176,8 @@ def train(cfg: RunConfig, log=print) -> dict:
         torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), sched=sched.state_dict(),
                         sampler=sampler.state_dict(), gen=gen.get_state(), step=step, train_time=train_time,
                         train_evals=train_evals, probe_evals=probe_evals, losses=losses[:step], times=times[:step],
-                        rows=rows, best=best, inv=(inv.detach().cpu() if inv is not None else None)), ckpt_path + ".tmp")
+                        rows=rows, best=best, inv=(inv.detach().cpu() if inv is not None else None),
+                        gen_dir=(gen_dir.get_state() if gen_dir is not None else None)), ckpt_path + ".tmp")
         os.replace(ckpt_path + ".tmp", ckpt_path)
 
     def write_log():
@@ -154,7 +193,7 @@ def train(cfg: RunConfig, log=print) -> dict:
         t0 = time.perf_counter()
         set_param()
         if step % cfg.K == 0:
-            probe_evals += sampler.refresh(step, residual_fn)
+            probe_evals += sampler.refresh(step, residual_fn, grad_fn) if grad_fn else sampler.refresh(step, residual_fn)
         ev = sampler.grid_event(step)
         idx, w = sampler.sample(cfg.batch_size, step)
         x, t = pool[idx, 0].clone(), pool[idx, 1].clone()

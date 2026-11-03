@@ -928,3 +928,94 @@ print('=== REPORT END ===')
 open(os.path.join(WORK, 'nb17_report.txt'), 'w').write(t)
 export_results(RES, os.path.join(WORK, 'results_nb17.zip'))'''),
 ])
+
+
+write("17b_churn_fix.ipynb", [
+    md("""# 17b — Churn fix for the Q2 rule, confirmed on fresh seeds
+
+In notebook 17 the Q2 rule (G3q: split only cells that vary inside, merge similar siblings) cut KdV cells to 0.44× at
+equal accuracy, but it kept splitting and merging the same families back and forth (about 98 similarity merges per run).
+**G4q** = G3q plus a cooldown: a family merged for similarity may not split again for 20 grid events (10,000 steps).
+
+Confirmation uses **fresh seeds 2005–2009**, never used for these rules:
+
+| runs | PDE | seeds |
+|---|---|---|
+| **G4q**, **C3q** | KdV | 2005–2009 |
+| **G4q** (C3q, C1q reused) | Burgers | 2005–2009 |
+| G3q (reused, for the churn baseline) | KdV | 2000–2004 |
+
+15 new runs, about 3.5–4 h on GPU T4 ×2. Rules C1–C3 are fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.14.0+**; the first cell checks), dreis-lab-data, dreis-prior-results (version
+with `results_prior_nb17bc.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1, gate_min=8, P_merge=1)
+    cfgs = plan(['G4q'], ['burgers'], [2005], **OVR)
+else:
+    F5 = [2005, 2006, 2007, 2008, 2009]
+    cfgs = plan(['G4q', 'C3q'], ['kdv'], F5, **OVR) + plan(['G4q'], ['burgers'], F5, **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, churn_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 17b (new runs)', end=False)
+t = churn_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb17b_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb17b.zip'))'''),
+])
+
+
+write("17c_gradnorm.ipynb", [
+    md("""# 17c — Sampling by the loss-gradient norm (Q4)
+
+Notebook 17 showed that sampling by learning progress hurts (Burgers 0.79×, Schrödinger 0.88×). Here each cell is
+sampled by the **size of the loss gradient** at its probe points, the variance-optimal choice for SGD (Katharopoulos &
+Fleuret, ICML 2018).
+* Every 5th energy refresh, the gradient norm at the probes is estimated by central differences along 2 random weight
+  directions.
+* Weights are restored exactly afterwards; the extra cost is about 4 residual evaluations of the probes every 5 steps.
+* Split decisions still use the residual energy.
+
+| runs | PDEs | seeds |
+|---|---|---|
+| **N3q** (C3q, C1q, L3q reused) | Burgers, Schrödinger | 2000–2004 |
+
+10 new runs, about 2 h on GPU T4 ×2. Rule P2 is fixed before the run.
+
+**Inputs:** dreis-lab-code (**version 0.14.0+**; the first cell checks), dreis-lab-data, dreis-prior-results (version
+with `results_prior_nb17bc.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1, gn_every=2)
+    cfgs = plan(['N3q'], ['burgers'], [2000], **OVR)
+else:
+    cfgs = plan(['N3q'], ['schrodinger', 'burgers'], [2000, 2001, 2002, 2003, 2004], **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, gradnorm_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 17c (new runs)', end=False)
+t = gradnorm_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb17c_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb17c.zip'))'''),
+])

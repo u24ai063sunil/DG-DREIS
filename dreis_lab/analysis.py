@@ -885,3 +885,76 @@ def refine_rules_report(runs, seeds=range(2000, 2005)):
              "models: the gate would block 0% of hot Burgers cells and 27% of hot Schrodinger cells); P1 'no harm' on both, with no "
              "clear gain on Burgers, because its hardest cells keep improving as fast as the rest (energy left 0.07 vs 0.08).")
     return "\n".join(out + v)
+
+
+def churn_report(runs, fresh=range(2005, 2010)):
+    """Notebook 17b (rules fixed 2026-11-03, before any run): G4q = G3q + 20-event cooldown after similarity merges,
+    on FRESH seeds 2005-2009 (never used for these rules). Ratio > 1 = first-named better.
+    C1 churn fixed: on KdV, G4q's similarity merges per run <= 0.25 x G3q's on seeds 2000-2004.
+    C2 cell economy confirmed: on KdV, G4q cells <= 0.60 x C3q cells and G4q vs C3q >= 1/1.10.
+    C3 no harm (Burgers): G4q vs C3q >= 1/1.10 and G4q beats fixed C1q by > 1.10 with >= 4/5 wins."""
+    import numpy as np
+    out = ["# Notebook 17b: churn fix (cooldown) confirmed on fresh seeds 2005-2009"]
+    old = range(2000, 2005)
+    def gm(e, s, sd, k):
+        v = [(r.get("grid") or {}).get(k) or 0 for r in _subset(runs, s, sd) if r["exp_id"] == e]
+        return (float(np.mean(v)), len(v)) if v else (None, 0)
+    for s in ("kdv", "burgers"):
+        out += ["", f"## {s}", "method | seeds | geo-mean L2RE | cells | splits | similar merges | blocked"]
+        for e, sd in (("C1q", fresh), ("C3q", fresh), ("G4q", fresh), ("G3q", old)):
+            rr = [r for r in _subset(runs, s, sd) if r["exp_id"] == e]
+            if rr:
+                g = [r.get("grid") or {} for r in rr]
+                m = lambda k: np.mean([x.get(k) or 0 for x in g])
+                out.append(f"{e} ({min(sd)}-{max(sd)}) | {len(rr)} | {np.exp(np.mean(np.log([robust(r) for r in rr]))):.3e} | "
+                           f"{m('leaf_count'):.0f} | {m('split_total'):.0f} | {m('merge_similar_total'):.0f} | {m('gate_blocked'):.0f}")
+    v = ["", "## Automatic verdicts (pre-registered 2026-11-03; ratio > 1 = first-named is better)"]
+    rs_k, rs_b = _subset(runs, "kdv", fresh), _subset(runs, "burgers", fresh)
+    r2, w2, n2 = _paired(rs_k, "kdv", "G4q", "C3q")
+    r3, w3, n3 = _paired(rs_b, "burgers", "G4q", "C3q")
+    r4, w4, n4 = _paired(rs_b, "burgers", "G4q", "C1q")
+    mg4, n_g4 = gm("G4q", "kdv", fresh, "merge_similar_total"); mg3, n_g3 = gm("G3q", "kdv", old, "merge_similar_total")
+    if min(n2, n3, n4, n_g4) < len(list(fresh)) or not n_g3:
+        return "\n".join(out + v + ["incomplete data"])
+    cg, cc = _cells(runs, "G4q", "kdv", fresh), _cells(runs, "C3q", "kdv", fresh)
+    v.append(f"C1 churn: similarity merges per run G4q {mg4:.0f} vs G3q {mg3:.0f} ({mg4 / max(mg3, 1e-9):.2f}x) -> "
+             + ("FIXED (<= 0.25x)" if mg4 <= 0.25 * mg3 else "NOT fixed"))
+    v.append(f"C2 KdV fresh seeds: cells {cg:.0f} vs {cc:.0f} ({cg / cc:.2f}x), accuracy {r2:.3f} ({w2}/{n2}) -> "
+             + ("CONFIRMED (fewer cells, no loss)" if cg <= 0.60 * cc and r2 >= 1 / 1.10 else "NOT confirmed"))
+    v.append(f"C3 Burgers fresh seeds: G4q vs C3q {r3:.3f} ({w3}/{n3}), rescue vs C1q {r4:.3f} ({w4}/{n4}) -> "
+             + ("HOLDS (no harm, rescue kept)" if r3 >= 1 / 1.10 and r4 > 1.10 and w4 >= _need(n4) else "NOT met"))
+    v.append("Predictions registered before running: C1, C2 and C3 hold (CPU check on seed 2000 to step 20k: see the "
+             "notebook text).")
+    return "\n".join(out + v)
+
+
+def gradnorm_report(runs, seeds=range(2000, 2005)):
+    """Notebook 17c (rules fixed 2026-11-03, before any run): N3q = C3q with cells sampled by the estimated
+    loss-gradient norm (Katharopoulos & Fleuret) instead of the residual energy (Q4). Ratio > 1 = first-named better.
+    P2 (Burgers, Schrodinger): BETTER if N3q vs C3q > 1.10 with >= 4/5 wins; no harm if >= 1/1.10; otherwise WORSE.
+    Also reported: wall-clock ratio N3q / C3q (extra cost of the gradient estimate)."""
+    import numpy as np
+    out = ["# Notebook 17c: sampling by the loss-gradient norm (Q4)"]
+    v = ["", "## Automatic verdicts (pre-registered 2026-11-03; ratio > 1 = first-named is better)"]
+    complete = True
+    for s in ("burgers", "schrodinger"):
+        rs = _subset(runs, s, seeds)
+        out += ["", f"## {s}", "method | seeds | geo-mean L2RE | cells | top-10% share | wall s"]
+        for e in ("C1q", "C3q", "L3q", "N3q"):
+            rr = [r for r in rs if r["exp_id"] == e]
+            if rr:
+                g = [r.get("grid") or {} for r in rr]
+                out.append(f"{e} | {len(rr)} | {np.exp(np.mean(np.log([robust(r) for r in rr]))):.3e} | "
+                           f"{np.mean([x.get('leaf_count') or 0 for x in g]):.0f} | {np.mean([x.get('top10_share') or 0 for x in g]):.2f} | "
+                           f"{np.mean([r['wall_clock_s'] for r in rr]):.0f}")
+        r_, w_, n_ = _paired(rs, s, "N3q", "C3q")
+        if n_ < len(list(seeds)):
+            complete = False
+            continue
+        verdict = "BETTER" if r_ > 1.10 and w_ >= _need(n_) else "no harm" if r_ >= 1 / 1.10 else "WORSE"
+        v.append(f"P2 {s}: N3q vs C3q {r_:.3f} ({w_}/{n_}) -> {verdict}")
+    if not complete:
+        v.append("incomplete data")
+    v.append("Predictions registered before running: 'no harm' on both PDEs (0.95-1.05). Unlike the learning-progress "
+             "rule, the gradient norm keeps the residual factor |rho|, so samples stay on the shock; extra time +20-40%.")
+    return "\n".join(out + v)

@@ -89,9 +89,14 @@ class RunConfig:
     gate_min: int = 64                     # fewer probes since the last grid event -> no evidence, the split is allowed
     merge_similar: bool = False            # merge a complete sibling family whose energies stay within sim_ratio of each
     sim_ratio: float = 1.1                 #   other for P_merge events (needs merge=True); new children get a grace period
-    energy_mode: str = "level"             # "level" (DREIS) | "progress": the tempered term mixes the energy level with
+    merge_cooldown: int = 0                # after a similarity merge the parent may not split again for this many grid
+                                           #   events (stops split/merge cycles near the gate threshold; notebook 17b)
+    energy_mode: str = "level"             # "level" (DREIS) | "progress" | "gradnorm". progress: the tempered term mixes the level with
     lp_beta: float = 0.99                  #   its recent decrease (slow EMA minus current energy), weight lp_mix (Q4)
     lp_mix: float = 0.5
+    gn_every: int = 5                      # energy_mode="gradnorm" (notebook 17c): every gn_every-th refresh, estimate the
+    gn_dirs: int = 2                       #   loss-gradient norm ||d rho^2 / d theta|| at the probes by central differences
+    gn_eps: float = 1e-3                   #   along gn_dirs random weight directions (step gn_eps); cells are sampled by it
     merge: bool = False                    # [OURS] notebook 09: coarsen easy sibling groups back into their parent
     theta_merge: float = 0.5               # merge when all 4 siblings have S_r < theta_merge ...
     P_merge: int = 3                       # ... for P_merge consecutive grid events (hysteresis vs theta_split)
