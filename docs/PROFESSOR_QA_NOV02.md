@@ -235,3 +235,40 @@ The first row is exactly the professor's mechanism: chasing the small hard regio
 
 **Recommendation:** adopt the Q2 rules (gate + similarity merge) as an option for problems with spread-out difficulty,
 after fixing the churn. Do not adopt the learning-progress energy.
+
+---
+
+## Notebook 17c result: sampling by the loss-gradient norm (Q4, second attempt; 10 runs on T4)
+
+| PDE | error ratio N3q vs C3q | top-10% hardest cells' share of samples (C3q → N3q) | wall time | verdict (rule P2) |
+|---|---|---|---|---|
+| Burgers | **0.763 (1/5)** | 0.23 → **0.08** | +30% | **WORSE** |
+| Schrödinger | 1.004 (3/5) | 0.10 → 0.07 | +4% | no harm |
+
+**My prediction ("no harm on both") was wrong for Burgers.** The sampler spread its samples almost uniformly, and the
+shock lost its samples.
+
+**Diagnosis: the gradient principle is not what failed; my conversion of gradients into energies is.** On a trained
+Burgers network (C3q, seed 2000; 3,000 random points; gradient norms from 20 random directions):
+
+| quantity | shock vs far-from-shock (ratio of means) |
+|---|---|
+| residual² (what DREIS measures) | 38× |
+| **raw loss-gradient norm G** | **108×** (more concentrated than the residual) |
+| DREIS energy log(1 + ρ²) | 38× |
+| **N3q energy log(1 + G / mean G)** | **13×** (three times flatter) |
+
+* The loss gradient points at the shock even more strongly than the residual, and the two agree closely (correlation
+  of their logarithms 0.88).
+* Normalising by the mean puts typical values near 1, where log(1 + x) compresses. The residual is far below 1 in the
+  smooth region, where log(1 + x) ≈ x, so its contrast survives.
+
+**Conclusion for Q4 so far.** Both cheap re-weightings we tested (learning progress, and a log-normalised gradient
+norm) reduced concentration on the hardest region, and that cost accuracy on Burgers. The registered verdict stands.
+
+A corrected gradient-norm energy that keeps the raw contrast would be a new, separately registered test, for example:
+* sampling proportional to G itself (the Katharopoulos & Fleuret optimum), or
+* log(1 + G / G_ref) with G_ref set at a high quantile, so the smooth region stays in the linear regime as with the residual.
+
+The evidence so far says the residual level is already a good, cheap proxy: it correlates with the gradient norm at
+0.88 and gives the best accuracy in every test.

@@ -29,7 +29,7 @@ run that the remaining notebooks need. Each notebook's first cells extract it in
 | 16_hardware_check | 10 per GPU | 0.12.0 | optional `results_prior_nb14b.zip` (needed only for bit-identity vs original T4 logs; HW3 does not) | ~0.9 h on T4 (session got T4, not P100) | **done** 19 Oct, `ojassrivastava05/dreis-nb16-hardware`; HW1 checked locally: 10/10 bit-identical. HW2 run on the laptop CPU instead (`scripts/run_hw_cpu.py`, no P100 offered): median 6.4% per-run difference, conclusion holds |
 | 17_refinement_rules | 25 | 0.13.0 | `results_prior_nb17.zip` | ~4.5–5 h | done 2 Nov: H1 and H2 hold (KdV 0.44x cells, no loss); P1 worse (learning-progress energy) |
 | 17b_churn_fix | 15 | 0.14.0 | `results_prior_nb17bc.zip` | ~3.5–4 h | built (waits for the CPU churn check) |
-| 17c_gradnorm | 10 | 0.14.0 | `results_prior_nb17bc.zip` | ~2 h | ready |
+| 17c_gradnorm | 10 | 0.14.0 | `results_prior_nb17bc.zip` | ~2 h | done 3 Nov: P2 Burgers WORSE (0.76), Schrodinger no harm (1.00); energy transform too flat (diagnosed) |
 
 The current upload set is `kaggle/dreis-lab-code.zip` (0.14.0) and `kaggle/dreis-lab-data.zip`. The prior-results zip
 (`results_prior_nb14b.zip`) is **not in git**; notebooks 15–16 were made runnable without it (15 runs C3q;
