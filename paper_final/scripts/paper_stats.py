@@ -29,6 +29,10 @@ for m in ["l2re","param_err"]:
           pair("I1L","I0L",B,metric=m), pair("I3qL","I1qL",B,metric=m), pair("I3qL","I1L",B,metric=m)]
 for e in ["H_kap0.5","H_kap2","H_bE0.8","H_bE0.95","H_bp0.8","H_bp0.95","H_eta0.02","H_eta0.1","H_B1024","H_B4096","H_w0.3","H_w3"]: C.append(pair(e,"C3q",B,range(2010,2015)))
 C += [pair("HWCPU_C3q","HWCPU_C1q",B), pair("HWT4_C3q","HWT4_C1q",B)]
+# Section "Uniform difficulty and the choice of sampling signal" (notebooks 17, 17b, 17c)
+O, F = range(2000, 2005), range(2005, 2010)
+C += [pair("G4q","C3q","kdv",F), pair("G4q","C3q",B,F), pair("G4q","C1q",B,F), pair("G3q","C3q",S,O), pair("G3q","C1q",S,O),
+      pair("G3q","C3q","kdv",O), pair("L3q","C3q",B,O), pair("L3q","C3q",S,O), pair("N3q","C3q",B,O), pair("N3q","C3q",S,O)]
 json.dump(C, open("paper_final/scripts/paper_stats.json","w"), indent=1)
 for c in C:
     tag = "" if c["n"] > 1 else " (n=1)"
