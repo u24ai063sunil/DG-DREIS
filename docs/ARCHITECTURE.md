@@ -74,6 +74,8 @@ Later configurations (`dreis_lab/experiments.py` is the full registry):
 | I0L … ID3qL | the same runs polished with L-BFGS (`polish_from`) |
 | H_* | notebook 15: C3q with one untuned setting changed (κ, β_E, β_p, η, batch size, IC/BC weights) |
 | HW<tag>_C1q, HW<tag>_C3q | notebook 16: C1q/C3q rerun on another GPU, tagged by GPU type (`gpu_tag`, `hardware_ids`) |
+| C1q+, C3q+, D3q+ | notebook 18: C1q/C3q/D3q with only A1-confirmed training settings (`register_improved`) |
+| settings `burgers_sharp`, `poisson_peak` | notebook 19: ν/4 Burgers (Cole–Hopf ref) + 2D Poisson peak; same E0/E1/C1q/C3q/D3q IDs |
 
 ## 3. Software layers
 

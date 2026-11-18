@@ -180,6 +180,45 @@ for _e in ("G3q", "L3q", "G4q", "N3q"):
     SETTING_OVERRIDES[(_e, "schrodinger")] = dict(L_max_factor=16.6)
     SETTING_OVERRIDES[(_e, "kdv")] = dict(L_max_factor=17.1)
 
+# Notebook 18 (rules fixed in REPORT before run, 2026-11-18): confirm BETTER settings from nb15 on fresh seeds
+# 2015-2019. Part 1 candidates (κ=2 omitted as noise). Part 2 builds C1q+/C3q+/D3q+ from A1-confirmed settings only.
+NB18_CANDIDATES = ("H_B4096", "H_bE0.95", "H_bp0.8")
+NB18_CANDIDATE_OVR = {
+    "H_B4096": dict(batch_size=4096),
+    "H_bE0.95": dict(beta_E=0.95),
+    "H_bp0.8": dict(beta_p=0.8),
+}
+# Placeholders so plan()/get_config work before part 1; register_improved() overwrites after A1.
+EXPERIMENTS["C1q+"] = dict(EXPERIMENTS["C1q"])
+EXPERIMENTS["C3q+"] = dict(EXPERIMENTS["C3q"])
+EXPERIMENTS["D3q+"] = dict(EXPERIMENTS["D3q"])
+for _e in ("C3q+", "D3q+"):
+    SETTING_OVERRIDES[(_e, "schrodinger")] = dict(L_max_factor=16.6)
+    SETTING_OVERRIDES[(_e, "kdv")] = dict(L_max_factor=17.1)
+    SETTING_OVERRIDES[(_e, "burgers_sharp")] = dict(L_max_factor=17.3)
+    SETTING_OVERRIDES[(_e, "poisson_peak")] = dict(L_max_factor=17.3)
+SETTING_OVERRIDES[("C3q", "burgers_sharp")] = dict(L_max_factor=17.3)
+SETTING_OVERRIDES[("D3q", "burgers_sharp")] = dict(L_max_factor=17.3)
+SETTING_OVERRIDES[("C3q", "poisson_peak")] = dict(L_max_factor=17.3)
+SETTING_OVERRIDES[("D3q", "poisson_peak")] = dict(L_max_factor=17.3)
+
+
+def register_improved(confirmed: list | tuple) -> list:
+    """Build C1q+/C3q+/D3q+ from the H_* keys that passed notebook-18 rule A1. Empty → identical to defaults."""
+    ovr = {}
+    for k in confirmed:
+        if k not in NB18_CANDIDATE_OVR:
+            raise KeyError(f"unknown confirmation key {k!r}; choose from {NB18_CANDIDATES}")
+        ovr.update(NB18_CANDIDATE_OVR[k])
+    EXPERIMENTS["C1q+"] = dict(EXPERIMENTS["C1q"], **ovr)
+    EXPERIMENTS["C3q+"] = dict(EXPERIMENTS["C3q"], **ovr)
+    EXPERIMENTS["D3q+"] = dict(EXPERIMENTS["D3q"], **ovr)
+    return ["C1q+", "C3q+", "D3q+"]
+
+
+# Notebook 19 uses existing E0/E1/C1q/C3q/D3q on settings burgers_sharp and poisson_peak (no new exp IDs).
+# Notebook 20 (seed hygiene): extend Schrödinger coarse-start rescue C1q/C3q to seeds 2005-2009 (10 total with 2000-04).
+
 # C3m is defined but not run: in all 10 C3q Burgers runs no sibling group ever had S < 1 (median group max-S 4-17),
 # so merging cannot fire on a static shock. Merging is kept for problems whose difficulty moves during training.
 
@@ -199,6 +238,9 @@ DESCRIPTIONS = {
     "H_kap0.5": "C3q, kappa 0.5", "H_kap2": "C3q, kappa 2", "H_bE0.8": "C3q, beta_E 0.8", "H_bE0.95": "C3q, beta_E 0.95",
     "H_bp0.8": "C3q, beta_p 0.8", "H_bp0.95": "C3q, beta_p 0.95", "H_eta0.02": "C3q, eta 0.02", "H_eta0.1": "C3q, eta 0.1",
     "H_B1024": "C3q, batch 1024", "H_B4096": "C3q, batch 4096", "H_w0.3": "C3q, IC/BC weight 0.3", "H_w3": "C3q, IC/BC weight 3",
+    "C1q+": "Fixed DREIS 6x6 with nb18-confirmed training settings",
+    "C3q+": "Ours from 6x6 with nb18-confirmed training settings",
+    "D3q+": "Direction-adaptive from 6x6 with nb18-confirmed training settings",
     "I0": "Inverse: uniform", "I1": "Inverse: fixed DREIS (paper)", "I1q": "Inverse: fixed DREIS, 4x coarser grid",
     "I0L": "Inverse: uniform + L-BFGS", "I1L": "Inverse: fixed DREIS + L-BFGS", "I1qL": "Inverse: fixed 6x6 + L-BFGS",
     "I3qL": "Inverse: ours 6x6 + L-BFGS", "ID3qL": "Inverse: ours direction-adaptive + L-BFGS",

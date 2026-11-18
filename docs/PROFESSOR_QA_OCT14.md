@@ -456,7 +456,7 @@ The start is 9×7 = 63 cells; the paper grid is 36×30 = 1,080. Seeds 2000–200
 3. **This completes Q5.** Ours helps exactly where grid resolution matters (Burgers 1.63×, Schrödinger 1.16×). It is neutral
    wherever the grid does not matter (KdV 1.00, Allen–Cahn, the VCMS cases), and it never clearly hurt.
 
-## Notebook 15 result: sensitivity of the untuned settings (run 20 Oct 2026, 60 runs, T4) — answer to Q1
+## Notebook 15 result: sensitivity of the untuned settings (run 20 Oct 2026, 65 runs, T4×2) — answer to Q1
 
 One setting at a time was changed on C3q (Burgers from 6×6), seeds 2010–2014. Ratio > 1 means the **variant** is better
 than the default.

@@ -169,7 +169,7 @@ def region_metrics(run):
         band = m & (np.abs(z["x"] - (P["x0"] + P["v"] * z["t"])) <= 3 * P["sigma"])
         return {"l2re_t05": float(np.linalg.norm(err[m]) / np.linalg.norm(mag[m])), "mae_t05": float(err[m].mean()),
                 "band_rmse": float(np.sqrt((err[band] ** 2).mean()))}
-    if s == "burgers":
+    if s in ("burgers", "burgers_sharp"):
         sh = np.abs(z["x"]) <= 0.05
         return {"shock_rmse": float(np.sqrt((err[sh] ** 2).mean())), "outside_rmse": float(np.sqrt((err[~sh] ** 2).mean()))}
     return {}
@@ -957,4 +957,219 @@ def gradnorm_report(runs, seeds=range(2000, 2005)):
         v.append("incomplete data")
     v.append("Predictions registered before running: 'no harm' on both PDEs (0.95-1.05). Unlike the learning-progress "
              "rule, the gradient norm keeps the residual factor |rho|, so samples stay on the shock; extra time +20-40%.")
+    return "\n".join(out + v)
+
+
+# ---------------------------------------------------------------------------
+# Notebooks 18–20 (rules fixed in REPORT before any run; see docs/RULE_REGISTRY.md)
+# ---------------------------------------------------------------------------
+
+BETTER_SETTINGS_RULES = """# Notebook 18 rules (fixed before any run; seeds 2015–2019)
+Ratio > 1 = first-named better. Narrow misses stay misses. Registered defaults are NOT changed even if A1 passes.
+
+A1 setting confirmed: variant vs C3q > 1.05 with >= 4/5 wins on seeds 2015–2019 → recommended for future work only.
+A2 rescue kept: C3q+ vs C1q+ > 1.10 with >= 4/5 wins (+ = only settings that passed A1).
+A3 direction-adaptive not worse: D3q+ vs C3q+ >= 1/1.10 (size reported; earlier gain ~1.05–1.10).
+A4 size of the improvement: C3q+ vs C3q (default), reported as absolute gain from better settings.
+
+Candidates (κ=2 omitted as noise): H_B4096, H_bE0.95, H_bp0.8.
+Predictions: batch confirms; β_E/β_p may shrink and fail A1; rescue holds but smaller than 1.6–1.7×; D3q+ non-inferior.
+"""
+
+SHARP_PDE_RULES = """# Notebook 19 rules (fixed before any run; seeds 2000–2004; per PDE)
+Ratio > 1 = first-named better. Prefer direction-adaptive narrative on 2D so splits stay binary when one axis dominates.
+
+B1 resolution matters: E1 vs C1q > 1.10 with >= 4/5. If not, B2/B3 become no-harm checks (as with KdV).
+B2 rescue: C3q vs C1q > 1.10 with >= 4/5.
+B3 bigger than standard Burgers (Sharp Burgers only): C3q vs C1q ratio exceeds the standard-Burgers 1.63×.
+B4 direction: D3q vs C3q > 1.05 with >= 4/5 on Sharp Burgers; on Poisson only non-inferior (>= 1/1.10).
+B5 against the paper-size grid: C3q vs E1, reported (honest headline; not spun as a win if below threshold).
+
+Predictions: B1–B2 hold on both; B3 and B4 (Sharp Burgers) hold; Poisson mostly 2×2 so D3q ≈ C3q; B5 uncertain.
+"""
+
+SEED_HYGIENE_RULES = """# Notebook 20 / Phase C seed hygiene (archived before any extension run)
+
+## Archived direction-adaptive confirmation (do NOT move these goalposts)
+Source: notebook 13, rules fixed 2026-10-14, Burgers fresh seeds 2010–2014.
+  C1: D3q vs C3q > 1.05 with >= 4/5 wins.
+  C2: D3 vs E3 > 1.05 with >= 4/5 wins (equal cell budget).
+  C3: D3q vs E1 > 1.10 with _need(n) wins over seeds 2000–2014 (stretch).
+Historical outcome: C1 narrowly missed (~1.045 vs 1.05) on the confirmation cohort — stays a MISS.
+If a new primary metric is desired (e.g. equal-error cell efficiency), register it as a NEW rule ID with
+justification before any re-run; never relabel the failed 1.05 threshold after the fact.
+
+## Schrödinger coarse-start rescue → 10 seeds
+Existing claim: C3q vs C1q on Schrödinger ≈ 1.16× on seeds 2000–2004 (5/5).
+Extension (this notebook): run C1q and C3q on Schrödinger seeds 2005–2009 (never used for this pair).
+  S1 (frozen): on the pooled 10 seeds 2000–2009, C3q vs C1q > 1.10 with >= 8/10 wins.
+  S2 (frozen): on the fresh block 2005–2009 alone, C3q vs C1q > 1.10 with >= 4/5 wins (replication).
+Narrow misses stay misses. Do not drop seeds post hoc.
+"""
+
+
+def better_settings_rules():
+    return BETTER_SETTINGS_RULES.strip()
+
+
+def sharp_pde_rules():
+    return SHARP_PDE_RULES.strip()
+
+
+def seed_hygiene_rules():
+    return SEED_HYGIENE_RULES.strip()
+
+
+def decide_confirmed(runs, seeds=range(2015, 2020), threshold=1.05):
+    """Notebook 18 part 1 → list of H_* keys that pass A1 (variant vs C3q)."""
+    from .experiments import NB18_CANDIDATES
+    s = "burgers"
+    rs = _subset(runs, s, seeds)
+    confirmed = []
+    for e in NB18_CANDIDATES:
+        r, w, n = _paired(rs, s, e, "C3q")
+        if r is not None and r > threshold and w >= _need(n) and n >= len(list(seeds)):
+            confirmed.append(e)
+    return confirmed
+
+
+def better_settings_report(runs, seeds=range(2015, 2020), confirmed=None):
+    """Notebook 18 automatic verdicts for A1–A4."""
+    from .experiments import NB18_CANDIDATES, NB18_CANDIDATE_OVR
+    s = "burgers"
+    rs = _subset(runs, s, seeds)
+    if confirmed is None:
+        confirmed = decide_confirmed(runs, seeds)
+    out = [better_settings_rules(), "",
+           "## Part 1: setting confirmation (A1)",
+           "variant | change | vs C3q (wins/n) | A1"]
+    v = ["", "## Automatic verdicts (rules fixed before run; ratio > 1 = first-named better)"]
+    for e in NB18_CANDIDATES:
+        changed = ", ".join(f"{k}={val}" for k, val in NB18_CANDIDATE_OVR[e].items())
+        r, w, n = _paired(rs, s, e, "C3q")
+        if not n:
+            out.append(f"{e} | {changed} | no runs | -")
+            continue
+        ok = r > 1.05 and w >= _need(n)
+        out.append(f"{e} | {changed} | {r:.3f} ({w}/{n}) | " + ("CONFIRMED" if ok else "not confirmed"))
+        v.append(f"A1 {e}: {r:.3f} ({w}/{n}) -> " + ("CONFIRMED" if ok else "not confirmed"))
+    out += ["", f"confirmed settings for '+': {confirmed or '(none — + identical to defaults)'}", "",
+            "## Part 2: rescue under improved settings (A2–A4)",
+            "comparison | ratio (wins/n) | verdict"]
+    for lab, a, b, rule in (
+        ("A2 rescue", "C3q+", "C1q+", "C3q+ vs C1q+ > 1.10 with >= 4/5"),
+        ("A3 dir non-inferior", "D3q+", "C3q+", "D3q+ vs C3q+ >= 1/1.10"),
+        ("A4 improvement size", "C3q+", "C3q", "report C3q+ vs C3q"),
+    ):
+        r, w, n = _paired(rs, s, a, b)
+        if not n:
+            out.append(f"{lab} ({a} vs {b}) | no runs | -")
+            v.append(f"{lab}: incomplete data")
+            continue
+        if lab.startswith("A2"):
+            ok = r > 1.10 and w >= _need(n)
+            verdict = "rescue KEPT" if ok else "rescue NOT kept"
+        elif lab.startswith("A3"):
+            ok = r >= 1 / 1.10
+            verdict = "non-inferior" if ok else "WORSE than C3q+"
+        else:
+            ok, verdict = True, f"reported ({r:.3f})"
+        out.append(f"{lab} ({a} vs {b}) | {r:.3f} ({w}/{n}) | {verdict}")
+        v.append(f"{lab}: {r:.3f} ({w}/{n}) -> {verdict}  [{rule}]")
+    v.append("Predictions registered before running: batch confirms; β effects may fail A1; rescue holds but smaller "
+             "than 1.6–1.7×; direction-adaptive stays non-inferior.")
+    return "\n".join(out + v)
+
+
+def sharp_pde_report(runs, seeds=range(2000, 2005), burgers_rescue_ref=1.63):
+    """Notebook 19 automatic verdicts B1–B5 for burgers_sharp and poisson_peak."""
+    out = [sharp_pde_rules()]
+    v = ["", "## Automatic verdicts (rules fixed before run; ratio > 1 = first-named better)"]
+    complete = True
+    for s in ("burgers_sharp", "poisson_peak"):
+        rs = _subset(runs, s, seeds)
+        out += ["", f"## {s}", "method | seeds | geo-mean L2RE | cells | wall s"]
+        import numpy as np
+        for e in ("E0", "E1", "C1q", "C3q", "D3q"):
+            rr = [r for r in rs if r["exp_id"] == e]
+            if not rr:
+                continue
+            g = [r.get("grid") or {} for r in rr]
+            out.append(f"{e} | {len(rr)} | {np.exp(np.mean(np.log([robust(r) for r in rr]))):.3e} | "
+                       f"{np.mean([x.get('leaf_count') or 0 for x in g]):.0f} | "
+                       f"{np.mean([r['wall_clock_s'] for r in rr]):.0f}")
+        r_res, w_res, n_res = _paired(rs, s, "E1", "C1q")
+        r_r, w_r, n_r = _paired(rs, s, "C3q", "C1q")
+        r_d, w_d, n_d = _paired(rs, s, "D3q", "C3q")
+        r_p, w_p, n_p = _paired(rs, s, "C3q", "E1")
+        need = len(list(seeds))
+        if min(n_res, n_r, n_d, n_p) < need:
+            complete = False
+            v.append(f"{s}: incomplete data")
+            continue
+        b1 = r_res > 1.10 and w_res >= _need(n_res)
+        v.append(f"B1 {s} resolution E1 vs C1q: {r_res:.3f} ({w_res}/{n_res}) -> "
+                 + ("MATTERS" if b1 else "does NOT matter (B2/B3 become no-harm)"))
+        if b1:
+            b2 = r_r > 1.10 and w_r >= _need(n_r)
+            v.append(f"B2 {s} rescue C3q vs C1q: {r_r:.3f} ({w_r}/{n_r}) -> " + ("rescue" if b2 else "no rescue"))
+        else:
+            ok = r_r >= 1 / 1.10
+            v.append(f"B2 {s} no-harm C3q vs C1q: {r_r:.3f} ({w_r}/{n_r}) -> " + ("no harm" if ok else "HARMS"))
+        if s == "burgers_sharp":
+            if b1:
+                b3 = r_r > burgers_rescue_ref
+                v.append(f"B3 Sharp Burgers vs standard 1.63×: {r_r:.3f} -> "
+                         + ("BIGGER" if b3 else "NOT bigger"))
+            else:
+                v.append("B3 skipped (resolution does not matter)")
+            b4 = r_d > 1.05 and w_d >= _need(n_d)
+            v.append(f"B4 {s} D3q vs C3q: {r_d:.3f} ({w_d}/{n_d}) -> "
+                     + ("direction HELPS" if b4 else "not confirmed"))
+        else:
+            ok = r_d >= 1 / 1.10
+            v.append(f"B4 {s} D3q vs C3q non-inferior: {r_d:.3f} ({w_d}/{n_d}) -> "
+                     + ("non-inferior" if ok else "WORSE"))
+        v.append(f"B5 {s} C3q vs E1: {r_p:.3f} ({w_p}/{n_p}) (reported)")
+    if not complete:
+        v.append("incomplete data")
+    v.append("Predictions registered before running: B1–B2 hold on both; B3 and B4 (Sharp Burgers) hold; "
+             "Poisson D3q ≈ C3q; B5 uncertain.")
+    return "\n".join(out + v)
+
+
+def seed_hygiene_report(runs, old=range(2000, 2005), fresh=range(2005, 2010)):
+    """Notebook 20: Schrödinger rescue on 10 seeds + archived direction-adaptive reminder."""
+    out = [seed_hygiene_rules(), "", "## Schrödinger C3q vs C1q"]
+    v = ["", "## Automatic verdicts (rules fixed before run)"]
+    s = "schrodinger"
+    pooled = list(old) + list(fresh)
+    rs_all = _subset(runs, s, pooled)
+    rs_f = _subset(runs, s, fresh)
+    rs_o = _subset(runs, s, old)
+    import numpy as np
+    out.append("block | C1q geo L2RE | C3q geo L2RE | C3q vs C1q (wins/n)")
+    for lab, rs, sd in (("old 2000-04", rs_o, old), ("fresh 2005-09", rs_f, fresh), ("pooled 2000-09", rs_all, pooled)):
+        r, w, n = _paired(rs, s, "C3q", "C1q")
+        def geo(e):
+            vals = [robust(x) for x in rs if x["exp_id"] == e]
+            return np.exp(np.mean(np.log(vals))) if vals else None
+        out.append(f"{lab} | {fmt(geo('C1q'))} | {fmt(geo('C3q'))} | "
+                   + (f"{r:.3f} ({w}/{n})" if r else "no runs"))
+    r1, w1, n1 = _paired(rs_all, s, "C3q", "C1q")
+    r2, w2, n2 = _paired(rs_f, s, "C3q", "C1q")
+    if n1 < 10:
+        v.append(f"S1 pooled 10 seeds: incomplete ({n1}/10)")
+    else:
+        ok = r1 > 1.10 and w1 >= 8
+        v.append(f"S1 pooled 2000-2009: C3q vs C1q {r1:.3f} ({w1}/{n1}) -> "
+                 + ("HOLDS (>= 8/10)" if ok else "NOT met"))
+    if n2 < 5:
+        v.append(f"S2 fresh 2005-2009: incomplete ({n2}/5)")
+    else:
+        ok = r2 > 1.10 and w2 >= _need(n2)
+        v.append(f"S2 fresh 2005-2009: C3q vs C1q {r2:.3f} ({w2}/{n2}) -> "
+                 + ("HOLDS" if ok else "NOT met"))
+    v.append("Direction-adaptive archive: C1 threshold remains 1.05; the historical ~1.045 confirmation miss stays a miss. "
+             "Any new primary metric must be registered separately before a re-run.")
     return "\n".join(out + v)

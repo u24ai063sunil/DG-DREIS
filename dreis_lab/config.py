@@ -155,6 +155,9 @@ SETTINGS: dict[str, dict] = {
     "allen_cahn":        dict(grid_nx=40, grid_nt=40, connectivity=4, gamma=0.10, lambda_c=0.23, iterations=60_000, ac_form="paper"),
     "allen_cahn_raissi": dict(grid_nx=40, grid_nt=40, connectivity=4, gamma=0.10, lambda_c=0.23, iterations=60_000, ac_form="raissi"),
     "burgers":           dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=40_000),
+    # Notebook 19: sharper Burgers (ν/4) and 2-D Poisson peak (paper has no grid for Poisson → 25×25 chosen).
+    "burgers_sharp":     dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=40_000),
+    "poisson_peak":      dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_ic=0),
     "kdv":               dict(grid_nx=36, grid_nt=30, connectivity=4, gamma=0.15, lambda_c=0.025, iterations=100_000),
     "schrodinger":       dict(grid_nx=25, grid_nt=20, connectivity=8, gamma=0.40, lambda_c=0.025, iterations=60_000),
     "vcms_fl":           dict(grid_nx=26, grid_nt=24, connectivity=8, gamma=0.05, lambda_c=0.0, iterations=60_000),

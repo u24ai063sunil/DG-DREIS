@@ -1,5 +1,7 @@
 \documentclass[conference]{IEEEtran}
 \IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
 \usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
@@ -18,10 +20,9 @@
 
 \title{DG-DREIS: Measure-Consistent Dynamic Grids for Regional Importance Sampling in Physics-Informed Neural Networks}
 
-% TODO: replace with the real author list and affiliations before submission.
-\author{\IEEEauthorblockN{Author One, Author Two, Author Three}
-\IEEEauthorblockA{Department, Institution, City, Country\\
-\{author1, author2, author3\}@institution.edu}}
+\author{\IEEEauthorblockN{Abhinav Joshi, Sunil Jaat, Kavya Bhatiya, Ojas Srivastava, Tanmoy Hazra, and Anupam Shukla}%
+\IEEEauthorblockA{Artificial Intelligence, SVNIT, Surat, India\\
+\{u24ai063, u24ai038, u24ai028\}@aid.svnit.ac.in}}
 
 \maketitle
 
@@ -38,13 +39,13 @@ Physics-informed neural networks (PINNs) approximate the solution $u$ of a parti
 
 DREIS~\cite{yu_dreis} is a recent regional importance sampler for PINNs. It cuts the space-time domain into a fixed grid of rectangles and keeps a difficulty score (energy) per rectangle, estimated from a few probe points and propagated to unprobed neighbours. It samples rectangles in proportion to a tempered, smoothed version of that energy, and corrects the resulting bias with importance weights~\cite{katharopoulos2018,yang2023dmis}. The grid size is a per-equation hyperparameter (e.g.\ $25\times25$ for Burgers), and its authors name an adaptive grid that refines high-energy regions as future work.
 
-That extension is not a matter of splitting cells. DREIS assigns each region one unit of base probability. On a uniform grid this is the same as weighting by area, but after a split each child receives a full unit, so the refined area gains sampling mass at every level. We show the effect analytically and measure it. We then build a dynamic grid that is consistent with the underlying measure, and evaluate it with paired seeds and decision rules written before each experiment. Our contributions are:
+That extension is not a matter of splitting cells. DREIS assigns each region one unit of base probability. On a uniform grid this is the same as weighting by area, but after a split each child receives a full unit, so the refined area gains sampling mass at every level. We show the effect analytically and measure it. We then build a dynamic grid that is consistent with the underlying measure, and evaluate it with paired seeds and decision rules fixed in each notebook REPORT before the run. Our contributions are:
 \begin{enumerate}
 \item \textbf{Measure consistency.} We show that per-region base weights amplify the mass of refined areas (Proposition~1), and that area weighting with mass-conserving splits removes the effect while reducing exactly to DREIS on a uniform grid (Proposition~2). Without it, a dynamic grid is $2.1\times$ \emph{worse} than the full method and worse than no refinement.
 \item \textbf{\ours{}}, a dynamic quadtree inside DREIS: split/merge decisions from the probed energy field, contact-weighted neighbour propagation on a non-conforming tree, and a direction-adaptive variant that chooses the split axis per cell at no extra residual cost.
 \item \textbf{A controlled evaluation} on the six benchmarks of~\cite{yu_dreis} (620 runs) with confidence intervals, an ablation, fresh-seed confirmations, an inverse problem, a sensitivity sweep, a cross-hardware check and two alternative sampling signals, reporting failed rules and wrong predictions.
 \end{enumerate}
-We do not claim higher accuracy than DREIS on its hand-tuned grid. The supported claim is robustness: \ours{} removes the need to tune the grid where resolution matters.
+\textbf{Scope of claims.} We do not claim higher accuracy than DREIS on its hand-tuned grid (Burgers coarse-start vs.\ paper grid $\approx\!0.97$). The primary claim is measure consistency plus \emph{coarse-start grid robustness}: where fixed DREIS degrades on a coarse partition, \ours{} recovers tuned-grid accuracy without hand-tuning; where resolution does not matter (KdV, Allen--Cahn, VCMS as negative controls), the method is harmless rather than a failed win. Absolute errors and gain ratios reported by Yu et al.~\cite{yu_dreis} are not matched under our protocol; all relative comparisons use one shared training setup.
 
 \section{Related Work}
 \textbf{Point-wise samplers.} RAR adds high-residual candidates~\cite{lu2021deepxde}, RAD and RAR-D resample from a residual-proportional density~\cite{wu2023rad}, and R3 retains high-residual points while redrawing the rest~\cite{daw2023r3}. Failure-informed sampling~\cite{gao2023fipinn} and DAS~\cite{tang2023das} fit proposals to an error indicator. Loss reweighting~\cite{mcclenny2023sa,wang2024causality} is complementary. Importance sampling with unbiasing weights was introduced for PINNs in~\cite{nabian2021importance} and refined with tempering in DMIS~\cite{yang2023dmis}. None of these maintains a cell partition.
@@ -195,7 +196,7 @@ VCMS-SD & $[0,1]\times[0,1]$ & $36\times28$ & 4 & 0.12 / 0 & 60k \\
 
 \section{Results}
 \subsection{Reproducing DREIS}
-On Burgers, DREIS reduces the error of uniform sampling by $3.11\times$ (5/5 seeds; CI 1.61--6.00), close to the $3.59\times$ in~\cite{yu_dreis} (Table~\ref{tab:repro}). Smaller gains on the other problems and higher absolute errors (except KdV, where ours is $3.5\times$ lower) are consistent with training details that~\cite{yu_dreis} does not report. All comparisons below use one shared protocol.
+On Burgers, DREIS reduces the error of uniform sampling by $3.11\times$ (5/5 seeds; CI 1.61--6.00), close to the $3.59\times$ reported by Yu et al.~\cite{yu_dreis} (Table~\ref{tab:repro}). On other problems the absolute errors and Yu ratios diverge sharply (e.g.\ Schr\"odinger $1.63\times$ vs.\ $4.23\times$ in~\cite{yu_dreis}), which is expected: key training details in that preprint are unreported, so we do not claim to match their absolute numbers. All comparisons below use one shared protocol; relative rankings within that protocol are what we interpret.
 
 \begin{table}[t]
 \centering
@@ -218,7 +219,7 @@ Allen--Cahn & $9.44\mathrm{e}{-3}$ & $9.19\mathrm{e}{-3}$ & $0.87\times$ (1) & $
 \end{table}
 
 \subsection{Robustness to the starting grid}
-Fig.~\ref{fig:gridsens} varies the grid from $4\times$ coarser to $4\times$ finer per axis than the paper's. Fixed DREIS on Burgers is grid-sensitive: its $6\times6$ grid is $1.68\times$ worse than the tuned $25\times25$ (ratio $0.60$, CI 0.50--0.71, 1/15). \ours{} stays close to the tuned grid from every start (ratios 0.91--0.97). Our registered rule, within 10\% of the best fixed grid from every start, missed narrowly at $12\times12$ (0.905 against 0.909). Overly fine fixed grids hurt only mildly (0.86--0.89).
+Fig.~\ref{fig:gridsens} varies the grid from $4\times$ coarser to $4\times$ finer per axis than the paper's. Fixed DREIS on Burgers is grid-sensitive: its $6\times6$ grid is $1.68\times$ worse than the tuned $25\times25$ (ratio $0.60$, CI 0.50--0.71, 1/15). \ours{} stays close to the tuned grid from every start (ratios 0.91--0.97), including $\approx\!0.97$ from the coarse start---i.e.\ it matches but does not beat the hand-tuned grid. Our rule fixed before the run, within 10\% of the best fixed grid from every start, missed narrowly at $12\times12$ (0.905 against 0.909) and remains a miss. Overly fine fixed grids hurt only mildly (0.86--0.89).
 
 \begin{figure}[t]
 \centering
@@ -227,7 +228,7 @@ Fig.~\ref{fig:gridsens} varies the grid from $4\times$ coarser to $4\times$ fine
 \label{fig:gridsens}
 \end{figure}
 
-Table~\ref{tab:coarse} gives the paired results from the $4\times$ coarser start. On Burgers, \ours{} reduces the error of fixed DREIS on the same $6\times6$ grid by $1.63\times$ on all 15 seeds (sign test $p=6\times10^{-5}$) and matches the tuned 625-cell grid (0.97, CI 0.79--1.19) with 344 cells on average, with the refined cells along the shock (Fig.~\ref{fig:grids}). The same holds on Schr\"odinger ($1.16\times$, 5/5) and on a second machine (Section~\ref{sec:hw}). On KdV even fixed DREIS on a 63-cell grid is within seed noise of the 1,080-cell grid, so there is nothing to rescue and \ours{} is neutral. Allen--Cahn and the VCMS problems behave the same way from a $2\times$ coarser start (ratios 0.94--1.01). Our pre-registered prediction that KdV would be grid-sensitive was wrong.
+Table~\ref{tab:coarse} gives the paired results from the $4\times$ coarser start. On Burgers, \ours{} reduces the error of fixed DREIS on the same $6\times6$ grid by $1.63\times$ on all 15 seeds (sign test $p=6\times10^{-5}$) and matches---without beating---the tuned 625-cell grid (0.97, CI 0.79--1.19) with 344 cells on average, with the refined cells along the shock (Fig.~\ref{fig:grids}). The same coarse-start rescue holds on Schr\"odinger ($1.16\times$, 5/5) and on a second machine (Section~\ref{sec:hw}). KdV, Allen--Cahn and VCMS serve as negative controls: on KdV even fixed DREIS on a 63-cell grid is within seed noise of the 1,080-cell grid, so there is nothing to rescue and \ours{} is neutral; Allen--Cahn and VCMS behave the same way from a $2\times$ coarser start (ratios 0.94--1.01). Our prediction fixed before the run that KdV would be grid-sensitive was wrong.
 
 \begin{table}[t]
 \centering
@@ -255,7 +256,7 @@ KdV ($9\times7$) & 1.12 [0.53, 2.40] & 1.00 [0.98, 1.01] 2/5 & -- \\
 \end{figure}
 
 \subsection{Ablation}\label{sec:ablation}
-Fig.~\ref{fig:ablation} changes one component at a time on 5 fresh seeds. Two components are essential. With the paper's formulas transplanted to the tree (per-leaf base weights as in Proposition~1, and plain neighbour means) the error rises $2.1\times$ (ratio 0.47, CI 0.37--0.59), worse than not refining at all (0.67). Plain neighbour means alone have no effect (0.97), so the failure comes from the weighting: 92\% of samples fall on 24\% of the domain, and the error away from the shock grows $2.5\times$. Splitting only along $t$ loses the whole benefit (0.65), while splitting only along $x$ matches the quadtree with $4.7\times$ fewer cells (76 vs.\ 361). Less or later refinement keeps about 80\% of the benefit, and the remaining eight choices, including contact weights, a $3\times3$ split, persistence and the warm-up, have no measurable effect. All four registered predictions held. The split \emph{direction}, not the number of children, is what matters.
+Fig.~\ref{fig:ablation} changes one component at a time on 5 fresh seeds. Area weighting is essential for performance. With the paper's formulas transplanted to the tree (per-leaf base weights as in Proposition~1, and plain neighbour means) the error rises $2.1\times$ (ratio 0.47, CI 0.37--0.59), worse than not refining at all (0.67). Plain neighbour means alone have no effect (0.97), so the failure comes from the weighting: 92\% of samples fall on 24\% of the domain, and the error away from the shock grows $2.5\times$. Splitting only along $t$ loses the whole benefit (0.65), while splitting only along $x$ matches the quadtree with $4.7\times$ fewer cells (76 vs.\ 361). Less or later refinement keeps about 80\% of the benefit, and the remaining eight choices, including contact weights, a $3\times3$ split, persistence and the warm-up, have no measurable effect. All four predictions fixed before the ablation held. The split \emph{direction}, not the number of children, is what matters.
 
 \begin{figure}[t]
 \centering
@@ -265,7 +266,7 @@ Fig.~\ref{fig:ablation} changes one component at a time on 5 fresh seeds. Two co
 \end{figure}
 
 \subsection{Direction-adaptive splitting and merging}
-Table~\ref{tab:dir} reports the direction-adaptive variant. Started from the paper grid, both variants fill the same cell cap, so the comparison is at equal cell count. There it is $9.5\%$ more accurate on all 15 seeds (CI 1.075--1.116), including 5 fresh seeds selected after the effect was seen (1.098). From $6\times6$ it adds half as many cells and is $7.9\%$ more accurate over 15 seeds. On the fresh seeds alone that gain (1.045) narrowly missed our confirmation threshold (1.05). On Schr\"odinger, whose peak is localised in both $x$ and $t$, it is neutral. On Burgers, cells split along $x$ first (70\% of splits in the first 10k steps) and along $t$ once $x$ reaches full depth. Merging from a $2\times$ finer start removes 42\% (Burgers) and 29\% (Schr\"odinger) of the cells at equal error. Combined with direction-adaptive splitting it is $9.5\%$ more accurate with 10\% fewer cells. From a coarse start merging never fires, because refined cells stay hard. As our registered adoption rule for this variant failed (both methods hit the same cell cap, so the cell-saving criterion could not be met), we keep $2\times2$ as the default.
+Table~\ref{tab:dir} reports the direction-adaptive variant. Started from the paper grid, both variants fill the same cell cap, so the comparison is at equal cell count. There it wins on all 15 seeds (paired GM $1.095\times$, CI 1.075--1.116) but remains \textbf{below} our $1.10\times$ ``better'' threshold fixed before the run and is reported as a miss, not a win. From $6\times6$ it adds half as many cells (mean $176.5$ vs.\ $343.8$ leaves over 15 seeds) with GM $1.079\times$, also below $1.10\times$. On Schr\"odinger, whose peak is localised in both $x$ and $t$, it is neutral. On Burgers, cells split along $x$ first (70\% of splits in the first 10k steps) and along $t$ once $x$ reaches full depth. Merging from a $2\times$ finer start removes 42\% (Burgers) and 29\% (Schr\"odinger) of the cells at equal error. Combined with direction-adaptive splitting it is $9.5\%$ more accurate with 10\% fewer cells. From a coarse start merging never fires, because refined cells stay hard. As our adoption rule fixed before the run for this variant failed (both methods hit the same cell cap, so the cell-saving criterion could not be met), we keep $2\times2$ as the default.
 
 \begin{table}[t]
 \centering
@@ -316,7 +317,7 @@ GN & Schr\"odinger & 1.00 [0.88, 1.14] & 3/5 & 369 / 352 \\
 \end{table}
 
 \subsection{Inverse problem}
-We learn the Burgers viscosity ($\log\nu$, initialised $16\times$ too large) together with $u$ from 2,000 observations with 1\% noise, adding a data term to the loss. The samplers choose only the residual points. After 40k Adam steps the forward ordering holds: DREIS beats uniform sampling ($1.65\times$ on $u$, CI 1.44--1.89; $1.80\times$ on $\nu$), and \ours{} rescues the $6\times6$ grid ($1.37\times$ and $1.44\times$, 5/5), matching the paper grid (1.02). No method has identified $\nu$ yet (errors 42--79\%). After the standard L-BFGS finish~\cite{liu1989lbfgs} on 10,000 points drawn from each run's final distribution, every sampler recovers $\nu$ to 0.35--0.63\% and $u$ to $\approx\!6\times10^{-4}$, and the sampler no longer matters (DREIS vs.\ uniform 0.89, CI 0.74--1.06). Fig.~\ref{fig:inverse} shows both phases. Prior work reports benefits of adaptive collocation for inverse problems~\cite{liu2024fipinn3,lau2024pinnacle}. In our setting the benefit is confined to the stochastic phase and does not improve the final estimate.
+We learn the Burgers viscosity ($\log\nu$, initialised $16\times$ too large) together with $u$ from 2,000 observations with 1\% noise, adding a data term to the loss. The samplers choose only the residual points. We claim an Adam-phase benefit only. After 40k Adam steps the forward ordering holds: DREIS beats uniform sampling ($1.65\times$ on $u$, CI 1.44--1.89; $1.80\times$ on $\nu$), and \ours{} rescues the $6\times6$ grid ($1.37\times$ and $1.44\times$, 5/5), matching the paper grid (1.02). No method has identified $\nu$ yet (errors 42--79\%). After the standard L-BFGS finish~\cite{liu1989lbfgs} on 10,000 points drawn from each run's final distribution, every sampler recovers $\nu$ to 0.35--0.63\% and $u$ to $\approx\!6\times10^{-4}$, and the sampler no longer matters (DREIS vs.\ uniform 0.89, CI 0.74--1.06): final L-BFGS polish washes out the sampler effect. Fig.~\ref{fig:inverse} shows both phases. Prior work reports benefits of adaptive collocation for inverse problems~\cite{liu2024fipinn3,lau2024pinnacle}. We do not claim a better final inverse estimate under L-BFGS.
 
 \begin{figure}[t]
 \centering

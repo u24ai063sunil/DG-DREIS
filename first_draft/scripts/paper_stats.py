@@ -1,0 +1,35 @@
+"""Paired statistics quoted in the paper (geometric-mean ratio, 95% t-interval on log-ratios, wins, two-sided sign test).
+Run from the project root: .venv/bin/python paper_final/scripts/paper_stats.py"""
+import json, numpy as np
+from scipy import stats
+from dreis_lab.analysis import load_runs, robust
+runs = load_runs("results/v2_all")
+def vals(e, s, metric="l2re"):
+    return {r["seed"]: robust(r, metric) for r in runs if r["exp_id"] == e and r["setting"] == s and robust(r, metric)}
+def pair(a, b, s, seeds=None, metric="l2re"):
+    va, vb = vals(a, s, metric), vals(b, s, metric)
+    common = sorted(set(va) & set(vb) & (set(seeds) if seeds else set(va)))
+    lr = np.log(np.array([vb[k] / va[k] for k in common]))
+    n = len(lr); g = float(np.exp(lr.mean())); wins = int((lr > 0).sum())
+    if n > 1:
+        h = stats.t.ppf(0.975, n - 1) * lr.std(ddof=1) / np.sqrt(n); lo, hi = float(np.exp(lr.mean() - h)), float(np.exp(lr.mean() + h))
+    else: lo = hi = float("nan")
+    k = max(wins, n - wins); p_sign = float(min(1.0, 2 * stats.binom.sf(k - 1, n, 0.5)))
+    return dict(a=a, b=b, s=s, n=n, ratio=g, wins=wins, lo=lo, hi=hi, p_sign=p_sign)
+C = []
+B, S = "burgers", "schrodinger"
+C += [pair("E1","E0",B), pair("C3q","C1q",B), pair("C3q","C1q",S), pair("C3q","C1q","kdv"), pair("E1","C1q","kdv"), pair("C3q","E1",B), pair("C3q","E1",S)]
+for e in ["C1q","C1","E4","F1","C3q","C3","E3","F3","F3m"]: C.append(pair(e,"E1",B))
+for e in ["C1q","C1","E4","C3q","C3","E3","F3","F3m"]: C.append(pair(e,"E1",S))
+for e in ["A_lit","A_cnt","A_adj","A_P1","A_warm0","A_D2","A_th1.5","A_th3","A_KG100","A_KG2000","A_skm","A_b2x","A_b2t","A_b9","C1q"]: C.append(pair(e,"C3q",B,range(2010,2015)))
+C += [pair("D3","E3",B), pair("D3","E3",B,range(2010,2015)), pair("D3q","C3q",B), pair("D3q","C3q",B,range(2010,2015)), pair("D3q","C1q",B), pair("D3q","C3q",S), pair("D3","E3",S), pair("D3q","E1",B)]
+C += [pair("F3m","F3",B), pair("F3m","F3",S), pair("D3m","F3m",B)]
+for m in ["l2re","param_err"]:
+    C += [pair("I1","I0",B,metric=m), pair("I3q","I1q",B,metric=m), pair("I3q","I1",B,metric=m), pair("ID3q","I3q",B,metric=m),
+          pair("I1L","I0L",B,metric=m), pair("I3qL","I1qL",B,metric=m), pair("I3qL","I1L",B,metric=m)]
+for e in ["H_kap0.5","H_kap2","H_bE0.8","H_bE0.95","H_bp0.8","H_bp0.95","H_eta0.02","H_eta0.1","H_B1024","H_B4096","H_w0.3","H_w3"]: C.append(pair(e,"C3q",B,range(2010,2015)))
+C += [pair("HWCPU_C3q","HWCPU_C1q",B), pair("HWT4_C3q","HWT4_C1q",B)]
+json.dump(C, open("paper_final/scripts/paper_stats.json","w"), indent=1)
+for c in C:
+    tag = "" if c["n"] > 1 else " (n=1)"
+    print(f"{c['a']:>10s} vs {c['b']:<9s} {c['s'][:5]:5s} n={c['n']:2d} ratio {c['ratio']:.3f} [{c['lo']:.3f},{c['hi']:.3f}] wins {c['wins']}/{c['n']} p_sign {c['p_sign']:.2g}")

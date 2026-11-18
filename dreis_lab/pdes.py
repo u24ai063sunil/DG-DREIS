@@ -206,9 +206,93 @@ class VCMS(PDE):
         return _grid_ref(z["x"], z["t"], z["u"])
 
 
+class BurgersSharp(Burgers):
+    """Same Burgers setup with viscosity ν/4 = 0.0025/π (notebook 19: sharper shock)."""
+    name = "burgers_sharp"
+    nu = 0.0025 / math.pi
+
+    def reference(self, data_dir):
+        path = os.path.join(data_dir, "burgers_sharp.npz")
+        if os.path.exists(path):
+            z = np.load(path)
+            return _grid_ref(z["x"], z["t"], z["u"])
+        from .reference import solve_burgers_cole_hopf
+        x, t, u = solve_burgers_cole_hopf(self.nu)
+        cache = os.environ.get("DREIS_REF_CACHE")
+        if cache:
+            os.makedirs(cache, exist_ok=True)
+            np.savez(os.path.join(cache, "burgers_sharp.npz"), x=x, t=t, u=u)
+        return _grid_ref(x, t, u)
+
+
+class Poisson2D(PDE):
+    """−Δu = f on [−1, 1]² with manufactured peak u = exp(−r²/ε), ε = 0.005 (notebook 19).
+
+    The second coordinate is spatial y (still passed as the trainer's `t` slot). No initial
+    condition: all four sides are Dirichlet. Direction-adaptive splitting is preferred so
+    children stay binary when one axis dominates; the isotropic peak often yields 2×2.
+    """
+    name, lo, hi = "poisson_peak", (-1.0, -1.0), (1.0, 1.0)
+    eps = 0.005
+    has_ic = False
+
+    def u0(self, x):
+        # unused (elliptic); kept so callers that expect u0 do not crash
+        return torch.exp(-(x ** 2) / self.eps)[:, None]
+
+    def u_exact(self, x, y):
+        return torch.exp(-(x ** 2 + y ** 2) / self.eps)[:, None]
+
+    def forcing(self, x, y, lib=torch):
+        # f = −Δu for u = exp(−r²/ε): f = u · (4/ε − 4 r²/ε²)
+        r2 = x ** 2 + y ** 2
+        u = lib.exp(-r2 / self.eps)
+        return u * (4.0 / self.eps - 4.0 * r2 / (self.eps ** 2))
+
+    def residual(self, model, x, t, curvature=False):
+        # t is y; residual of −Δu − f = 0 ⇔ u_xx + u_yy + f = 0 with f = −Δu_exact
+        x.requires_grad_(True); t.requires_grad_(True)
+        u = model(x, t)[:, 0]
+        ux, uy = d(u, x), d(u, t)
+        uxx, uyy = d(ux, x), d(uy, t)
+        r = uxx + uyy + self.forcing(x, t)
+        return r ** 2, ((uxx ** 2 + uyy ** 2) if curvature else None)
+
+    def ic_bc_loss(self, model, n_ic, n_bc, gen, device):
+        ic = torch.zeros((), device=device)
+        if n_bc <= 0:
+            return ic, ic
+        # equal share on the four edges of [−1, 1]²
+        n = max(1, n_bc // 4)
+        xs = _rand(gen, n, self.lo[0], self.hi[0], device)
+        ys = _rand(gen, n, self.lo[1], self.hi[1], device)
+        edges = [
+            (xs, torch.full_like(xs, self.lo[1])),
+            (xs, torch.full_like(xs, self.hi[1])),
+            (torch.full_like(ys, self.lo[0]), ys),
+            (torch.full_like(ys, self.hi[0]), ys),
+        ]
+        bc = torch.zeros((), device=device)
+        for xe, ye in edges:
+            bc = bc + ((model(xe, ye) - self.u_exact(xe, ye)) ** 2).sum(-1).mean()
+        return ic, bc / 4.0
+
+    def reference(self, data_dir):
+        n = 129  # odd so (0,0) sits on a node
+        x = np.linspace(self.lo[0], self.hi[0], n)
+        y = np.linspace(self.lo[1], self.hi[1], n)
+        X, Y = np.meshgrid(x, y, indexing="ij")
+        U = np.exp(-(X ** 2 + Y ** 2) / self.eps)
+        return _grid_ref(x, y, U)
+
+
 def make_pde(setting: str, ac_form: str = "paper") -> PDE:
     if setting == "burgers":
         return Burgers()
+    if setting == "burgers_sharp":
+        return BurgersSharp()
+    if setting == "poisson_peak":
+        return Poisson2D()
     if setting in ("allen_cahn", "allen_cahn_raissi"):
         return AllenCahn("raissi" if setting == "allen_cahn_raissi" else ac_form)
     if setting == "kdv":

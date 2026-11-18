@@ -67,6 +67,14 @@ def test_reference_initial_condition_matches_u0(setting):
     np.testing.assert_allclose(U[at0], u0, atol=tol)
 
 
+def test_burgers_sharp_reference_matches_ic():
+    p = make_pde("burgers_sharp")
+    x, t, U = p.reference(DATA)
+    at0 = t == t.min()
+    u0 = p.u0(torch.tensor(x[at0])).numpy()
+    np.testing.assert_allclose(U[at0], u0, atol=1e-10)
+
+
 @pytest.mark.slow
 def test_T14_vcms_solver_converges():
     for regime in ("vcms_fl", "vcms_sd"):

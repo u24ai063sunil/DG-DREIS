@@ -30,13 +30,27 @@ run that the remaining notebooks need. Each notebook's first cells extract it in
 | 17_refinement_rules | 25 | 0.13.0 | `results_prior_nb17.zip` | ~4.5–5 h | done 2 Nov: H1 and H2 hold (KdV 0.44x cells, no loss); P1 worse (learning-progress energy) |
 | 17b_churn_fix | 15 | 0.14.0 | `results_prior_nb17bc.zip` | ~3.5–4 h | done 3 Nov: C1 churn NOT fixed (merges 0.44x, target 0.25x); C2 KdV 0.35x cells, acc 1.003 CONFIRMED; C3 Burgers no harm, rescue 1.615 HOLDS |
 | 17c_gradnorm | 10 | 0.14.0 | `results_prior_nb17bc.zip` | ~2 h | done 3 Nov: P2 Burgers WORSE (0.76), Schrodinger no harm (1.00); energy transform too flat (diagnosed) |
+| 18_better_settings | 35 | **0.15.0** | optional | ~3 h | **scaffolded** — confirm H_B4096 / β_E / β_p on seeds 2015–2019, then C1q+/C3q+/D3q+ |
+| 19_sharp_localised | 50 | **0.15.0** | none | ~4 h | **scaffolded** — burgers_sharp + poisson_peak × E0/E1/C1q/C3q/D3q |
+| 20_seed_hygiene | 10 | **0.15.0** | prior Schrödinger C1q/C3q 2000–04 if available | ~2–2.5 h | **scaffolded** — Schrödinger rescue → 10 seeds; archives direction-adaptive 1.05 rule |
 
-The current upload set is `kaggle/dreis-lab-code.zip` (0.14.0) and `kaggle/dreis-lab-data.zip`. The prior-results zip
-(`results_prior_nb14b.zip`) is **not in git**; notebooks 15–16 were made runnable without it (15 runs C3q;
-16 still answers HW3). After each run, download the output zip into `results/`. Locally, merge with
+The current upload set should be rebuilt after code changes: `./scripts/make_bundles.sh` →
+`kaggle/dreis-lab-code.zip` (**0.15.0+**) and `kaggle/dreis-lab-data.zip` (includes `burgers_sharp.npz` when present).
+The prior-results zip (`results_prior_nb14b.zip`) is **not in git**; notebooks 15–16 were made runnable without it (15 runs C3q;
+16 still answers HW3). Notebooks 18–19 need no prior results; notebook 20 benefits from attaching prior Schrödinger
+C1q/C3q seeds 2000–2004 for the pooled S1 verdict. After each run, download the output zip into `results/`. Locally, merge with
 `python scripts/merge_into_v2_all.py results/nb15_kaggle/results/v2 results/nb16_kaggle/results/v2` (or any path
 that contains `exp/setting/seed*/final.json`), copying only runs whose `final.json` is not already in
 `results/v2_all`. Never print Kaggle tokens or commit them.
+
+### Launch order for notebooks 18–20
+
+1. `./scripts/make_bundles.sh` and upload new versions of **dreis-lab-code** (0.15.0) and **dreis-lab-data**.
+2. Import `notebooks/18_better_settings.ipynb` → GPU T4 ×2 → Save & Run All (~3 h). Paste REPORT; download `results_nb18.zip`.
+3. Import `notebooks/19_sharp_localised.ipynb` → same (~4 h). Optional: wait for nb18 if you want to adopt confirmed
+   training settings later; nb19 uses registered defaults by design.
+4. Import `notebooks/20_seed_hygiene.ipynb` → attach prior Schrödinger runs if available (~2.5 h).
+5. Merge outputs: `python scripts/merge_into_v2_all.py results/<nb>_kaggle/results/v2`
 
 **Word reports:** `report_build/compute.py` needs the full historical `results/v2_all` (~494 runs) plus `results/P3*`.
 With only the nb15/nb16 merge on a fresh clone, keep the committed `report_build/metrics.json` and existing `.docx`

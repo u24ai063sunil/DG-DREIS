@@ -1019,3 +1019,190 @@ print('=== REPORT END ===')
 open(os.path.join(WORK, 'nb17c_report.txt'), 'w').write(t)
 export_results(RES, os.path.join(WORK, 'results_nb17c.zip'))'''),
 ])
+
+
+write("18_better_settings.ipynb", [
+    md("""# 18 — Confirm better training settings on fresh seeds (2015–2019)
+
+Notebook 15 found batch 4096, β_E 0.95 and β_p 0.8 each >10% better on 4/5 of seeds **2010–2014**, where the
+default C3q had two bad seeds. This notebook re-checks those three variants on **never-used seeds 2015–2019**, then
+builds C1q+/C3q+/D3q+ from **only** the settings that pass rule A1, and checks whether the coarse-start rescue and
+direction-adaptive non-inferiority still hold.
+
+| part | runs | meaning |
+|---|---|---|
+| 1 | C3q, H_B4096, H_bE0.95, H_bp0.8 × 5 seeds | is each setting really better? (20 runs) |
+| 2 | C1q+, C3q+, D3q+ × 5 seeds | rescue / direction under confirmed settings only (15 runs) |
+
+κ=2 is **not** re-tested (treated as noise). 35 runs, ~3 h on GPU T4 ×2. Rules A1–A4 are printed **before** any run.
+
+**Inputs:** dreis-lab-code (**version 0.15.0+**), dreis-lab-data. Optional: dreis-prior-results (not required).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import better_settings_rules
+print('=== REPORT START ===')
+print(better_settings_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Part 1 — setting confirmation"),
+    code(r'''from dreis_lab.experiments import NB18_CANDIDATES
+from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+S5 = [2015, 2016, 2017, 2018, 2019]
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    part1 = plan(['C3q', 'H_B4096'], ['burgers'], [2015], **OVR)
+else:
+    part1 = plan(['C3q'] + list(NB18_CANDIDATES), ['burgers'], S5, **OVR)
+t0 = time.time()
+run_cfgs(part1, workers_per_device=1 if QUICK else 2)
+print(f'part 1 finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Decide confirmed settings (A1) and register C1q+/C3q+/D3q+"),
+    code(r'''from dreis_lab.analysis import load_runs, decide_confirmed
+from dreis_lab.experiments import register_improved
+runs = load_runs(RES)
+confirmed = decide_confirmed(runs, seeds=S5 if not QUICK else [2015])
+print('A1 confirmed:', confirmed or '(none)')
+plus_ids = register_improved(confirmed)
+print('registered', plus_ids, 'with overrides from', confirmed)'''),
+    md("## Part 2 — rescue check under improved settings"),
+    code(r'''if QUICK:
+    part2 = plan(['C1q+', 'C3q+'], ['burgers'], [2015], **OVR)
+else:
+    part2 = plan(['C1q+', 'C3q+', 'D3q+'], ['burgers'], S5, **OVR)
+t0 = time.time()
+run_cfgs(part2, workers_per_device=1 if QUICK else 2)
+print(f'part 2 finished in {(time.time() - t0) / 60:.1f} min')
+cfgs = part1 + part2'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import better_settings_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 18 (new runs)', end=False)
+t = better_settings_report(runs, seeds=S5 if not QUICK else [2015], confirmed=confirmed)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb18_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb18.zip'))'''),
+])
+
+
+write("19_sharp_localised.ipynb", [
+    md("""# 19 — Sharp / localised PDEs (sharper Burgers + 2D Poisson peak)
+
+Tests whether the method helps **more** where difficulty is sharper or more concentrated.
+
+| PDE | why | reference |
+|---|---|---|
+| **burgers_sharp** (ν/4 = 0.0025/π) | same shock, 4× thinner; favours x-only / direction-adaptive | Cole–Hopf (Gauss–Hermite) |
+| **poisson_peak** (−Δu = f, u=exp(−r²/ε), ε=0.005) on [−1,1]² | localised in *both* spatial axes; prefer direction-adaptive so children stay binary when one axis dominates | exact by construction |
+
+| run | per PDE × 5 seeds (2000–2004) |
+|---|---|
+| E0 uniform | 5 |
+| E1 fixed 25×25 | 5 |
+| C1q fixed 6×6 | 5 |
+| C3q ours from 6×6 | 5 |
+| D3q direction-adaptive | 5 |
+
+50 runs (~4 h on T4 ×2). Burgers 40k steps; Poisson 20k. **CPU check** of E1 on Sharp Burgers (5k steps) runs first.
+Rules B1–B5 are printed before any GPU run. Poisson 25×25 is our choice (paper has no grid).
+
+**Inputs:** dreis-lab-code (**version 0.15.0+**), dreis-lab-data.
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import sharp_pde_rules
+print('=== REPORT START ===')
+print(sharp_pde_rules())
+print('--- end of frozen rules ---')'''),
+    md("## CPU check — Sharp Burgers E1 for 5k steps (PINN must train)"),
+    code(r'''from dreis_lab.experiments import get_config
+from dreis_lab.trainer import train
+os.environ.setdefault('DREIS_REF_CACHE', os.path.join(WORK, 'ref_cache'))
+chk = get_config('E1', 'burgers_sharp', 2000, data_dir=DATA,
+                 out_dir=os.path.join(WORK, 'results', 'cpu_check'),
+                 iterations=5000 if not QUICK else 60, device='cpu',
+                 eval_every=1000 if not QUICK else 30, ckpt_every=5000, snapshot_every=5000,
+                 batch_size=512 if not QUICK else 128, n_pool=40_000 if QUICK else 131_072)
+res = train(chk)
+print('CPU check L2RE', res['final']['l2re'], 'finite?', __import__('math').isfinite(res['final']['l2re']))
+assert __import__('math').isfinite(res['final']['l2re']), 'Sharp Burgers E1 failed to produce a finite L2RE' '''),
+    md("## GPU runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+S5 = [2000, 2001, 2002, 2003, 2004]
+IDS = ['E0', 'E1', 'C1q', 'C3q', 'D3q']
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['E1', 'C3q'], ['burgers_sharp', 'poisson_peak'], [2000], **OVR)
+else:
+    cfgs = plan(IDS, ['burgers_sharp', 'poisson_peak'], S5, **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, sharp_pde_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 19 (new runs)', end=False)
+t = sharp_pde_report(runs, seeds=S5 if not QUICK else [2000])
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb19_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb19.zip'))'''),
+])
+
+
+write("20_seed_hygiene.ipynb", [
+    md("""# 20 — Seed hygiene (Schrödinger rescue → 10 seeds; archived direction-adaptive rules)
+
+**Phase C.** Extends the load-bearing Schrödinger coarse-start comparison (C3q vs C1q) from 5 seeds to **10**, and
+archives the direction-adaptive confirmation thresholds so they cannot be silently moved.
+
+| runs | PDE | seeds | notes |
+|---|---|---|---|
+| C1q, C3q | Schrödinger | **2005–2009** (new) | pooled with existing 2000–2004 → 10 seeds |
+| (reused) | Schrödinger | 2000–2004 | attach dreis-prior-results if available |
+
+Rules S1–S2 and the archived direction-adaptive C1–C3 text are printed **before** any run. The historical
+direction-adaptive confirmation miss (~1.045 vs 1.05) stays a miss; any new primary metric must be registered
+separately (see `docs/RULE_REGISTRY.md`).
+
+~10 new runs, ~2–2.5 h on GPU T4 ×2 (60k steps each).
+
+**Inputs:** dreis-lab-code (**version 0.15.0+**), dreis-lab-data, optional dreis-prior-results with prior Schrödinger
+C1q/C3q seeds 2000–2004.
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed / archived before any run)"),
+    code(r'''from dreis_lab.analysis import seed_hygiene_rules
+print('=== REPORT START ===')
+print(seed_hygiene_rules())
+print('--- end of frozen / archived rules; training starts next ---')'''),
+    md("## Runs — Schrödinger C1q/C3q on fresh seeds 2005–2009"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+F5 = [2005, 2006, 2007, 2008, 2009]
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['C1q', 'C3q'], ['schrodinger'], [2005], **OVR)
+else:
+    cfgs = plan(['C1q', 'C3q'], ['schrodinger'], F5, **OVR)
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, seed_hygiene_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 20 (new runs)', end=False)
+t = seed_hygiene_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb20_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb20.zip'))'''),
+])

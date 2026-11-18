@@ -129,7 +129,7 @@ The importance-weighted residual loss evaluated during each Adam step is:
 \end{equation}
 In the PyTorch implementation, this is evaluated directly as \texttt{loss\_pde = (torch.tensor(w) * r2).mean()}. Because $w_j$ is mean-normalized, the batch mean operation \texttt{.mean()} divides by $B$, exactly canceling the factor of $B$ in the denominator of $w_j$. This yields the self-normalized importance sampling (SNIS) estimator with zero duplicate batch division.
 
-The regularization parameter $\varepsilon$ (default $10^{-10}$) avoids division by zero for unprobed candidates. In the limit $\varepsilon \to 0$ and when $\tau = 1$, the estimator reduces to canonical SNIS, which is asymptotically unbiased and strongly consistent for the uniform pool expectation as $B \to \infty$. For practical candidate pool sizes ($N_{\text{pool}} = 131{,}072$), the regularized inverse probability introduces negligible bias ($\sim 10^{-10}$). When $\tau < 1$, the weighting acts as a variance-reducing, focus-preserving optimization heuristic rather than an exact expectation estimator, deliberately maintaining higher sample density in stiff shock regions to accelerate gradient-based convergence.
+The regularization parameter $\varepsilon$ (default $10^{-10}$) avoids division by zero for unprobed candidates. In the limit $\varepsilon \to 0$ and when $\tau = 1$, the estimator reduces to canonical SNIS, which is asymptotically unbiased and strongly consistent for the uniform pool expectation as $B \to \infty$. We treat $\varepsilon$ as a numerical stabilizer only; we do not claim a $10^{-10}$ bias bound from $\varepsilon$ alone without a bound on $\min_j q_j$. When $\tau < 1$, the weighting acts as a variance-reducing, focus-preserving optimization heuristic rather than an exact expectation estimator, deliberately maintaining higher sample density in stiff shock regions to accelerate gradient-based convergence.
 
 \subsection{Exact Reduction to Base DREIS on Uniform Grids}
 \begin{theorem}[Exact Reduction]
@@ -449,6 +449,12 @@ Fixed $100\times 100$ (F1) & 10000 & $10000.0$ & $4.42\times 10^{-3} \pm 2.15\ti
 \end{tabular}
 }
 \vspace{1ex}
+\noindent\textbf{Pooled geometric mean (10 seeds, C3q vs.\ tuned E1).} Let $\text{GM}_1=1.19067$ and $\text{GM}_2=0.82368$ denote the paired geometric-mean ratios of the two 5-seed cohorts. The pooled statistic over all 10 seeds is
+\begin{equation}
+\text{GM}_{10}=\sqrt{\text{GM}_1\cdot\text{GM}_2}=\sqrt{1.19067\times 0.82368}\approx 0.9903,
+\end{equation}
+\noindent\textbf{not} the raw product $\text{GM}_1\cdot\text{GM}_2\approx 0.9807$, which would incorrectly square the paired ratio rather than average it in log-space ($6/10$ wins; $95\%$ CI $[0.731, 1.342]$).
+
 \raggedright\footnotesize\textit{Forensic Resolution of 0.990 vs. 0.929 Discrepancy:} An earlier manuscript working draft presented rounded mock per-seed figures that matched arithmetic sample means ($4.14\times 10^{-3}$ and $3.87\times 10^{-3}$) but contained an artificial variance structure yielding an erroneous paired ratio ($0.929$, $2/10$ wins for C3q), previously misattributed to ``rounding sensitivity.'' In reality, as recorded in \texttt{report\_build/metrics.json} and documented in \texttt{docs/KAGGLE.md}, the 10-seed Burgers grid sensitivity study was executed in two pre-registered 5-seed cohorts: Cohort 1 (seeds 2000--2004, Notebook 07/09) where DG-DREIS achieved a paired GM ratio of $\text{GM}_1 = 1.19067\times$ ($4/5$ wins vs. E1; $1.78\times$ vs. C1q, $5/5$ wins), and Cohort 2 (seeds 2005--2009, Notebook 08/10) where DG-DREIS achieved $\text{GM}_2 = 0.82368\times$ ($2/5$ wins vs. E1). Pooled across both 5-seed cohorts, the exact geometric mean of paired ratios across all 10 seeds evaluates to the geometric mean of the two cohort statistics: $\text{GM}_{10} = (\text{GM}_1 \times \text{GM}_2)^{1/2} = \sqrt{1.19067 \times 0.82368} = \sqrt{0.98074} = \mathbf{0.9903}$ ($6/10$ wins, $95\%$ CI $[0.731, 1.342]$). Note that pooling two equal cohorts requires taking the square root of their product; evaluating the raw product $\text{GM}_1 \times \text{GM}_2 \approx 0.9807$ squares the paired ratio rather than averaging it in log-space. The unverified mock individual seed table has been completely replaced with the authoritative cohort statistics above.
 \end{table*}
 
@@ -479,7 +485,7 @@ Fresh Confirmation (nb13) & s2010--s2014 (5s) & $\mathbf{1.099\times}$ ($95\%$ C
 \end{tabular}
 }
 \vspace{1ex}
-\raggedright\footnotesize\textit{Note on Directional Refinement:} Direction-adaptive splitting demonstrates a consistent $\approx 8\% - 10\%$ accuracy gain on Burgers' axis-aligned shock across all 15 seeds while cutting added cell count by approximately half. On isotropic or dispersive problems (Schr{\"o}dinger, KdV), the mechanism evaluates as neutral ($1.002\times$, $3/5$ wins), remaining an optional configuration rather than an algorithm default.
+\raggedright\footnotesize\textit{Note on Directional Refinement:} Direction-adaptive splitting wins on all 15 paired Burgers seeds, but pooled geometric-mean gains ($1.095\times$ tuned grid; $1.079\times$ coarse start) are \textbf{below} the manuscript's pre-registered $1.10\times$ ``better'' threshold and are \textbf{not} classified as confirmed improvements. Mean leaf counts are cohort-specific ($178.1$ vs.\ $335.1$ on seeds 2000--2009; $176.5$ vs.\ $343.8$ pooled over 15 seeds) and describe partition size only, not demonstrated wall-clock savings. On isotropic or dispersive problems (Schr{\"o}dinger, KdV), the mechanism is neutral ($1.002\times$, $3/5$ wins), remaining an optional configuration rather than an algorithm default.
 \end{table*}
 
 \section{Automated Software Testing Suite}

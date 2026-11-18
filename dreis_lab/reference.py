@@ -1,16 +1,48 @@
 """Reference solvers for the benchmarks without public data (complete_solution.docx Sec. 8)."""
 from __future__ import annotations
 
+import math
 import os
 
 import numpy as np
 import scipy.sparse as sp
 from scipy.integrate import solve_ivp
+from scipy.special import roots_hermite
 
 from .pdes import VCMS_PARAMS, vcms_a, vcms_s, vcms_u0
 
 X_EVAL = np.linspace(0.0, 1.0, 256)
 T_EVAL = np.linspace(0.0, 1.0, 201)
+
+
+def solve_burgers_cole_hopf(nu: float, x_eval=None, t_eval=None, n_quad: int = 80):
+    """Cole–Hopf exact solution for Burgers with u0 = −sin(πx) on [−1, 1], Dirichlet u(±1)=0.
+
+    φ_t = ν φ_xx, u = −2ν (∂_x log φ). Heat-kernel convolution evaluated by Gauss–Hermite
+    quadrature (change of variables ξ = (x−y)/√(4νt)). At t=0 returns u0.
+    """
+    if x_eval is None:
+        x_eval = np.linspace(-1.0, 1.0, 256)
+    if t_eval is None:
+        t_eval = np.linspace(0.0, 1.0, 101)
+    x_eval = np.asarray(x_eval, dtype=np.float64)
+    t_eval = np.asarray(t_eval, dtype=np.float64)
+    xi, w = roots_hermite(n_quad)
+    # ψ0(y) ∝ exp(−cos(πy)/(2νπ)); u = −2ν ∂x log φ with φ = heat-kernel * ψ0
+    # Gauss–Hermite: φ ∝ Σ w_i ψ0(x − s ξ_i), s = √(4νt)  ⇒  u = − ⟨sin(πy)⟩_wψ
+    inv_2nu_pi = 1.0 / (2.0 * nu * math.pi)
+    U = np.zeros((len(x_eval), len(t_eval)), dtype=np.float64)
+    U[:, 0] = -np.sin(math.pi * x_eval)
+    for j, t in enumerate(t_eval):
+        if t <= 0.0:
+            continue
+        s = math.sqrt(4.0 * nu * t)
+        for i, x in enumerate(x_eval):
+            y = x - s * xi
+            g = np.exp(-np.cos(math.pi * y) * inv_2nu_pi)
+            phi = np.dot(w, g)
+            U[i, j] = -np.dot(w, g * np.sin(math.pi * y)) / max(phi, 1e-300)
+    return x_eval, t_eval, U
 
 
 def solve_vcms(regime: str, n_nodes: int = 4001, x_eval=X_EVAL, t_eval=T_EVAL):

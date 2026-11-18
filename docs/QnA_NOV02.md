@@ -1,5 +1,7 @@
 # Answers to the professor's questions of 2 November 2026
 
+*Update (18 Nov 2026): for the six-critique response strategy (reframe vs experiment), see [`CRITIQUE_RESPONSE_NOV18.md`](CRITIQUE_RESPONSE_NOV18.md) and process hygiene in [`RULE_REGISTRY.md`](RULE_REGISTRY.md). Prefer “rules fixed in notebook REPORT before run” over “publicly pre-registered” unless archived.*
+
 *Update: the Q2 and Q4 proposals are implemented (code 0.13.0) and are tested by notebook 17 (`notebooks/17_refinement_rules.ipynb`, rules H1, H2 and P1 fixed before running). The Q2 gate compares the 4 strips along each axis rather than two halves. An offline check on the trained models showed that a halves test would wrongly treat a cell with a peak in its middle as uniform: it would have blocked 52% of the hot Schrödinger cells, against 27% for the strip test and 0% on Burgers.*
 
 The evidence comes from our 570 runs in `results/v2_all`. Three analyses are new, computed from the saved grid snapshots:
