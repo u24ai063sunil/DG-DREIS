@@ -72,13 +72,36 @@ def test_cole_hopf_matches_ic_and_standard_mat():
     m = scipy.io.loadmat(os.path.join(DATA, "burgers_shock.mat"))
     xref, tref, Uref = m["x"].ravel(), m["t"].ravel(), m["usol"]
     _, _, Ugh = solve_burgers_cole_hopf(0.01 / math.pi, x_eval=xref, t_eval=tref, n_quad=96)
-    rel = np.linalg.norm(Ugh - Uref) / np.linalg.norm(Uref)
-    assert rel < 0.05, rel
+    assert np.abs(Ugh - Uref).max() < 1e-8                      # exact solution: agrees with the tabulated data
+
+
+def _cole_hopf_brute(nu, x, t, n=400_001):
+    """Independent check: direct trapezoid over a window covering the full range of the integrand."""
+    a = 4 * nu * t
+    W = math.sqrt(a * (1 / (nu * math.pi) + 60))
+    y = np.linspace(x - W, x + W, n)
+    lg = -(x - y) ** 2 / a - np.cos(math.pi * y) / (2 * nu * math.pi)
+    w = np.exp(lg - lg.max())
+    return -(w * np.sin(math.pi * y)).sum() / w.sum()
+
+
+def test_cole_hopf_sharp_matches_brute_force_and_stored_reference():
+    # Gauss-Hermite quadrature (the first version) was off by up to 0.02 here, near the shock at t ~ 0.7
+    nu = 0.0025 / math.pi
+    xs, ts = np.array([-0.4, -0.02, -0.004, 0.0, 0.006, 0.03, 0.5]), np.array([0.5, 0.7, 0.8, 1.0])
+    _, _, U = solve_burgers_cole_hopf(nu, xs, ts)
+    for i, x in enumerate(xs):
+        for j, t in enumerate(ts):
+            assert abs(U[i, j] - _cole_hopf_brute(nu, x, t)) < 1e-9, (x, t)
+    z = np.load(os.path.join(DATA, "burgers_sharp.npz"))         # the stored reference is for BurgersSharp.nu
+    ii, jj = [0, 60, 127, 128, 140, 255], [0, 50, 70, 100]
+    _, _, V = solve_burgers_cole_hopf(BurgersSharp.nu, z["x"][ii], z["t"][jj])
+    np.testing.assert_allclose(z["u"][np.ix_(ii, jj)], V, atol=1e-10)
 
 
 def test_burgers_sharp_nu_and_residual():
     p = BurgersSharp()
-    assert p.nu == pytest.approx(Burgers().nu / 4)
+    assert p.nu == pytest.approx(Burgers().nu / 2)
     g = torch.Generator().manual_seed(0)
     x = p.lo[0] + (p.hi[0] - p.lo[0]) * torch.rand(32, generator=g, dtype=torch.float64)
     t = p.lo[1] + (p.hi[1] - p.lo[1]) * torch.rand(32, generator=g, dtype=torch.float64)

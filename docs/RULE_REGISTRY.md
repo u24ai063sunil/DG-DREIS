@@ -59,7 +59,7 @@ default statistics (“better” historically: ratio > 1.10 with ≥ 4/5, 8/10, 
 | `16` | Cross-hardware check |
 | `17`, `17b`, `17c` | Heterogeneity gate, churn fix, gradient-norm energy |
 | **18** | Confirm BETTER settings on fresh seeds; rescue under improved training |
-| **19** | Sharp Burgers (ν/4) + 2D Poisson peak |
+| **19** | Sharp Burgers (ν/2; amended from ν/4) + 2D Poisson peak |
 | **20** | Seed hygiene: Schrödinger rescue → 10 seeds; archived direction-adaptive rules |
 
 Canonical rule text is also embedded in `dreis_lab/analysis.py`
@@ -92,6 +92,12 @@ Implementation: `register_improved(confirmed)` in `dreis_lab/experiments.py`.
 ## Notebook 19 — sharp / localised PDEs (frozen 2026-11-18)
 
 **PDEs:** Sharp Burgers (ν/4 = 0.0025/π); 2D Poisson peak (−Δu = f, u = exp(−r²/ε), ε = 0.005).
+
+**Amendment 2026-11-19, before any notebook-19 run:** Sharp Burgers uses **ν/2 = 0.005/π**. Reason: a CPU pilot
+(E1 and C3q, seed 2000, 10k steps) showed the PINN does not train at ν/4 under our protocol (L2RE 0.41 and 0.40, initial
+condition not fitted); at ν/2, E1 reached 0.061 and was still falling. The pilot checked trainability only (no
+method comparison). Rules B1–B5 and the seeds are unchanged; B3 still compares with standard Burgers' 1.63×. The
+ν/4 reference was also inaccurate (Gauss–Hermite quadrature, 0.39% L2) and has been replaced (code 0.15.1).
 **Seeds:** 2000–2004. **Runs per PDE:** E0, E1 (25×25), C1q (6×6), C3q, D3q (5 seeds each).
 **2D narrative:** prefer direction-adaptive (D3q) so children stay binary when one axis dominates;
 isotropic peak may still yield 2×2 (then D3q ≈ C3q).

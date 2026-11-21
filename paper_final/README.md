@@ -9,7 +9,7 @@ The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` an
 
 ## Before submitting
 * **Authors:** replace the placeholder block in `main.tex` (marked `% TODO`) with the real names, affiliations and emails.
-* **Page count:** the 25 Oct version compiled to 7 pages on Overleaf. The 10 Nov update adds Section VI-E (heterogeneity gate, learning-progress and gradient-norm energies; ≈ 490 words and Table `tab:refine`), compiled on Overleaf (10 Nov) to 7 pages.
+* **Page count:** the 25 Oct version compiled to 7 pages on Overleaf. The 19 Nov update (professor's review) adds about 480 words and Fig. `fig:rescue`; expect 7.7–8 pages. The 10 Nov update added Section VI-E (heterogeneity gate, learning-progress and gradient-norm energies; ≈ 490 words and Table `tab:refine`), compiled on Overleaf (10 Nov) to 7 pages.
   It could not be compiled locally, so check the count on Overleaf.
   * The last page is balanced with `\IEEEtriggeratref{14}` (reference 14 starts the second column). Adjust the number if the references move.
   * If it exceeds 8 pages, drop Table `tab:sens` first (its key numbers are already in the text), then `fig:inverse`.
@@ -21,6 +21,7 @@ The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` an
 ## Where the numbers come from
 * `scripts/paper_stats.py` computes every ratio, 95% confidence interval (t-interval on log-ratios across paired
   seeds) and sign test from `results/v2_all` (620 runs). Its output is `scripts/paper_stats.json`.
+* `scripts/make_fig_rescue.py` draws Fig. `fig:rescue` (rescue vs grid sensitivity, six PDEs) and prints its numbers.
 * `scripts/make_figures.py` regenerates all five figures from the same runs.
 * Both are run from the project root with `.venv/bin/python paper_final/scripts/<name>.py` and need the local
   `results/v2_all` archive, which is not in git.

@@ -207,9 +207,13 @@ class VCMS(PDE):
 
 
 class BurgersSharp(Burgers):
-    """Same Burgers setup with viscosity ν/4 = 0.0025/π (notebook 19: sharper shock)."""
+    """Same Burgers setup with viscosity ν/2 = 0.005/π (notebook 19: sharper shock, 2× thinner).
+
+    ν/4 was the first choice, but a CPU pilot (19 Nov, seed 2000, 10k steps) showed that the PINN does not train at
+    ν/4 under our protocol with either fixed DREIS (L2RE 0.41) or DG-DREIS (0.40), so no sampler comparison is
+    possible there. At ν/2 fixed DREIS reached 0.061 at 10k steps and was still falling."""
     name = "burgers_sharp"
-    nu = 0.0025 / math.pi
+    nu = 0.005 / math.pi
 
     def reference(self, data_dir):
         path = os.path.join(data_dir, "burgers_sharp.npz")

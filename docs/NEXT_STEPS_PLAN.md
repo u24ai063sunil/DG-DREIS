@@ -112,7 +112,7 @@ paper gives no grid, so 25×25 is our choice; this is stated.
 * B5 uncertain: the first chance for ours to beat the paper's grid outright, because 25×25 may now be too coarse.
 
 **Risks:**
-* At ν/4 the PINN itself may fail to train on every method (the shock is very thin). A short CPU check of E1 for 5k
+* At ν/4 the PINN itself may fail to train on every method (the shock is very thin). **Confirmed by the 19 Nov CPU pilot; notebook 19 now uses ν/2 (see `RULE_REGISTRY.md`).** A short CPU check of E1 for 5k
   steps comes before the GPU run.
 * The Poisson class changes the IC/BC interface. All 85 existing tests must still pass, and the forward runs must stay
   bit-identical.

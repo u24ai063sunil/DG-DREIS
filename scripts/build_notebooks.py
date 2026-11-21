@@ -1036,7 +1036,7 @@ direction-adaptive non-inferiority still hold.
 
 κ=2 is **not** re-tested (treated as noise). 35 runs, ~3 h on GPU T4 ×2. Rules A1–A4 are printed **before** any run.
 
-**Inputs:** dreis-lab-code (**version 0.15.0+**), dreis-lab-data. Optional: dreis-prior-results (not required).
+**Inputs:** dreis-lab-code (**version 0.15.1+**), dreis-lab-data. Optional: dreis-prior-results (not required).
 """ + NB13_COMMON),
     code(SETUP),
     code(RESTORE),
@@ -1095,7 +1095,7 @@ Tests whether the method helps **more** where difficulty is sharper or more conc
 
 | PDE | why | reference |
 |---|---|---|
-| **burgers_sharp** (ν/4 = 0.0025/π) | same shock, 4× thinner; favours x-only / direction-adaptive | Cole–Hopf (Gauss–Hermite) |
+| **burgers_sharp** (ν/2 = 0.005/π) | same shock, 2× thinner; favours x-only / direction-adaptive | exact Cole–Hopf (log-space quadrature; matches the public Burgers data to 4e-11) |
 | **poisson_peak** (−Δu = f, u=exp(−r²/ε), ε=0.005) on [−1,1]² | localised in *both* spatial axes; prefer direction-adaptive so children stay binary when one axis dominates | exact by construction |
 
 | run | per PDE × 5 seeds (2000–2004) |
@@ -1106,10 +1106,14 @@ Tests whether the method helps **more** where difficulty is sharper or more conc
 | C3q ours from 6×6 | 5 |
 | D3q direction-adaptive | 5 |
 
-50 runs (~4 h on T4 ×2). Burgers 40k steps; Poisson 20k. **CPU check** of E1 on Sharp Burgers (5k steps) runs first.
+50 runs (~4 h on T4 ×2). Burgers 40k steps; Poisson 20k.
+
+**Change made before any run (19 Nov):** the viscosity is ν/2, not ν/4. A CPU pilot (seed 2000, 10k steps) showed the
+PINN does not train at ν/4 with either fixed DREIS (L2RE 0.41) or ours (0.40); at ν/2 fixed DREIS reached 0.061 and was
+still falling. The 2-D Poisson pilot trained normally (0.057 at 10k). The rules B1–B5 are unchanged.
 Rules B1–B5 are printed before any GPU run. Poisson 25×25 is our choice (paper has no grid).
 
-**Inputs:** dreis-lab-code (**version 0.15.0+**), dreis-lab-data.
+**Inputs:** dreis-lab-code (**version 0.15.1+**), dreis-lab-data.
 """ + NB13_COMMON),
     code(SETUP),
     code(RESTORE),
@@ -1173,7 +1177,7 @@ separately (see `docs/RULE_REGISTRY.md`).
 
 ~10 new runs, ~2–2.5 h on GPU T4 ×2 (60k steps each).
 
-**Inputs:** dreis-lab-code (**version 0.15.0+**), dreis-lab-data, optional dreis-prior-results with prior Schrödinger
+**Inputs:** dreis-lab-code (**version 0.15.1+**), dreis-lab-data, optional dreis-prior-results with prior Schrödinger
 C1q/C3q seeds 2000–2004.
 """ + NB13_COMMON),
     code(SETUP),

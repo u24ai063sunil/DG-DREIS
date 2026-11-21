@@ -7,7 +7,6 @@ import os
 import numpy as np
 import scipy.sparse as sp
 from scipy.integrate import solve_ivp
-from scipy.special import roots_hermite
 
 from .pdes import VCMS_PARAMS, vcms_a, vcms_s, vcms_u0
 
@@ -15,11 +14,15 @@ X_EVAL = np.linspace(0.0, 1.0, 256)
 T_EVAL = np.linspace(0.0, 1.0, 201)
 
 
-def solve_burgers_cole_hopf(nu: float, x_eval=None, t_eval=None, n_quad: int = 80):
-    """Cole–Hopf exact solution for Burgers with u0 = −sin(πx) on [−1, 1], Dirichlet u(±1)=0.
+def solve_burgers_cole_hopf(nu: float, x_eval=None, t_eval=None, n_quad: int | None = None, n_nodes: int = 20001):
+    """Cole–Hopf exact solution for Burgers with u0 = −sin(πx) on [−1, 1], u(±1) = 0 (by odd symmetry).
 
-    φ_t = ν φ_xx, u = −2ν (∂_x log φ). Heat-kernel convolution evaluated by Gauss–Hermite
-    quadrature (change of variables ξ = (x−y)/√(4νt)). At t=0 returns u0.
+    u(x, t) = −∫ sin(πy) K(x−y) ψ0(y) dy / ∫ K(x−y) ψ0(y) dy, with heat kernel K(d) = exp(−d²/(4νt)) and
+    ψ0(y) = exp(−cos(πy)/(2πν)). Evaluated by the trapezoid rule in log-space (log-sum-exp) on a window
+    x ± W wide enough that the kernel penalty at the edge exceeds the whole range of log ψ0 (1/(πν)) by 60.
+    Gauss–Hermite quadrature is not used: for small ν the integrand's maximum lies far outside the Hermite
+    nodes (at ν = 0.0025/π it gave errors up to 0.02 in u). Validated against the Raissi Burgers data
+    (ν = 0.01/π) to ~1e-11. `n_quad` is accepted for backward compatibility and ignored.
     """
     if x_eval is None:
         x_eval = np.linspace(-1.0, 1.0, 256)
@@ -27,21 +30,22 @@ def solve_burgers_cole_hopf(nu: float, x_eval=None, t_eval=None, n_quad: int = 8
         t_eval = np.linspace(0.0, 1.0, 101)
     x_eval = np.asarray(x_eval, dtype=np.float64)
     t_eval = np.asarray(t_eval, dtype=np.float64)
-    xi, w = roots_hermite(n_quad)
-    # ψ0(y) ∝ exp(−cos(πy)/(2νπ)); u = −2ν ∂x log φ with φ = heat-kernel * ψ0
-    # Gauss–Hermite: φ ∝ Σ w_i ψ0(x − s ξ_i), s = √(4νt)  ⇒  u = − ⟨sin(πy)⟩_wψ
-    inv_2nu_pi = 1.0 / (2.0 * nu * math.pi)
-    U = np.zeros((len(x_eval), len(t_eval)), dtype=np.float64)
-    U[:, 0] = -np.sin(math.pi * x_eval)
+    c = 1.0 / (2.0 * nu * math.pi)
+    grid = np.linspace(-1.0, 1.0, n_nodes)
+    U = np.empty((len(x_eval), len(t_eval)), dtype=np.float64)
+    chunk = max(1, 4_000_000 // n_nodes)
     for j, t in enumerate(t_eval):
         if t <= 0.0:
+            U[:, j] = -np.sin(math.pi * x_eval)
             continue
-        s = math.sqrt(4.0 * nu * t)
-        for i, x in enumerate(x_eval):
-            y = x - s * xi
-            g = np.exp(-np.cos(math.pi * y) * inv_2nu_pi)
-            phi = np.dot(w, g)
-            U[i, j] = -np.dot(w, g * np.sin(math.pi * y)) / max(phi, 1e-300)
+        a = 4.0 * nu * t
+        W = math.sqrt(a * (2.0 * c + 60.0))
+        for k in range(0, len(x_eval), chunk):
+            xs = x_eval[k:k + chunk, None]
+            y = xs + W * grid[None, :]
+            lg = -((xs - y) ** 2) / a - c * np.cos(math.pi * y)
+            w = np.exp(lg - lg.max(axis=1, keepdims=True))
+            U[k:k + chunk, j] = -(w * np.sin(math.pi * y)).sum(axis=1) / w.sum(axis=1)
     return x_eval, t_eval, U
 
 
