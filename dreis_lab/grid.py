@@ -10,14 +10,27 @@ import numpy as np
 import scipy.sparse as sp
 
 
+def grid_edges(a, b, n, shift=0.0):
+    """Cell edges of [a, b) for an n-cell grid. With 0 < shift < 1 the grid lines move by shift * (b - a) / n, so
+    the first cell has width (1 - shift) h and the last shift * h: n + 1 cells (notebook 21: shift = 0.5 gives
+    half-width cells at both ends). shift = 0 is the plain uniform grid (exactly as before)."""
+    if not shift:
+        return np.linspace(a, b, n + 1)
+    if not 0.0 < shift < 1.0:
+        raise ValueError(f"grid shift must be in [0, 1), got {shift}")
+    h = (b - a) / n
+    return np.concatenate([[a], a + (np.arange(n) + 1.0 - shift) * h, [b]])
+
+
 class Grid:
-    def __init__(self, lo, hi, nx, nt, pts, connectivity=4, adjacency="unweighted"):
+    def __init__(self, lo, hi, nx, nt, pts, connectivity=4, adjacency="unweighted", shift=(0.0, 0.0)):
         self.lo, self.hi = np.asarray(lo, float), np.asarray(hi, float)
         self.pts = np.asarray(pts, float)
         self.connectivity, self.adjacency_mode = connectivity, adjacency
         self.total_area = float(np.prod(self.hi - self.lo))
-        xs = np.linspace(self.lo[0], self.hi[0], nx + 1)
-        ts = np.linspace(self.lo[1], self.hi[1], nt + 1)
+        xs = grid_edges(self.lo[0], self.hi[0], nx, shift[0])
+        ts = grid_edges(self.lo[1], self.hi[1], nt, shift[1])
+        nx, nt = len(xs) - 1, len(ts) - 1
         I, J = np.meshgrid(np.arange(nx), np.arange(nt), indexing="ij")
         I, J = I.ravel(), J.ravel()
         self.x0, self.x1, self.t0, self.t1 = xs[I], xs[I + 1], ts[J], ts[J + 1]
@@ -25,8 +38,12 @@ class Grid:
         self.lx, self.lt = np.zeros(len(I), int), np.zeros(len(I), int)   # refinement level along x and along t
         self.splittable = np.ones(len(I), bool)
         self.parent_of = {}          # child rect (x0, x1, t0, t1) -> parent rect, recorded at every split
-        ix = np.clip(((self.pts[:, 0] - self.lo[0]) / (self.hi[0] - self.lo[0]) * nx).astype(int), 0, nx - 1)
-        it = np.clip(((self.pts[:, 1] - self.lo[1]) / (self.hi[1] - self.lo[1]) * nt).astype(int), 0, nt - 1)
+        if not any(shift):
+            ix = np.clip(((self.pts[:, 0] - self.lo[0]) / (self.hi[0] - self.lo[0]) * nx).astype(int), 0, nx - 1)
+            it = np.clip(((self.pts[:, 1] - self.lo[1]) / (self.hi[1] - self.lo[1]) * nt).astype(int), 0, nt - 1)
+        else:   # half-open cells [e_i, e_{i+1})
+            ix = np.clip(np.searchsorted(xs, self.pts[:, 0], side="right") - 1, 0, nx - 1)
+            it = np.clip(np.searchsorted(ts, self.pts[:, 1], side="right") - 1, 0, nt - 1)
         self.leaf_of = ix * nt + it
         self._rebuild()
 

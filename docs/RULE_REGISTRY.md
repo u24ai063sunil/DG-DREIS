@@ -112,6 +112,61 @@ isotropic peak may still yield 2×2 (then D3q ≈ C3q).
 
 **Predictions (freeze):** B1–B2 hold on both; B3 and B4 (Sharp Burgers) hold; Poisson mostly 2×2 so D3q ≈ C3q; B5 uncertain.
 
+**Outcome (run 21 Nov 2026, 50 runs, code 0.15.1, T4; verdicts re-computed locally from `final.json`, identical):**
+
+| ID | Sharp Burgers (ν/2) | 2-D Poisson peak |
+|----|---------------------|------------------|
+| B1 | E1 vs C1q **1.789 (4/5) → resolution matters** | 0.851 (2/5) → does **not** matter (coarse 6×6 is better) |
+| B2 | C3q vs C1q **1.865 (4/5) → rescue** (95% CI 1.03–3.38) | no-harm 1.005 (3/5) → **no harm** |
+| B3 | 1.865 > 1.63 → **bigger** (point estimate; CI includes 1.63) | n/a |
+| B4 | D3q vs C3q 1.029 (3/5) → **not confirmed** (prediction wrong) | 1.011 (3/5) → non-inferior |
+| B5 | C3q vs E1 1.042 (2/5), reported: equal to the paper grid with 404 vs 625 cells | 1.180 (4/5), reported (E1 is the worse grid here) |
+
+Predictions: B1 wrong on Poisson; B4 wrong on Sharp Burgers; the rest held.
+Not registered, observed: D3q matches C3q with 227 vs 404 cells on Sharp Burgers; on Poisson uniform sampling (E0)
+missed the peak on 2/5 seeds (L2RE 2.16, 1.00) while every regional sampler found it on 5/5.
+
+---
+
+## Notebook 21 — many starting grids on Burgers (frozen 2026-12-02; approved before any run)
+
+Professor's suggestion 3 (2 Dec): measure "no grid search needed" on grids beyond coarser/finer. Code 0.16.0.
+**Seeds:** 2000–2004 (standard grids already run on these seeds; the new grids are new configurations).
+**Grid family (8):** 6×6, 12×12, 25×25 (existing) + the same three shifted by half a cell in x and t (shock inside a
+cell on 6×6 / 12×12, on an edge on 25×25; fixed DREIS uses area weights there because of the half-width edge cells)
++ stretched 16×8 and 8×16. Fixed DREIS (`_1`) and ours (`_3`) on each; our caps/depths follow the nearest existing start.
+
+| ID | Rule (freeze before run) |
+|----|--------------------------|
+| GF1 | Fixed DREIS grid-sensitive: worst/best geo-mean over the 8 grids ≥ 1.30 |
+| GF2 | Ours more robust: fixed spread / ours spread ≥ 1.15 |
+| GF3 | Random grid (per seed, mean log error over the 8 grids): ours vs fixed > 1.10 with ≥ 4/5 |
+| GF4 | Worst grid (per seed): ours vs fixed > 1.20 with ≥ 4/5 |
+| GF5 | Grid search (held-out residual selection): a DREIS search first matches one run of ours at k ≥ 2; k reported |
+
+Reported without a rule: shift effect per size for both methods; fixed 16×8 vs 8×16; cells.
+**Predictions:** GF1–GF4 hold; GF5 k ≈ 3; shifting changes fixed DREIS at 6×6 by > 10% and ours by < 10%; fixed DREIS
+better on 16×8 than on 8×16.
+Implementation: `NB21_GRIDS` / `NB21_FAMILY` in `dreis_lab/experiments.py`, `grid_family_report` in `dreis_lab/analysis.py`.
+
+---
+
+## Notebook 22 — baselines beyond DREIS (frozen 2026-12-02; approved before any run)
+
+Professor's suggestion 4. Code 0.16.1. Seeds 2000–2004. PDEs: Burgers, Sharp Burgers (ν/2), Schrödinger.
+**New:** BQ = Hammersley points fixed for the whole run (2,048 = batch; Wu et al. 2023 §2.2.1); BR = RAD
+(p ∝ |r|/mean|r| + 1, 2,048 points redrawn every 2,000 steps from the pool; Wu et al. 2023 Eq. 2, their Burgers
+setting). Plain mean loss for both. **Existing:** E0, E1, C1q, C3q. h-adaptive collocation (Trynda et al. 2025) will be
+added as BH once its exact algorithm is read from the PDF (not available to automated download).
+
+| ID | Rule |
+|----|------|
+| BL1 | Ours vs fixed quasi-random points: C3q vs BQ > 1.10 with ≥ 4/5, on each PDE |
+| BL2 | Ours vs RAD non-inferior: C3q vs BR ≥ 1/1.10 on each PDE (ratio and wins reported either way) |
+
+Reported: every method vs uniform; fixed DREIS vs RAD; BQ vs E0.
+**Predictions:** BL1 holds on all three PDEs; BL2 uncertain (RAD also needs no grid; best sampler on Burgers in Wu et al.).
+
 ---
 
 ## Archived: direction-adaptive confirmation (do not move goalposts)
@@ -127,6 +182,8 @@ Printed again by notebook 20 before any seed-extension run.
 
 **Historical outcome:** C1 narrowly missed (~**1.045** vs 1.05) on the confirmation cohort.
 That stays a **MISS**. Do not re-label it as a win after the fact.
+C2 **passed** (D3 vs E3 1.098, 5/5 on 2010–2014; 1.095, 15/15 pooled): this is the "9.5% at equal cell count,
+confirmed on fresh seeds" in the paper. C3 failed (D3q vs E1 1.045, 8/15). Re-checked 22 Nov from `results/v2_all`.
 
 **If adding a new primary metric** (e.g. equal-error cell efficiency, wall-time-normalised
 accuracy): register it as a **new rule ID** with justification in this file **before** any
@@ -158,3 +215,9 @@ Examples already in the draft that stay **misses**:
 
 When a new primary metric is needed, register it **before** the run with justification;
 do not re-label old failed thresholds after the fact.
+
+**Notebook 20 outcome (run 22 Nov 2026; 10 new runs, Schrödinger C1q/C3q seeds 2005–2009, code 0.15.1, T4):**
+S1 pooled 2000–2009: C3q vs C1q **1.170 (10/10)**, 95% CI 1.152–1.187 → **HOLDS**.
+S2 fresh 2005–2009: **1.176 (5/5)**, CI 1.143–1.211 → **HOLDS** (replication).
+Verdicts re-computed locally from `final.json` (identical). The prior runs bundled in the zip are byte-identical to
+`results/v2_all`.

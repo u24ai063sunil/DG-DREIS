@@ -23,6 +23,9 @@ for e in ["C1q","C1","E4","F1","C3q","C3","E3","F3","F3m"]: C.append(pair(e,"E1"
 for e in ["C1q","C1","E4","C3q","C3","E3","F3","F3m"]: C.append(pair(e,"E1",S))
 for e in ["A_lit","A_cnt","A_adj","A_P1","A_warm0","A_D2","A_th1.5","A_th3","A_KG100","A_KG2000","A_skm","A_b2x","A_b2t","A_b9","C1q"]: C.append(pair(e,"C3q",B,range(2010,2015)))
 C += [pair("D3","E3",B), pair("D3","E3",B,range(2010,2015)), pair("D3q","C3q",B), pair("D3q","C3q",B,range(2010,2015)), pair("D3q","C1q",B), pair("D3q","C3q",S), pair("D3","E3",S), pair("D3q","E1",B)]
+C += [pair("C3q","C1q",S,range(2005,2010))]  # notebook 20: fresh Schrodinger block
+for s19 in ("burgers_sharp", "poisson_peak"):  # notebook 19
+    C += [pair("E1","C1q",s19), pair("C3q","C1q",s19), pair("D3q","C3q",s19), pair("C3q","E1",s19), pair("E1","E0",s19), pair("C3q","E0",s19)]
 C += [pair("F3m","F3",B), pair("F3m","F3",S), pair("D3m","F3m",B)]
 for m in ["l2re","param_err"]:
     C += [pair("I1","I0",B,metric=m), pair("I3q","I1q",B,metric=m), pair("I3q","I1",B,metric=m), pair("ID3q","I3q",B,metric=m),

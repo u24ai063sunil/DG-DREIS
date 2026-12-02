@@ -1173,3 +1173,150 @@ def seed_hygiene_report(runs, old=range(2000, 2005), fresh=range(2005, 2010)):
     v.append("Direction-adaptive archive: C1 threshold remains 1.05; the historical ~1.045 confirmation miss stays a miss. "
              "Any new primary metric must be registered separately before a re-run.")
     return "\n".join(out + v)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Notebook 21: many starting grids (professor's suggestion 3, 2 Dec 2026)
+GRID_FAMILY_RULES = """# Notebook 21 rules (fixed before any run; Burgers, seeds 2000–2004; ratio > 1 = ours better)
+Grid family (8 grids): 6x6, 12x12, 25x25 (existing runs) + shifted 6x6, 12x12, 25x25 (grid lines moved by half a cell
+in x and t) + stretched 16x8, 8x16. Each grid: fixed DREIS and ours (DG-DREIS) on the same seeds.
+"Spread" = worst / best geometric-mean error over the 8 grids.
+
+GF1 fixed DREIS is grid-sensitive: its spread >= 1.30.
+GF2 ours is more robust: fixed spread / ours spread >= 1.15.
+GF3 grid chosen at random (= a DREIS search of one run): per seed, mean log error over the 8 grids;
+    ours vs fixed > 1.10 with >= 4/5 wins.
+GF4 worst grid: per seed, the worst of the 8 grids; ours vs fixed > 1.20 with >= 4/5 wins.
+GF5 cost of a grid search (confirms the post hoc nb 10 reanalysis on new grids): a DREIS user tries k of the 8 grids
+    and keeps the lowest held-out residual; one run of ours (random start, same selection) is matched only at k >= 2.
+    The matching k is reported.
+Reported (no rule): shift effect per grid size (shifted vs unshifted) for both methods; 16x8 vs 8x16; cells.
+
+Predictions: GF1, GF2, GF3, GF4 hold; GF5 matching k about 3; shifting changes fixed DREIS at 6x6 by more than 10% and
+ours by less than 10%; fixed DREIS is better on 16x8 (fine in x, across the shock) than on 8x16."""
+
+
+def grid_family_rules():
+    return GRID_FAMILY_RULES.strip()
+
+
+def grid_family_report(runs, seeds=range(2000, 2005), s="burgers"):
+    """Notebook 21 automatic verdicts GF1–GF5 over the grid family NB21_FAMILY."""
+    import itertools
+    import numpy as np
+    from .experiments import NB21_FAMILY
+    seeds = list(seeds)
+    runs = [r for r in runs if r["setting"] == s and r["seed"] in seeds]
+    out = [grid_family_rules(), "", "## Burgers grid family (geo-mean L2RE over seeds)",
+           "grid | fixed DREIS | ours | ours vs fixed (wins/n) | cells fixed / ours"]
+    L, V, C = {}, {}, {}
+    for r in runs:
+        if r["setting"] == s and r["seed"] in seeds:
+            e = robust(r)
+            if e:
+                L.setdefault(r["exp_id"], {})[r["seed"]] = e
+                V.setdefault(r["exp_id"], {})[r["seed"]] = robust(r, "val_residual")
+                C.setdefault(r["exp_id"], []).append((r.get("grid") or {}).get("leaf_count") or 0)
+    ids = [x for pair in NB21_FAMILY.values() for x in pair]
+    sd = [k for k in seeds if all(k in L.get(e, {}) and V.get(e, {}).get(k) for e in ids)]
+    gm = lambda e: float(np.exp(np.mean([np.log(L[e][k]) for k in sd]))) if sd else float("nan")
+    for g, (f, o) in NB21_FAMILY.items():
+        if f in L and o in L:
+            r_, w_, n_ = _paired(runs, s, o, f)
+            both = [k for k in L[f] if k in L[o]]
+            g_ = lambda e: float(np.exp(np.mean([np.log(L[e][k]) for k in both])))
+            out.append(f"{g} | {g_(f):.3e} | {g_(o):.3e} | {r_:.3f} ({w_}/{n_}) | "
+                       f"{np.mean(C.get(f, [0])):.0f} / {np.mean(C.get(o, [0])):.0f}")
+        else:
+            out.append(f"{g} | missing runs")
+    v = ["", "## Automatic verdicts (rules fixed before run)"]
+    if len(sd) < len(seeds):
+        v.append(f"incomplete data: {len(sd)} of {len(seeds)} seeds have all {len(ids)} runs")
+        return "\n".join(out + v)
+    fixed = [f for f, _ in NB21_FAMILY.values()]
+    ours = [o for _, o in NB21_FAMILY.values()]
+    sp_f = max(map(gm, fixed)) / min(map(gm, fixed))
+    sp_o = max(map(gm, ours)) / min(map(gm, ours))
+    v.append(f"GF1 fixed spread {sp_f:.3f} -> " + ("HOLDS (grid-sensitive)" if sp_f >= 1.30 else "NOT met"))
+    v.append(f"GF2 fixed spread / ours spread = {sp_f:.3f} / {sp_o:.3f} = {sp_f / sp_o:.3f} -> "
+             + ("HOLDS" if sp_f / sp_o >= 1.15 else "NOT met"))
+    lr3 = np.array([np.mean([np.log(L[f][k]) for f in fixed]) - np.mean([np.log(L[o][k]) for o in ours]) for k in sd])
+    r3, w3 = float(np.exp(lr3.mean())), int((lr3 > 0).sum())
+    v.append(f"GF3 random grid: ours vs fixed {r3:.3f} ({w3}/{len(sd)}) -> "
+             + ("HOLDS" if r3 > 1.10 and w3 >= _need(len(sd)) else "NOT met"))
+    lr4 = np.array([np.log(max(L[f][k] for f in fixed)) - np.log(max(L[o][k] for o in ours)) for k in sd])
+    r4, w4 = float(np.exp(lr4.mean())), int((lr4 > 0).sum())
+    v.append(f"GF4 worst grid: ours vs fixed {r4:.3f} ({w4}/{len(sd)}) -> "
+             + ("HOLDS" if r4 > 1.20 and w4 >= _need(len(sd)) else "NOT met"))
+
+    def search(grids, k, x):
+        return np.mean([np.log(L[min(sub, key=lambda e: V[e][x])][x]) for sub in itertools.combinations(grids, k)])
+    ours1 = np.mean([search(ours, 1, x) for x in sd])
+    curve = [np.mean([search(fixed, k, x) for x in sd]) for k in range(1, len(fixed) + 1)]
+    match = next((k for k, c in enumerate(curve, 1) if c <= ours1), None)
+    v.append("GF5 DREIS search, geo-mean error by number of runs k: "
+             + ", ".join(f"k={k} {np.exp(c):.3e}" for k, c in enumerate(curve, 1))
+             + f"; ours, one run {np.exp(ours1):.3e}")
+    v.append(f"GF5 a DREIS search first matches one run of ours at k = {match if match else '> ' + str(len(fixed))} -> "
+             + ("HOLDS (k >= 2)" if match is None or match >= 2 else "NOT met"))
+    v.append("## Reported (no rule)")
+    for base, sh in (("6x6", "G6s"), ("12x12", "G12s"), ("25x25", "G25s")):
+        (f0, o0), (f1, o1) = NB21_FAMILY[base], NB21_FAMILY[sh]
+        rf, wf, nf = _paired(runs, s, f1, f0)
+        ro, wo, no = _paired(runs, s, o1, o0)
+        v.append(f"shift {base}: fixed shifted vs unshifted {rf:.3f} ({wf}/{nf}); ours {ro:.3f} ({wo}/{no})")
+    rs, ws, ns = _paired(runs, s, "G16x8_1", "G8x16_1")
+    v.append(f"stretched: fixed 16x8 vs 8x16 {rs:.3f} ({ws}/{ns})")
+    return "\n".join(out + v)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Notebook 22: baselines beyond DREIS (professor's suggestion 4, 2 Dec 2026)
+BASELINE_RULES = """# Notebook 22 rules (fixed before any run; seeds 2000–2004; ratio > 1 = first-named better)
+PDEs: Burgers, Sharp Burgers (nu/2), Schrödinger. New runs: BQ = quasi-random Hammersley points fixed for the whole run,
+BR = RAD (Wu et al. 2023; k = c = 1, 2,048 points resampled every 2,000 steps). Existing runs: E0 uniform,
+E1 fixed DREIS on the paper grid, C1q fixed DREIS on the 4x coarser grid, C3q ours from that coarse grid.
+
+BL1 ours vs fixed quasi-random points: C3q vs BQ > 1.10 with >= 4/5, on each PDE.
+BL2 ours vs RAD, non-inferiority: C3q vs BR >= 1/1.10 on each PDE (ratio and wins reported either way).
+Reported (no rule): every method vs uniform E0; fixed DREIS E1 vs BR; BQ vs E0 (fixed vs resampled uniform points).
+
+Predictions: BL1 holds on all three PDEs. BL2 uncertain: RAD needs no grid either, and Wu et al. report it as the best
+of their samplers on Burgers."""
+
+
+def baseline_rules():
+    return BASELINE_RULES.strip()
+
+
+def baseline_report(runs, seeds=range(2000, 2005), settings=("burgers", "burgers_sharp", "schrodinger")):
+    """Notebook 22 automatic verdicts BL1–BL2, plus a table of every method per PDE."""
+    import numpy as np
+    seeds = list(seeds)
+    methods = ["E0", "BQ", "BR", "E1", "C1q", "C3q", "BH"]
+    out = [baseline_rules()]
+    v = ["", "## Automatic verdicts (rules fixed before run)"]
+    for s in settings:
+        rs = _subset(runs, s, seeds)
+        out += ["", f"## {s}", "method | seeds | geo-mean L2RE | vs uniform E0 (wins/n) | ours C3q vs method (wins/n)"]
+        for e in methods:
+            rr = [r for r in rs if r["exp_id"] == e and robust(r)]
+            if not rr:
+                continue
+            gm = np.exp(np.mean([np.log(robust(r)) for r in rr]))
+            f_ = lambda t: "-" if t[0] is None or not t[2] else f"{t[0]:.3f} ({t[1]}/{t[2]})"
+            c0 = f_(_paired(rs, s, e, "E0")) if e != "E0" else "-"
+            co = f_(_paired(rs, s, "C3q", e)) if e != "C3q" else "-"
+            out.append(f"{e} | {len(rr)} | {gm:.3e} | {c0} | {co}")
+        need = len(seeds)
+        r1, w1, n1 = _paired(rs, s, "C3q", "BQ")
+        r2, w2, n2 = _paired(rs, s, "C3q", "BR")
+        if r1 is None or r2 is None or min(n1, n2) < need:
+            v.append(f"{s}: incomplete data")
+            continue
+        v.append(f"BL1 {s} C3q vs BQ: {r1:.3f} ({w1}/{n1}) -> " + ("HOLDS" if r1 > 1.10 and w1 >= _need(n1) else "NOT met"))
+        v.append(f"BL2 {s} C3q vs BR: {r2:.3f} ({w2}/{n2}) -> " + ("non-inferior" if r2 >= 1 / 1.10 else "WORSE than RAD"))
+        r3, w3, n3 = _paired(rs, s, "E1", "BR")
+        if r3 is not None:
+            v.append(f"   reported: fixed DREIS E1 vs BR {r3:.3f} ({w3}/{n3})")
+    return "\n".join(out + v)

@@ -27,7 +27,13 @@ REQUIRED = '__REQ__'
 assert tuple(map(int, dreis_lab.__version__.split('.'))) >= tuple(map(int, REQUIRED.split('.'))), (
     f'dreis-lab-code is version {dreis_lab.__version__}, this notebook needs >= {REQUIRED}: '
     'upload the latest kaggle/dreis-lab-code.zip as a New Version and select it in the Input panel')'''
+SETUP_TEMPLATE = SETUP
 SETUP = SETUP.replace('__REQ__', open(os.path.join(HERE, '..', 'dreis_lab', '__init__.py')).read().split('"')[1])
+
+
+def setup_requiring(version):
+    """SETUP cell with a fixed minimum code version (a notebook whose runs do not need later code changes)."""
+    return SETUP_TEMPLATE.replace('__REQ__', version)
 
 
 def md(s):
@@ -1209,4 +1215,111 @@ print(t)
 print('=== REPORT END ===')
 open(os.path.join(WORK, 'nb20_report.txt'), 'w').write(t)
 export_results(RES, os.path.join(WORK, 'results_nb20.zip'))'''),
+])
+
+
+write("21_grid_family.ipynb", [
+    md("""# 21 — Many starting grids on Burgers (professor's suggestion 3)
+
+Our claim is that DG-DREIS removes the grid search. Here fixed DREIS and ours run on **eight** starting grids with
+the same seeds (2000–2004), and we report the average, the worst grid and the spread between best and worst.
+
+| grid | cells | why | runs |
+|---|---|---|---|
+| 6×6, 12×12, 25×25 | 36 / 144 / 625 | standard grids (existing runs; attach the prior zip, else they are re-run) | C1q/C3q, C1/C3, E1/E3 |
+| 6×6, 12×12, 25×25 **shifted** by half a cell in x and t | 49 / 169 / 676 | the shock (x = 0) falls inside a cell on 6×6 and 12×12, onto an edge on 25×25 | G6s, G12s, G25s |
+| **16×8**, **8×16** | 128 | stretched: fine across the shock, or fine in time | G16x8, G8x16 |
+
+Suffix `_1` = fixed DREIS, `_3` = ours. Shifted grids have half-width cells at the domain edges, so fixed DREIS uses
+area weights there (identical to DREIS on equal cells). Our cell caps and depths follow the nearest existing start.
+
+**Runs:** 50 new (~4–4.5 h on T4 ×2). Without the prior zip: 80 (~6.5–7 h).
+
+**Inputs:** dreis-lab-code (**version 0.16.0+**), dreis-lab-data, and optionally **dreis-nb21-prior**
+(`kaggle/results_prior_nb21.zip`: the 30 standard-grid runs).
+""" + NB13_COMMON),
+    code(setup_requiring("0.16.0")),   # nb 21 needs only the grid shift (0.16.0); later code does not change its runs
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import grid_family_rules
+print('=== REPORT START ===')
+print(grid_family_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB21_IDS, NB21_FAMILY
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+S5 = [2000, 2001, 2002, 2003, 2004]
+BASE = [x for g in ('6x6', '12x12', '25x25') for x in NB21_FAMILY[g]]
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', k_warm=0, K_G=20, theta_split=1.0, P_split=1)
+    cfgs = plan(['G6s_1', 'G6s_3', 'G16x8_3'], ['burgers'], [2000], **OVR)
+else:
+    cfgs = plan(NB21_IDS, ['burgers'], S5, **OVR) + plan(BASE, ['burgers'], S5, **OVR)
+done = sum(os.path.exists(os.path.join(RES, c.exp_id, c.setting, f'seed{c.seed}', 'final.json')) for c in cfgs)
+print(f'{done} of {len(cfgs)} runs already present (prior zip / earlier versions)')
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, grid_family_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 21', end=False)
+t = grid_family_report(runs, seeds=S5 if not QUICK else [2000])
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb21_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb21.zip'))'''),
+])
+
+
+write("22_baselines.ipynb", [
+    md("""# 22 — Baselines beyond DREIS (professor's suggestion 4)
+
+| run | what | settings |
+|---|---|---|
+| **BQ** | quasi-random Hammersley points, fixed for the whole run | 2,048 points (= batch), plain mean (Wu et al. 2023, Sec. 2.2.1) |
+| **BR** | RAD, residual-based adaptive distribution | p ∝ \\|r\\|/mean\\|r\\| + 1, 2,048 points redrawn every 2,000 steps from the 131k pool (Wu et al. 2023, Eq. 2; their Burgers setting) |
+| E0, E1, C1q, C3q | uniform, fixed DREIS (paper grid / 6×6), ours from 6×6 | existing runs (attach the prior zip, else re-run) |
+
+PDEs: Burgers, Sharp Burgers (ν/2), Schrödinger; seeds 2000–2004. **New runs:** 30 + 4 (uniform on Schrödinger),
+~4 h on T4 ×2. Without the prior zip: +55 runs.
+
+**Inputs:** dreis-lab-code (**version 0.16.1+**), dreis-lab-data, optionally **dreis-nb22-prior**
+(`kaggle/results_prior_nb22.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import baseline_rules
+print('=== REPORT START ===')
+print(baseline_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB22_IDS
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+S5 = [2000, 2001, 2002, 2003, 2004]
+PDES = ['burgers', 'burgers_sharp', 'schrodinger']
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', rad_every=20)
+    cfgs = plan(NB22_IDS, ['burgers'], [2000], **OVR)
+else:
+    cfgs = plan(NB22_IDS + ['E0', 'E1', 'C1q', 'C3q'], PDES, S5, **OVR)
+done = sum(os.path.exists(os.path.join(RES, c.exp_id, c.setting, f'seed{c.seed}', 'final.json')) for c in cfgs)
+print(f'{done} of {len(cfgs)} runs already present (prior zip / earlier versions)')
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, baseline_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 22', end=False)
+t = baseline_report(runs, seeds=S5 if not QUICK else [2000], settings=PDES if not QUICK else ['burgers'])
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb22_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb22.zip'))'''),
 ])

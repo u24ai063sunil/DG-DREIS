@@ -44,6 +44,89 @@ class UniformSampler:
         self.rng.bit_generator.state = s["rng"]
 
 
+def hammersley(n, lo, hi):
+    """2-D Hammersley set of n points in the box [lo, hi): (i / n, van der Corput base 2 of i)."""
+    i = np.arange(n)
+    vdc, f, k = np.zeros(n), 0.5, i.copy()
+    while np.any(k):
+        vdc += f * (k & 1)
+        k >>= 1
+        f *= 0.5
+    u = np.stack([(i + 0.5) / n, vdc], 1)
+    return np.asarray(lo) + u * (np.asarray(hi) - np.asarray(lo))
+
+
+class QMCSampler:
+    """Notebook 22 baseline: quasi-random points fixed for the whole run (Wu et al. 2023, Sec. 2.2.1: "we specify the
+    residual points at the beginning of training and never change them"). The trainer replaces the pool by the
+    Hammersley set of batch_size points; every step uses all of them with a plain mean."""
+    name = "qmc"
+
+    def __init__(self, cfg, n_pool, seed):
+        self.cfg, self.N = cfg, n_pool
+
+    def refresh(self, step, residual_fn):
+        return 0
+
+    def grid_event(self, step):
+        return {}
+
+    def sample(self, B, step):
+        return np.arange(self.N), np.ones(self.N)
+
+    def diagnostics(self):
+        return {}
+
+    def state_dict(self):
+        return {}
+
+    def load_state_dict(self, s):
+        pass
+
+
+class RADSampler:
+    """Notebook 22 baseline: residual-based adaptive distribution (Wu et al. 2023, Eq. 2, Algorithm 2).
+    Every rad_every steps the residual eps = |r| is evaluated on the whole pool (the dense set S0) and a new set of
+    batch_size points is drawn from p ∝ eps^k / mean(eps^k) + c (defaults k = c = 1, the paper's recommended and
+    Burgers setting; 2,000 steps between resamplings as in its Burgers runs). The set starts uniform; every step
+    trains on the whole set with a plain mean (no importance weights)."""
+    name = "rad"
+
+    def __init__(self, cfg, n_pool, seed):
+        self.cfg, self.N = cfg, n_pool
+        (self.rng,) = _rngs(seed, 1)
+        self.idx = self.rng.choice(n_pool, size=cfg.batch_size, replace=False)
+        self.n_resample = 0
+
+    def refresh(self, step, residual_fn):
+        c = self.cfg
+        if step == 0 or step % c.rad_every != 0:
+            return 0
+        eps = np.concatenate([np.sqrt(np.maximum(residual_fn(np.arange(s, min(s + c.rad_chunk, self.N)))[0], 0.0))
+                              for s in range(0, self.N, c.rad_chunk)])
+        ek = eps ** c.rad_k
+        p = ek / max(ek.mean(), 1e-300) + c.rad_c
+        self.idx = self.rng.choice(self.N, size=c.batch_size, replace=False, p=p / p.sum())
+        self.n_resample += 1
+        return self.N
+
+    def grid_event(self, step):
+        return {}
+
+    def sample(self, B, step):
+        return self.idx, np.ones(len(self.idx))
+
+    def diagnostics(self):
+        return {"rad_resamples": self.n_resample}
+
+    def state_dict(self):
+        return {"rng": self.rng.bit_generator.state, "idx": self.idx, "n": self.n_resample}
+
+    def load_state_dict(self, s):
+        self.rng.bit_generator.state = s["rng"]
+        self.idx, self.n_resample = np.asarray(s["idx"]), s["n"]
+
+
 class RegionalSampler:
     name = "regional"
 

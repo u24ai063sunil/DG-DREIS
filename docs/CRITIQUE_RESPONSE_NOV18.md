@@ -29,9 +29,9 @@ Strengthen the **robustness / measure-consistency** paper. Do **not** chase beat
 ## Success criteria (end-to-end “fixed enough”)
 
 - Primary claim matches evidence and answers #1 head-on (“Scope of claims” in the draft).
-- ≥1 additional sharp/localised success beyond Burgers/Schrödinger (#2) — **needs nb 19**.
-- ≥1 spatial-2D result with cost notes (#4) — **needs nb 19**.
-- Key bold claims on ≥10 seeds where feasible (#3) — **Phase C**.
+- ≥1 additional sharp/localised success beyond Burgers/Schrödinger (#2) — **met by nb 19** (Sharp Burgers rescue 1.87×, 4/5).
+- ≥1 spatial-2D result with cost notes (#4) — **met by nb 19** (Poisson peak: no harm, resolution does not matter there).
+- Key bold claims on ≥10 seeds where feasible (#3) — **met for both rescue claims** (Burgers 15 seeds; Schrödinger 10/10 after nb 20).
 - Inverse section claims only Adam (#5) — **writing done in Phase A**.
 - DREIS cite + repro gap explicit (#6) — **writing done in Phase A**.
 
@@ -104,8 +104,45 @@ reproduced by the snippets in the 19 Nov session; they come from `results/v2_all
 
 | notebook | answers | runs | GPU (T4 ×2) | status |
 |---|---|---|---|---|
-| 19 sharp Burgers (ν/2) + 2-D Poisson peak | 1, 2 (more localised cases), 4 (first 2-D-in-space case) | 50 | ~4 h | ready (0.15.1; re-upload code + data; pilot passed) |
-| 20 Schrödinger rescue → 10 seeds | 3 | 10 | ~2–2.5 h | ready |
+| 19 sharp Burgers (ν/2) + 2-D Poisson peak | 1, 2 (more localised cases), 4 (first 2-D-in-space case) | 50 | ~4 h | **done 21 Nov** (see below) |
+| 20 Schrödinger rescue → 10 seeds | 3 | 10 | ~2–2.5 h | **done 22 Nov**: 1.170 (10/10), fresh 1.176 (5/5) |
 | (proposed) 21 reproduction on 5 seeds: E0/E1 on Schrödinger, KdV, Allen–Cahn, VCMS-FL | 6, 3 | 22 | ~4 h | not built |
 | (proposed) (x, y, t) problem with a k-d tree | 4 (the real 2^d test) | 15–25 | ~4 h | needs 2–3 days of code |
 | 18 better settings | (absolute accuracy, not a critique) | 35 | ~3 h | ready, lowest priority |
+
+## Notebook 19 result (21 Nov 2026; 50 runs, code 0.15.1, seeds 2000–2004)
+
+Geometric-mean L2RE (robust last-20%), final cells, wall time:
+
+| PDE | E0 uniform | E1 25×25 | C1q 6×6 | C3q ours | D3q ours, direction | cells C3q / D3q |
+|---|---|---|---|---|---|---|
+| Sharp Burgers ν/2 | 5.48e-2 | 1.94e-2 | 3.47e-2 | 1.86e-2 | 1.81e-2 | 404 / 227 |
+| 2-D Poisson peak | 1.80e-1 | 3.71e-2 | 3.16e-2 | 3.15e-2 | 3.11e-2 | 232 / 223 |
+
+What it answers:
+- **#2 (gains only on Burgers/Schrödinger):** Sharp Burgers is a third case where resolution matters (E1 vs 6×6 1.79×)
+  and the coarse-start rescue holds (1.87×, 4/5; CI 1.03–3.38), larger than standard Burgers' 1.63× on the point
+  estimate. Errors are 4–5× higher than standard Burgers and the per-seed spread is wide (fixed 25×25 failed on
+  seed 2000 at 5.7e-2), so the CI is wide.
+- **#4 (1-D only):** the 2-D Poisson peak is a negative control: a 6×6 grid is already enough (E1 vs C1q 0.85), and
+  ours does no harm (1.005; direction-adaptive 1.011). Regional sampling itself matters a lot there: uniform missed
+  the peak on 2/5 seeds. No claim about 2^d cost from this case.
+- **Direction-adaptive:** B4 failed on Sharp Burgers (1.03, 3/5) and stays failed. It matched C3q with 56% of the
+  cells (not a registered rule).
+- **vs the paper grid (B5):** equal on Sharp Burgers (1.04, 2/5) with 65% of its cells; 1.18× better on Poisson
+  only because the 25×25 grid is the worse grid there.
+
+## Notebook 20 result (22 Nov 2026) and paper sync
+
+Schrödinger coarse-start rescue on fresh seeds 2005–2009: **1.176 (5/5)**; pooled 2000–2009 **1.170 (10/10)**, CI
+1.152–1.187. Both frozen rules hold. This answers #3 for the second headline claim.
+
+The notebook's archive printout mentions only the direction-adaptive C1 miss (D3q vs C3q 1.045). C2 (D3 vs E3, equal
+cells) passed at 1.098 (5/5) and is what the paper's "9.5%, confirmed on fresh seeds" refers to; both are now stated
+in `RULE_REGISTRY.md`.
+
+**Paper (`paper_final/main.tex`) updated 22 Nov with nb 19 + nb 20:** 680 runs; abstract adds Sharp Burgers 1.87× and
+Poisson no harm, Schrödinger 1.17× (10/10); new Section `sec:sharp`; two rows in Table `tab:coarse`; open markers for
+the two new PDEs in Fig. `fig:rescue` (not used in the fit; Sharp Burgers predicted 1.69, observed 1.87); direction-
+adaptive failure on Sharp Burgers stated; Discussion no longer claims grid sensitivity can always be read from the
+problem (Poisson peak counter-example); Limitations: one 2-D case, harmlessness only; 108 tests. Overleaf zip rebuilt.

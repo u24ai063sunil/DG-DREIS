@@ -10,6 +10,7 @@ The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` an
 ## Before submitting
 * **Authors:** replace the placeholder block in `main.tex` (marked `% TODO`) with the real names, affiliations and emails.
 * **Page count:** the 25 Oct version compiled to 7 pages on Overleaf. The 19 Nov update (professor's review) adds about 480 words and Fig. `fig:rescue`; expect 7.7–8 pages. The 10 Nov update added Section VI-E (heterogeneity gate, learning-progress and gradient-norm energies; ≈ 490 words and Table `tab:refine`), compiled on Overleaf (10 Nov) to 7 pages.
+  The 22 Nov update (notebooks 19–20: Section `sec:sharp`, two table rows, open markers in Fig. `fig:rescue`, Schrödinger on 10 seeds) adds about 330 words; expect about 8 pages.
   It could not be compiled locally, so check the count on Overleaf.
   * The last page is balanced with `\IEEEtriggeratref{14}` (reference 14 starts the second column). Adjust the number if the references move.
   * If it exceeds 8 pages, drop Table `tab:sens` first (its key numbers are already in the text), then `fig:inverse`.

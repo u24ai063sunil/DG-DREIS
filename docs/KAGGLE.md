@@ -31,8 +31,10 @@ run that the remaining notebooks need. Each notebook's first cells extract it in
 | 17b_churn_fix | 15 | 0.14.0 | `results_prior_nb17bc.zip` | ~3.5–4 h | done 3 Nov: C1 churn NOT fixed (merges 0.44x, target 0.25x); C2 KdV 0.35x cells, acc 1.003 CONFIRMED; C3 Burgers no harm, rescue 1.615 HOLDS |
 | 17c_gradnorm | 10 | 0.14.0 | `results_prior_nb17bc.zip` | ~2 h | done 3 Nov: P2 Burgers WORSE (0.76), Schrodinger no harm (1.00); energy transform too flat (diagnosed) |
 | 18_better_settings | 35 | **0.15.0** | optional | ~3 h | **scaffolded** — confirm H_B4096 / β_E / β_p on seeds 2015–2019, then C1q+/C3q+/D3q+ |
-| 19_sharp_localised | 50 | **0.15.0** | none | ~4 h | **scaffolded** — burgers_sharp + poisson_peak × E0/E1/C1q/C3q/D3q |
-| 20_seed_hygiene | 10 | **0.15.0** | prior Schrödinger C1q/C3q 2000–04 if available | ~2–2.5 h | **scaffolded** — Schrödinger rescue → 10 seeds; archives direction-adaptive 1.05 rule |
+| 19_sharp_localised | 50 | 0.15.1 | none | ~4 h (T4 ×2) | done 21 Nov: Sharp Burgers B1 matters 1.79, B2 rescue 1.87 (4/5), B3 bigger, B4 direction NOT confirmed (1.03); Poisson resolution does not matter, no harm |
+| 20_seed_hygiene | 10 | 0.15.1 | prior Schrödinger C1q/C3q 2000–04 if available | ~2–2.5 h | done 22 Nov: S1 pooled 1.170 (10/10) HOLDS, S2 fresh 1.176 (5/5) HOLDS |
+| 21_grid_family | 50 (80 without the prior zip) | **0.16.0** | `kaggle/results_prior_nb21.zip` (30 standard-grid Burgers runs, seeds 2000–2004) | ~4–4.5 h (6.5–7 h without prior) | **ready** — shifted 6/12/25 + stretched 16×8 / 8×16, fixed vs ours (prof. suggestion 3) |
+| 22_baselines | 34 (+55 without the prior zip) | **0.16.1** | `kaggle/results_prior_nb22.zip` (56 existing E0/E1/C1q/C3q runs) | ~4 h | **ready** (rules approved 2 Dec) — Hammersley fixed points (BQ) and RAD (BR) on Burgers, Sharp Burgers, Schrödinger |
 
 The current upload set should be rebuilt after code changes: `./scripts/make_bundles.sh` →
 `kaggle/dreis-lab-code.zip` (**0.15.0+**) and `kaggle/dreis-lab-data.zip` (includes `burgers_sharp.npz` when present).

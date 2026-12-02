@@ -34,11 +34,17 @@ class RunConfig:
     n_pool: int = 131_072                  # [OURS] pool-sizing rule
 
     # --- sampler selection ---
-    sampler: str = "regional"              # "uniform" | "regional"
+    sampler: str = "regional"              # "uniform" | "regional" | nb 22 baselines: "qmc" (fixed Hammersley) | "rad"
+    rad_k: float = 1.0                     # [WU2023] RAD density eps^k / mean(eps^k) + c, eps = |residual|
+    rad_c: float = 1.0                     # [WU2023]
+    rad_every: int = 2000                  # [WU2023] steps between resamplings (their Burgers setting)
+    rad_chunk: int = 32768                 # residual evaluation chunk on the pool
 
     # --- DREIS (paper) ---
     grid_nx: int = 25                      # [PAPER] per setting
     grid_nt: int = 25
+    grid_shift_x: float = 0.0              # [OURS] nb 21: move the grid lines by this fraction of a cell (0.5: half cell)
+    grid_shift_t: float = 0.0
     connectivity: int = 4                  # [PAPER] per setting
     gamma: float = 0.3                     # [PAPER] per setting
     lambda_c: float = 0.0                  # [PAPER] per setting

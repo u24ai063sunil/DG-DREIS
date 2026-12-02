@@ -17,7 +17,7 @@ from .grid import Grid
 from .metrics import error_metrics, iso_accuracy, vcms_diagnostics
 from .model import MLP
 from .pdes import VCMS, make_pde
-from .samplers import RegionalSampler, UniformSampler
+from .samplers import QMCSampler, RADSampler, RegionalSampler, UniformSampler, hammersley
 
 
 def run_dir(cfg: RunConfig) -> str:
@@ -86,6 +86,8 @@ def train(cfg: RunConfig, log=print) -> dict:
     pde = make_pde(cfg.setting, cfg.ac_form)
     lo, hi = np.array(pde.lo), np.array(pde.hi)
     pts = np.random.default_rng(s_pool).uniform(lo, hi, size=(cfg.n_pool, 2))
+    if cfg.sampler == "qmc":          # nb 22: the fixed quasi-random set is the whole pool (one batch)
+        pts = hammersley(cfg.batch_size, lo, hi)
     pool = torch.tensor(pts, dtype=torch.float32, device=dev)
     torch.manual_seed(int(s_init.generate_state(1)[0]))
     model = MLP(pde.lo, pde.hi, pde.out_dim, cfg.depth, cfg.width).to(dev)
@@ -104,8 +106,13 @@ def train(cfg: RunConfig, log=print) -> dict:
     samp_seed = int(s_samp.generate_state(1)[0])
     if cfg.sampler == "uniform":
         sampler = UniformSampler(cfg, cfg.n_pool, samp_seed)
+    elif cfg.sampler == "qmc":
+        sampler = QMCSampler(cfg, len(pts), samp_seed)
+    elif cfg.sampler == "rad":
+        sampler = RADSampler(cfg, cfg.n_pool, samp_seed)
     else:
-        grid = Grid(lo, hi, cfg.grid_nx, cfg.grid_nt, pts, cfg.connectivity, cfg.adjacency)
+        grid = Grid(lo, hi, cfg.grid_nx, cfg.grid_nt, pts, cfg.connectivity, cfg.adjacency,
+                    shift=(cfg.grid_shift_x, cfg.grid_shift_t))
         for _ in range(cfg.init_split):
             grid.split(np.arange(grid.L))
         sampler = RegionalSampler(cfg, grid, samp_seed)
@@ -114,7 +121,7 @@ def train(cfg: RunConfig, log=print) -> dict:
     xr_t = torch.tensor(xr, dtype=torch.float32, device=dev)
     tr_t = torch.tensor(tr, dtype=torch.float32, device=dev)
     band = None
-    if isinstance(pde, VCMS) and cfg.sampler != "uniform":
+    if isinstance(pde, VCMS) and cfg.sampler == "regional":
         band = np.abs(pts[:, 0] - pde.path(pts[:, 1])) <= 3 * pde.P["sigma"]
 
     obs = make_obs(cfg, xr, tr, Ur, dev) if inv is not None else None
@@ -233,7 +240,7 @@ def train(cfg: RunConfig, log=print) -> dict:
             if not np.isfinite(losses[step - 1]):
                 log(f"[{cfg.exp_id}/{cfg.setting}/seed{cfg.seed}] non-finite loss at step {step}; stopping")
                 break
-        if cfg.sampler != "uniform" and (step % cfg.snapshot_every == 0 or step == cfg.iterations):
+        if cfg.sampler == "regional" and (step % cfg.snapshot_every == 0 or step == cfg.iterations):
             snaps[f"grid_step{step}"] = sampler.snapshot()
         if step % cfg.ckpt_every == 0 and step < cfg.iterations:
             write_log(); save_ckpt()

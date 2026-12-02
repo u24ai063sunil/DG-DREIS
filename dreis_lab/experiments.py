@@ -219,6 +219,41 @@ def register_improved(confirmed: list | tuple) -> list:
 # Notebook 19 uses existing E0/E1/C1q/C3q/D3q on settings burgers_sharp and poisson_peak (no new exp IDs).
 # Notebook 20 (seed hygiene): extend Schrödinger coarse-start rescue C1q/C3q to seeds 2005-2009 (10 total with 2000-04).
 
+# Notebook 21 (professor's suggestion 3, 2 Dec 2026): many starting grids on Burgers. Each new grid is run with fixed
+# DREIS (suffix 1) and ours (suffix 3). Shifted grids move every grid line by half a cell in x and t, so the Burgers
+# shock (x = 0) falls inside a cell on 6x6 / 12x12 and onto an edge on 25x25; they have half-width cells at the
+# domain edges, so fixed DREIS uses area weights there (identical to DREIS on equal cells, Proposition 2) to isolate
+# the shift from the unequal-cell effect. Stretched grids 16x8 / 8x16 have equal cells (plain DREIS).
+# Our settings follow the nearest existing start: <= 128 cells as from 6x6 (depth 3, cap 622 cells = C3q);
+# 12x12 shifted as from 12x12 (depth 2, cap 576 = C3); 25x25 shifted as from the paper grid (E3).
+def _cap(cells, start_cells):
+    """L_max_factor that gives exactly `cells` leaves from a start of `start_cells` (floor-safe)."""
+    return (cells + 0.5) / start_cells
+
+
+SHIFT = dict(grid_shift_x=0.5, grid_shift_t=0.5)
+NB21_GRIDS = {          # name: (grid overrides, our extra settings, fixed-DREIS extra settings)
+    "G6s": (dict(grid_nx=6, grid_nt=6, **SHIFT), dict(D_max=3, L_max_factor=_cap(622, 7 * 7)), dict(weighting="area")),
+    "G12s": (dict(grid_nx=12, grid_nt=12, **SHIFT), dict(L_max_factor=_cap(576, 13 * 13)), dict(weighting="area")),
+    "G25s": (dict(grid_nx=25, grid_nt=25, **SHIFT), dict(), dict(weighting="area")),
+    "G16x8": (dict(grid_nx=16, grid_nt=8), dict(D_max=3, L_max_factor=_cap(622, 128)), dict()),
+    "G8x16": (dict(grid_nx=8, grid_nt=16), dict(D_max=3, L_max_factor=_cap(622, 128)), dict()),
+}
+for _g, (_grid, _ours, _fixed) in NB21_GRIDS.items():
+    EXPERIMENTS[f"{_g}_1"] = dict(PAPER, **_grid, **_fixed)
+    EXPERIMENTS[f"{_g}_3"] = dict(OURS, **_grid, **_ours)
+NB21_IDS = [f"{g}_{k}" for g in NB21_GRIDS for k in (1, 3)]
+# The grid family for the notebook-21 rules: the existing standard grids (seeds 2000-2004 already run) + the new ones.
+NB21_FAMILY = {"6x6": ("C1q", "C3q"), "12x12": ("C1", "C3"), "25x25": ("E1", "E3"),
+               **{g: (f"{g}_1", f"{g}_3") for g in NB21_GRIDS}}
+
+# Notebook 22 (professor's suggestion 4, 2 Dec 2026): baselines beyond DREIS, settings from Wu et al. 2023 (CMAME 403,
+# 115671): BQ = quasi-random Hammersley points fixed for the whole run (their best fixed set on Burgers), batch_size
+# points used every step; BR = RAD with k = c = 1, resampled every 2,000 steps from the pool. Plain mean loss for both.
+EXPERIMENTS["BQ"] = dict(sampler="qmc")
+EXPERIMENTS["BR"] = dict(sampler="rad")
+NB22_IDS = ["BQ", "BR"]
+
 # C3m is defined but not run: in all 10 C3q Burgers runs no sibling group ever had S < 1 (median group max-S 4-17),
 # so merging cannot fire on a static shock. Merging is kept for problems whose difficulty moves during training.
 
@@ -245,7 +280,7 @@ DESCRIPTIONS = {
     "I0L": "Inverse: uniform + L-BFGS", "I1L": "Inverse: fixed DREIS + L-BFGS", "I1qL": "Inverse: fixed 6x6 + L-BFGS",
     "I3qL": "Inverse: ours 6x6 + L-BFGS", "ID3qL": "Inverse: ours direction-adaptive + L-BFGS",
     "I3q": "Inverse: DG-DREIS from 4x coarser grid", "ID3q": "Inverse: DG-DREIS direction-adaptive, 4x coarser",
-    "F1": "Fixed DREIS, 4x finer grid", "F3": "DG-DREIS from 2x finer start", "F3m": "DG-DREIS from 2x finer start + merging",
+    "F1": "Fixed DREIS, 4x finer grid", "BQ": "Quasi-random fixed points (Hammersley)", "BR": "RAD (Wu et al. 2023, k=c=1)", "F3": "DG-DREIS from 2x finer start", "F3m": "DG-DREIS from 2x finer start + merging",
 }
 
 
