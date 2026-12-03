@@ -119,14 +119,39 @@ indicative.
 
 ---
 
-## Step B: notebook 21 (ready to run)
+## Step B: notebook 21 (done 3 Dec; paper `tab:family`)
+
+**Result (5 seeds, 8 starting grids, rules fixed before the run):** on a randomly chosen grid ours is 1.17× more
+accurate than fixed DREIS (5/5, CI 1.15–1.18) and never worse on any grid; a DREIS search must try 3 grids to match
+one run of ours (confirms step A's 3.4 on new grids). But ours is **not less grid-sensitive**: spread 1.60× vs
+1.55× (GF2 failed), worst-grid gain 1.09× (GF4 failed, rule 1.20). Shifting the 6×6 grid made ours 34% worse (0/5).
+Post hoc: grid differences are near the seed noise for both methods (F 1.9 / 1.6, p > 0.05); ours hit the cell
+cap only on the stretched grids, where it gained least. Answer to the professor: report average (1.17×), worst
+(1.09×) and spread (no reduction) exactly as he asked; the "no grid search" saving stands, "insensitive to the
+grid" does not.
+
+### Build notes
 
 Code 0.16.0: `Grid(..., shift=(sx, st))` moves grid lines by a fraction of a cell (half-width cells at the domain
 edges); config `grid_shift_x/t`; experiments `G6s_1/3, G12s_1/3, G25s_1/3, G16x8_1/3, G8x16_1/3`; rules GF1–GF5 in
 `RULE_REGISTRY.md`; tests `tests/test_notebook21.py` (117 tests pass). Upload: new versions of **dreis-lab-code**
 (0.16.0) and **dreis-lab-data**, plus a new dataset **dreis-nb21-prior** from `kaggle/results_prior_nb21.zip`.
 
-## Step C: notebook 22 (built; rules approved 2 Dec)
+## Step C: notebook 22 (done 3 Dec) and 22b (built)
+
+**Result:** fixed Hammersley points lose badly to every resampling method on both Burgers problems (8–11× worse than
+uniform; same direction as Wu et al.) but equal DREIS and ours on Schrödinger (BL1 fails there: 1.016, 3/5). RAD as
+transcribed (held set of 2,048 for 2,000 Adam steps) failed as a baseline (6× worse than uniform on Burgers): Wu et
+al. train each set with L-BFGS and exact IC/BC, which our protocol does not. Its BL2 ratios are not claimed.
+Notebook 22b runs RAD the way our other samplers run (density every 100 steps, fresh batch every step; probe cost
+≈ DREIS). Rules RB0–RB2 in `RULE_REGISTRY.md`, approved 3 Dec.
+
+**22b result (3 Dec):** RAD with a fresh batch every step is still worse than uniform (Burgers 2.0×, Sharp 1.2×,
+Schrödinger 1.5×; 1/15 seeds better), so by RB0 no RAD comparison is called fair. Answer to the professor: fixed
+quasi-random points lose to resampling on shocks and tie on Schrödinger; RAD could not be made to work in our
+Adam-only, soft-IC/BC protocol (two variants), so the paper claims nothing against it; h-adaptive pending the PDF.
+
+### Build notes (22)
 
 Code 0.16.1: `QMCSampler` (fixed Hammersley set, the pool is replaced by batch_size points), `RADSampler`
 (Wu et al. 2023: ε = |r|, p ∝ ε/mean ε + 1, 2,048 points redrawn every 2,000 steps from the 131k pool, plain mean);

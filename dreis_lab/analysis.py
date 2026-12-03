@@ -1320,3 +1320,62 @@ def baseline_report(runs, seeds=range(2000, 2005), settings=("burgers", "burgers
         if r3 is not None:
             v.append(f"   reported: fixed DREIS E1 vs BR {r3:.3f} ({w3}/{n3})")
     return "\n".join(out + v)
+
+
+RAD_STREAM_RULES = """# Notebook 22b rules (fixed before any run; seeds 2000–2004; ratio > 1 = first-named better)
+Why: notebook 22's RAD (BR) copied Wu et al.'s density (k = c = 1) and their 2,000-step resampling period, but not
+their training: they enforce initial/boundary conditions exactly and run 1,000 L-BFGS steps after each resampling.
+In our Adam-only protocol with soft IC/BC terms, BR was 6x worse than uniform sampling on Burgers, so BL2 compared
+ours with a baseline that did not work. BRs adapts RAD to our protocol: the same density, recomputed on the 131k pool
+every 100 steps (~1,300 residual evaluations per step; DREIS probes 1,500), and a fresh batch of 2,048 points drawn
+from it at every step, plain mean (no weights). PDEs: Burgers, Sharp Burgers (nu/2), Schrödinger.
+Existing runs: E0 uniform, E1 fixed DREIS on the paper grid, C1q fixed DREIS 6x6, C3q ours from 6x6, BR (notebook 22).
+
+RB0 the baseline works: BRs vs uniform E0 > 1.10 with >= 4/5 (per PDE; where it fails, the RAD comparison on that
+    PDE is reported but not called fair).
+RB1 ours vs RAD, non-inferiority: C3q vs BRs >= 1/1.10 on each PDE.
+RB2 ours vs RAD, superiority: C3q vs BRs > 1.10 with >= 4/5 on each PDE.
+Reported (no rule): fixed DREIS E1 vs BRs; BRs vs BR (held set vs fresh batch); probe evaluations and wall clock.
+
+Predictions: RB0 holds on Burgers and Sharp Burgers, uncertain on Schrödinger. RB1 holds on Schrödinger and is
+uncertain on the two Burgers problems. RB2 holds on none."""
+
+
+def rad_stream_rules():
+    return RAD_STREAM_RULES.strip()
+
+
+def rad_stream_report(runs, seeds=range(2000, 2005), settings=("burgers", "burgers_sharp", "schrodinger")):
+    """Notebook 22b automatic verdicts RB0–RB2, plus a table of every method per PDE."""
+    import numpy as np
+    seeds = list(seeds)
+    methods = ["E0", "BR", "BRs", "E1", "C1q", "C3q"]
+    out = [rad_stream_rules()]
+    v = ["", "## Automatic verdicts (rules fixed before run)"]
+    f_ = lambda t: "-" if t[0] is None or not t[2] else f"{t[0]:.3f} ({t[1]}/{t[2]})"
+    for s in settings:
+        rs = _subset(runs, s, seeds)
+        out += ["", f"## {s}", "method | seeds | geo-mean L2RE | vs uniform E0 (wins/n) | ours C3q vs method (wins/n) | probe evals/step | wall s"]
+        for e in methods:
+            rr = [r for r in rs if r["exp_id"] == e and robust(r)]
+            if not rr:
+                continue
+            gm = np.exp(np.mean([np.log(robust(r)) for r in rr]))
+            c0 = f_(_paired(rs, s, e, "E0")) if e != "E0" else "-"
+            co = f_(_paired(rs, s, "C3q", e)) if e != "C3q" else "-"
+            pe = np.mean([r.get("probe_evals", 0) / max(r.get("steps", 1), 1) for r in rr])
+            out.append(f"{e} | {len(rr)} | {gm:.3e} | {c0} | {co} | {pe:.0f} | {np.mean([r.get('wall_clock_s', 0) for r in rr]):.0f}")
+        r0, w0, n0 = _paired(rs, s, "BRs", "E0")
+        r1, w1, n1 = _paired(rs, s, "C3q", "BRs")
+        if r0 is None or r1 is None or min(n0, n1) < len(seeds):
+            v.append(f"{s}: incomplete data")
+            continue
+        ok0 = r0 > 1.10 and w0 >= _need(n0)
+        v.append(f"RB0 {s} BRs vs E0: {r0:.3f} ({w0}/{n0}) -> " + ("HOLDS (baseline works)" if ok0 else "NOT met (comparison not called fair)"))
+        v.append(f"RB1 {s} C3q vs BRs: {r1:.3f} ({w1}/{n1}) -> " + ("non-inferior" if r1 >= 1 / 1.10 else "WORSE than RAD"))
+        v.append(f"RB2 {s} C3q vs BRs: {r1:.3f} ({w1}/{n1}) -> " + ("HOLDS (ours better)" if r1 > 1.10 and w1 >= _need(n1) else "NOT met"))
+        for a, b, lab in (("E1", "BRs", "fixed DREIS E1 vs BRs"), ("BRs", "BR", "BRs vs BR (fresh batch vs held set)")):
+            t = _paired(rs, s, a, b)
+            if t[0] is not None:
+                v.append(f"   reported: {lab} {f_(t)}")
+    return "\n".join(out + v)

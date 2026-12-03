@@ -39,6 +39,7 @@ class RunConfig:
     rad_c: float = 1.0                     # [WU2023]
     rad_every: int = 2000                  # [WU2023] steps between resamplings (their Burgers setting)
     rad_chunk: int = 32768                 # residual evaluation chunk on the pool
+    rad_stream: bool = False               # nb 22b: draw a fresh batch from the RAD density every step (the set is not held)
 
     # --- DREIS (paper) ---
     grid_nx: int = 25                      # [PAPER] per setting

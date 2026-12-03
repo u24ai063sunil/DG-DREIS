@@ -36,6 +36,19 @@ C += [pair("HWCPU_C3q","HWCPU_C1q",B), pair("HWT4_C3q","HWT4_C1q",B)]
 O, F = range(2000, 2005), range(2005, 2010)
 C += [pair("G4q","C3q","kdv",F), pair("G4q","C3q",B,F), pair("G4q","C1q",B,F), pair("G3q","C3q",S,O), pair("G3q","C1q",S,O),
       pair("G3q","C3q","kdv",O), pair("L3q","C3q",B,O), pair("L3q","C3q",S,O), pair("N3q","C3q",B,O), pair("N3q","C3q",S,O)]
+# notebook 21: shifted / stretched starting grids (Burgers, seeds 2000-2004)
+from dreis_lab.experiments import NB21_FAMILY
+for f21, o21 in NB21_FAMILY.values(): C.append(pair(o21, f21, B, O))
+def _family(agg):
+    lf = np.array([[np.log(vals(f, B)[k]) for k in O] for f, _ in NB21_FAMILY.values()])
+    lo_ = np.array([[np.log(vals(o, B)[k]) for k in O] for _, o in NB21_FAMILY.values()])
+    lr = agg(lf, 0) - agg(lo_, 0); n = len(lr); h = stats.t.ppf(0.975, n - 1) * lr.std(ddof=1) / np.sqrt(n)
+    return float(np.exp(lr.mean())), int((lr > 0).sum()), float(np.exp(lr.mean() - h)), float(np.exp(lr.mean() + h))
+C += [dict(a="ours", b="fixed", s="nb21 random grid", n=5, ratio=_family(np.mean)[0], wins=_family(np.mean)[1], lo=_family(np.mean)[2], hi=_family(np.mean)[3], p_sign=float("nan")),
+      dict(a="ours", b="fixed", s="nb21 worst grid", n=5, ratio=_family(np.max)[0], wins=_family(np.max)[1], lo=_family(np.max)[2], hi=_family(np.max)[3], p_sign=float("nan"))]
+# notebooks 22 / 22b: samplers without a grid (seeds 2000-2004)
+for s22 in ("burgers", "burgers_sharp", "schrodinger"):
+    C += [pair("BQ","E0",s22,O), pair("BR","E0",s22,O), pair("BRs","E0",s22,O), pair("BQ","C3q",s22,O), pair("BRs","C3q",s22,O)]
 json.dump(C, open("paper_final/scripts/paper_stats.json","w"), indent=1)
 for c in C:
     tag = "" if c["n"] > 1 else " (n=1)"

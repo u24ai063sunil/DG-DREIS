@@ -61,3 +61,39 @@ def test_baseline_report_verdicts():
     assert "incomplete" not in t
     t2 = baseline_report([r for r in runs if not (r["exp_id"] == "BR" and r["setting"] == "schrodinger")])
     assert "schrodinger: incomplete data" in t2
+
+
+def test_rad_stream_draws_fresh_batches_from_the_density():
+    cfg = get_config("BRs", "burgers", 1, batch_size=1000, rad_every=10, rad_chunk=300)
+    assert cfg.rad_stream and cfg.rad_every == 10 and cfg.sampler == "rad"
+    assert get_config("BRs", "burgers", 1).rad_every == 100
+    N = 2000
+    s = RADSampler(cfg, N, seed=1)
+    a, _ = s.sample(1000, 0); b, _ = s.sample(1000, 1)
+    assert not np.array_equal(a, b) and (a < N).all()            # uniform and fresh before the first density
+    assert abs((a < 100).mean() - 0.05) < 0.03
+    r2 = np.where(np.arange(N) < 100, 1e4, 1e-4)
+    assert s.refresh(10, lambda idx: (r2[idx], None)) == N
+    c, w = s.sample(1000, 11); d, _ = s.sample(1000, 12)
+    assert (w == 1).all() and not np.array_equal(c, d)
+    # p = eps/mean(eps) + 1: hot points have p ≈ 1 + 20, cold ≈ 1, so ~ 100*21 / (100*21 + 1900) ≈ 0.525 are hot
+    assert abs((c < 100).mean() - 0.525) < 0.06
+    st = s.state_dict(); s2 = RADSampler(cfg, N, seed=99); s2.load_state_dict(st)
+    assert np.array_equal(s2.sample(50, 13)[0], s.sample(50, 13)[0])
+
+
+def test_rad_stream_smoke_and_report(tmp_path):
+    from dreis_lab.analysis import rad_stream_report
+    res = train(get_config("BRs", "burgers", 3, out_dir=str(tmp_path), **TINY, rad_every=10))
+    assert np.isfinite(res["final"]["l2re"]) and res["probe_evals"] == 3 * 40_000
+    runs = []
+    for s in ("burgers", "burgers_sharp", "schrodinger"):
+        for sd in range(2000, 2005):
+            for e, err in (("E0", 10.0), ("BR", 50.0), ("BRs", 5.0), ("E1", 4.0), ("C1q", 6.0), ("C3q", 4.0)):
+                runs.append(_r(e, s, sd, err))
+    t = rad_stream_report(runs)
+    assert "RB0 burgers BRs vs E0: 2.000 (5/5) -> HOLDS" in t
+    assert "RB1 burgers C3q vs BRs: 1.250 (5/5) -> non-inferior" in t
+    assert "RB2 burgers C3q vs BRs: 1.250 (5/5) -> HOLDS" in t
+    assert "incomplete" not in t
+    assert "schrodinger: incomplete data" in rad_stream_report([r for r in runs if r["exp_id"] != "BRs" or r["setting"] != "schrodinger"])

@@ -89,7 +89,10 @@ class RADSampler:
     Every rad_every steps the residual eps = |r| is evaluated on the whole pool (the dense set S0) and a new set of
     batch_size points is drawn from p ∝ eps^k / mean(eps^k) + c (defaults k = c = 1, the paper's recommended and
     Burgers setting; 2,000 steps between resamplings as in its Burgers runs). The set starts uniform; every step
-    trains on the whole set with a plain mean (no importance weights)."""
+    trains on the whole set with a plain mean (no importance weights).
+    rad_stream (nb 22b): the density is kept and a fresh batch of batch_size points is drawn from it every step (with
+    replacement), as every other sampler here does; with rad_every = 100 its probe cost (~1,300 per step) matches
+    DREIS's 1,500."""
     name = "rad"
 
     def __init__(self, cfg, n_pool, seed):
@@ -97,6 +100,7 @@ class RADSampler:
         (self.rng,) = _rngs(seed, 1)
         self.idx = self.rng.choice(n_pool, size=cfg.batch_size, replace=False)
         self.n_resample = 0
+        self.cdf = None                            # rad_stream: cumulative RAD density over the pool (None = uniform)
 
     def refresh(self, step, residual_fn):
         c = self.cfg
@@ -106,7 +110,10 @@ class RADSampler:
                               for s in range(0, self.N, c.rad_chunk)])
         ek = eps ** c.rad_k
         p = ek / max(ek.mean(), 1e-300) + c.rad_c
-        self.idx = self.rng.choice(self.N, size=c.batch_size, replace=False, p=p / p.sum())
+        if c.rad_stream:                           # nb 22b: keep the density; sample() draws a fresh batch from it
+            self.cdf = np.cumsum(p / p.sum())
+        else:
+            self.idx = self.rng.choice(self.N, size=c.batch_size, replace=False, p=p / p.sum())
         self.n_resample += 1
         return self.N
 
@@ -114,17 +121,24 @@ class RADSampler:
         return {}
 
     def sample(self, B, step):
+        if self.cfg.rad_stream:                    # fresh i.i.d. batch every step, uniform until the first density
+            if self.cdf is None:
+                idx = self.rng.integers(0, self.N, size=B)
+            else:
+                idx = np.minimum(np.searchsorted(self.cdf, self.rng.random(B) * self.cdf[-1], side="right"), self.N - 1)
+            return idx, np.ones(B)
         return self.idx, np.ones(len(self.idx))
 
     def diagnostics(self):
         return {"rad_resamples": self.n_resample}
 
     def state_dict(self):
-        return {"rng": self.rng.bit_generator.state, "idx": self.idx, "n": self.n_resample}
+        return {"rng": self.rng.bit_generator.state, "idx": self.idx, "n": self.n_resample, "cdf": self.cdf}
 
     def load_state_dict(self, s):
         self.rng.bit_generator.state = s["rng"]
         self.idx, self.n_resample = np.asarray(s["idx"]), s["n"]
+        self.cdf = None if s.get("cdf") is None else np.asarray(s["cdf"])
 
 
 class RegionalSampler:

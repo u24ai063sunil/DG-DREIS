@@ -149,6 +149,35 @@ Reported without a rule: shift effect per size for both methods; fixed 16×8 vs 
 better on 16×8 than on 8×16.
 Implementation: `NB21_GRIDS` / `NB21_FAMILY` in `dreis_lab/experiments.py`, `grid_family_report` in `dreis_lab/analysis.py`.
 
+### Outcome (run 2026-12-03, Kaggle T4, code 0.16.1; 80 runs, 50 new; verdicts recomputed locally and identical)
+
+| grid | fixed DREIS | ours | ours vs fixed (wins) | cells fixed / ours |
+|------|-------------|------|----------------------|--------------------|
+| 6×6 | 5.448e-3 | 3.061e-3 | 1.780 (5/5) | 36 / 329 |
+| 12×12 | 5.017e-3 | 3.882e-3 | 1.292 (5/5) | 144 / 454 |
+| 25×25 | 3.644e-3 | 3.649e-3 | 0.999 (2/5) | 625 / 1561 |
+| 6×6 shifted | 4.771e-3 | 4.105e-3 | 1.162 (5/5) | 49 / 430 |
+| 12×12 shifted | 3.521e-3 | 3.236e-3 | 1.088 (5/5) | 169 / 476 |
+| 25×25 shifted | 4.332e-3 | 3.785e-3 | 1.145 (5/5) | 676 / 1659 |
+| 16×8 | 4.339e-3 | 4.344e-3 | 0.999 (2/5) | 128 / 620 |
+| 8×16 | 5.016e-3 | 4.891e-3 | 1.026 (3/5) | 128 / 620 |
+
+* **GF1 HOLDS:** fixed spread 1.547.
+* **GF2 NOT met:** fixed spread / ours spread = 1.547 / 1.598 = 0.968. Ours is not less grid-sensitive.
+* **GF3 HOLDS:** random grid 1.166 (5/5; CI 1.147–1.184).
+* **GF4 NOT met:** worst grid 1.089 (4/5; CI 0.94–1.26), below 1.20.
+* **GF5 HOLDS:** a DREIS search first matches one run of ours at k = 3 (k=1 4.46e-3 … k=8 3.30e-3; ours 3.83e-3).
+* Reported: shift effect (unshifted/shifted error) 6×6 fixed 1.142 (3/5), ours 0.746 (0/5); 12×12 fixed 1.425 (5/5),
+  ours 1.200 (5/5); 25×25 fixed 0.841 (2/5), ours 0.964 (2/5). Fixed 16×8 vs 8×16 1.156 (3/5).
+* Predictions: GF1, GF3, GF5 (k ≈ 3), "shift changes fixed 6×6 by > 10%" and "16×8 better than 8×16" right;
+  GF2, GF4 and "shift changes ours by < 10%" wrong (shifting raised ours' 6×6 error by 34% on 5/5 seeds).
+* Post hoc (no rule): ours hit the cell cap only on the stretched grids (620 of 622), where it gained least. Two-way
+  ANOVA on log error (8 grids × 5 seeds): grid effect vs grid×seed noise F = 1.93 (fixed), 1.59 (ours), both p > 0.05
+  (F crit 2.36), so the spread statistic is mostly noise for both methods. Ours ≥ fixed on all 8 grids (min 0.999).
+  Wall clock per run ours/fixed 0.87–1.14.
+* **Paper:** abstract and "What DG-DREIS buys" no longer say that ours stays within 1.11× of the best grid from every
+  start; new paragraph + Table `tab:family` in the robustness section; Discussion and Limitations updated.
+
 ---
 
 ## Notebook 22 — baselines beyond DREIS (frozen 2026-12-02; approved before any run)
@@ -166,6 +195,71 @@ added as BH once its exact algorithm is read from the PDF (not available to auto
 
 Reported: every method vs uniform; fixed DREIS vs RAD; BQ vs E0.
 **Predictions:** BL1 holds on all three PDEs; BL2 uncertain (RAD also needs no grid; best sampler on Burgers in Wu et al.).
+
+### Outcome (run 2026-12-03, Kaggle T4, code 0.16.1; 90 runs, 34 new; merged into v2_all -> 764)
+
+| PDE | E0 uniform | BQ Hammersley fixed | BR RAD (held set) | E1 DREIS paper grid | C1q DREIS 6×6 | C3q ours |
+|-----|-----------|---------------------|-------------------|---------------------|---------------|----------|
+| Burgers | 1.134e-2 | 9.335e-2 | 7.246e-2 | 3.644e-3 | 5.448e-3 | 3.061e-3 |
+| Sharp Burgers | 5.481e-2 | 5.983e-1 | 2.972e-1 | 1.942e-2 | 3.474e-2 | 1.863e-2 |
+| Schrödinger | 4.179e-2 | 2.300e-2 | 4.146e-2 | 2.308e-2 | 2.633e-2 | 2.263e-2 |
+
+* **BL1:** Burgers 30.5 (5/5) HOLDS; Sharp Burgers 32.1 (5/5) HOLDS; Schrödinger 1.016 (3/5) **NOT met**
+  (fixed Hammersley points are as good as DREIS there: 1.82× better than uniform).
+* **BL2:** non-inferior on all three (23.7, 16.0, 1.83; all 5/5).
+* Predictions: BL1 on all three PDEs wrong (Schrödinger). BL2 "uncertain" — met, but see below.
+* **The BR baseline did not work** (diagnosed after the run): on Burgers it is 6.4× worse than uniform (0/5) and on
+  Sharp Burgers 5.4× (0/5); on seed 2000 it ends at 28% error with the IC loss 17× above uniform's. RAD's density
+  and code follow Wu et al. Eq. 2 / Algorithm 2 (k = c = 1, 2,048 points replaced every 2,000 steps), but their
+  training differs in two verified ways (arXiv 2207.10289 v1, §2.1 and §3.3): boundary/initial conditions are
+  enforced exactly (loss = PDE residual only), and each resampled set is trained with 1,000 Adam + 1,000 L-BFGS
+  steps; they also find Random-R insensitive to the period only below 100 steps and report RAD 0.02% vs Random-R
+  1.69% on Burgers (Table 2). Our protocol is Adam-only with soft IC/BC and resamples every step for all other
+  methods. BR also used ~62 residual evaluations per step against DREIS's 1,500.
+  **The BL2 ratios (24×, 16×) are therefore not evidence that ours beats RAD and are not claimed.**
+* Fixed Hammersley (BQ) is 8–11× worse than uniform on both Burgers problems, the same direction as Wu et al.
+  (Hammersley 3.0% vs Random-R 1.7%), larger because there is no L-BFGS; it is a faithful literal baseline.
+* Follow-up: notebook 22b (protocol-matched RAD, BRs), rules below, awaiting approval.
+
+---
+
+## Notebook 22b — RAD matched to our protocol (frozen 2026-12-03; approved before any run)
+
+BRs: RAD density (k = c = 1) recomputed on the 131k pool every 100 steps (~1,300 residual evaluations per step),
+fresh batch of 2,048 drawn from it every step (with replacement), plain mean. Code 0.16.2. Seeds 2000–2004.
+Existing: E0, E1, C1q, C3q, BR.
+
+| ID | Rule |
+|----|------|
+| RB0 | The baseline works: BRs vs E0 > 1.10 with ≥ 4/5 per PDE (else that PDE's RAD comparison is reported, not called fair) |
+| RB1 | Ours vs RAD non-inferior: C3q vs BRs ≥ 1/1.10 on each PDE |
+| RB2 | Ours vs RAD superior: C3q vs BRs > 1.10 with ≥ 4/5 on each PDE |
+
+Reported: E1 vs BRs; BRs vs BR; probe evaluations per step; wall clock.
+**Predictions:** RB0 holds on Burgers and Sharp Burgers, uncertain on Schrödinger; RB1 holds on Schrödinger,
+uncertain on both Burgers problems; RB2 holds on none.
+Implementation: `RADSampler(rad_stream=True)`, `EXPERIMENTS["BRs"]`, `rad_stream_report` in `dreis_lab/analysis.py`.
+
+### Outcome (run 2026-12-03, Kaggle T4, code 0.16.2; 90 runs, 15 new; verdicts recomputed locally and identical; v2_all -> 779)
+
+| PDE | E0 | BR | BRs | C3q | BRs vs E0 | C3q vs BRs |
+|-----|----|----|-----|-----|-----------|------------|
+| Burgers | 1.134e-2 | 7.246e-2 | 2.288e-2 | 3.061e-3 | 0.496 (0/5) | 7.47 (5/5) |
+| Sharp Burgers | 5.481e-2 | 2.972e-1 | 6.419e-2 | 1.863e-2 | 0.854 (1/5) | 3.45 (5/5) |
+| Schrödinger | 4.179e-2 | 4.146e-2 | 6.303e-2 | 2.263e-2 | 0.663 (0/5) | 2.79 (5/5) |
+
+* **RB0 NOT met on all three PDEs:** the protocol-matched RAD is still worse than uniform sampling. By the rule, no RAD
+  comparison is called fair; RB1/RB2 "hold" mechanically and are **not claimed**.
+* Predictions: RB0 on Burgers/Sharp wrong; RB2 "holds on none" wrong as stated (mechanically met, but void by RB0).
+* BRs vs BR: 3.17 (Burgers), 4.63 (Sharp) better; 0.66 on Schrödinger (fresh batch worse than held set there).
+* Post hoc diagnosis (seed 2000, final networks): the RAD density is mild (max ε/mean 20 on Burgers, 10 on
+  Schrödinger; ESS 75–88% of the pool; 99% unique points per batch), so it is not a sampling degeneracy. BRs lags
+  early (Burgers error 0.69 / 0.38 at 2.5k / 7.5k steps vs 0.31 / 0.07 uniform; IC loss 3–5× higher) and catches up
+  only partly. Untested hypothesis: unweighted residual resampling changes the objective relative to soft IC/BC terms;
+  DREIS's importance weights do not.
+* **Decision:** no third RAD variant. Paper: "Other samplers" paragraph (end of Reproducing DREIS) says RAD did not
+  work in our protocol and nothing is claimed against it; Limitations names the open comparison under RAD's own
+  protocol (exact constraints, L-BFGS).
 
 ---
 

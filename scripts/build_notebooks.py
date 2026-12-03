@@ -1323,3 +1323,56 @@ print('=== REPORT END ===')
 open(os.path.join(WORK, 'nb22_report.txt'), 'w').write(t)
 export_results(RES, os.path.join(WORK, 'results_nb22.zip'))'''),
 ])
+
+
+write("22b_rad_matched.ipynb", [
+    md("""# 22b — RAD matched to our training protocol (follow-up to notebook 22)
+
+Notebook 22's RAD (BR) held a set of 2,048 points for 2,000 Adam steps. Wu et al. train each set with L-BFGS and
+exact initial/boundary conditions; in our Adam-only protocol BR was 6× worse than uniform sampling on Burgers.
+
+| run | what | settings |
+|---|---|---|
+| **BRs** | RAD density (Wu et al. 2023, Eq. 2, k = c = 1), fresh batch every step | density recomputed on the 131k pool every 100 steps (~1,300 residual evaluations per step; DREIS probes 1,500); 2,048 points drawn from it each step, plain mean |
+| E0, E1, C1q, C3q, BR | uniform, fixed DREIS (paper grid / 6×6), ours from 6×6, notebook-22 RAD | existing runs (attach the prior zip, else re-run) |
+
+PDEs: Burgers, Sharp Burgers (ν/2), Schrödinger; seeds 2000–2004. **New runs:** 15, ~2.5 h on T4 ×2.
+Without the prior zip: +75 runs.
+
+**Inputs:** dreis-lab-code (**version 0.16.2+**), dreis-lab-data, optionally **dreis-nb22b-prior**
+(`kaggle/results_prior_nb22b.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import rad_stream_rules
+print('=== REPORT START ===')
+print(rad_stream_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB22B_IDS
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+S5 = [2000, 2001, 2002, 2003, 2004]
+PDES = ['burgers', 'burgers_sharp', 'schrodinger']
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', rad_every=20)
+    cfgs = plan(NB22B_IDS, ['burgers'], [2000], **OVR)
+else:
+    cfgs = plan(NB22B_IDS + ['E0', 'E1', 'C1q', 'C3q', 'BR'], PDES, S5, **OVR)
+done = sum(os.path.exists(os.path.join(RES, c.exp_id, c.setting, f'seed{c.seed}', 'final.json')) for c in cfgs)
+print(f'{done} of {len(cfgs)} runs already present (prior zip / earlier versions)')
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, rad_stream_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 22b', end=False)
+t = rad_stream_report(runs, seeds=S5 if not QUICK else [2000], settings=PDES if not QUICK else ['burgers'])
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb22b_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb22b.zip'))'''),
+])

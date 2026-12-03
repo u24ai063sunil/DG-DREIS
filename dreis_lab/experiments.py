@@ -253,6 +253,8 @@ NB21_FAMILY = {"6x6": ("C1q", "C3q"), "12x12": ("C1", "C3"), "25x25": ("E1", "E3
 EXPERIMENTS["BQ"] = dict(sampler="qmc")
 EXPERIMENTS["BR"] = dict(sampler="rad")
 NB22_IDS = ["BQ", "BR"]
+EXPERIMENTS["BRs"] = dict(sampler="rad", rad_stream=True, rad_every=100)   # nb 22b: protocol-matched RAD
+NB22B_IDS = ["BRs"]
 
 # C3m is defined but not run: in all 10 C3q Burgers runs no sibling group ever had S < 1 (median group max-S 4-17),
 # so merging cannot fire on a static shock. Merging is kept for problems whose difficulty moves during training.
@@ -280,7 +282,7 @@ DESCRIPTIONS = {
     "I0L": "Inverse: uniform + L-BFGS", "I1L": "Inverse: fixed DREIS + L-BFGS", "I1qL": "Inverse: fixed 6x6 + L-BFGS",
     "I3qL": "Inverse: ours 6x6 + L-BFGS", "ID3qL": "Inverse: ours direction-adaptive + L-BFGS",
     "I3q": "Inverse: DG-DREIS from 4x coarser grid", "ID3q": "Inverse: DG-DREIS direction-adaptive, 4x coarser",
-    "F1": "Fixed DREIS, 4x finer grid", "BQ": "Quasi-random fixed points (Hammersley)", "BR": "RAD (Wu et al. 2023, k=c=1)", "F3": "DG-DREIS from 2x finer start", "F3m": "DG-DREIS from 2x finer start + merging",
+    "F1": "Fixed DREIS, 4x finer grid", "BQ": "Quasi-random fixed points (Hammersley)", "BR": "RAD (Wu et al. 2023, k=c=1)", "BRs": "RAD density refreshed every 100 steps, fresh batch every step", "F3": "DG-DREIS from 2x finer start", "F3m": "DG-DREIS from 2x finer start + merging",
 }
 
 
