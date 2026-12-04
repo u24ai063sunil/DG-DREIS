@@ -15,6 +15,8 @@ The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` an
   (≈ 10 pages). On 4 Dec it was cut to ≈ 6,050 words and 16 floats (≈ 8 pages): Table `tab:sens` became two sentences,
   and every section was tightened without dropping a reported result or failed rule. **Compiled on Overleaf (4 Dec):
   exactly 8 pages, page 8 full, no unresolved references** (`DG-DREIS_paper.pdf`). Any addition now needs an equal cut.
+  After notebook 24 the h-adaptive result was added to "Other samplers" and Limitations with an equal cut
+  (6,043 → 6,044 words, same floats); recompile on Overleaf to confirm it is still 8 pages.
   * If it still exceeds 8 pages, drop `fig:inverse` next (the text gives both phases), then shorten the captions.
   * The last page is balanced with `\IEEEtriggeratref{14}` (reference 14 starts the second column). Adjust the number if the references move.
   * If it is under 7, the supplementary material in `../paper/` has more detail.
@@ -24,7 +26,7 @@ The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` an
 
 ## Where the numbers come from
 * `scripts/paper_stats.py` computes every ratio, 95% confidence interval (t-interval on log-ratios across paired
-  seeds) and sign test from `results/v2_all` (819 runs). Its output is `scripts/paper_stats.json`.
+  seeds) and sign test from `results/v2_all` (849 runs). Its output is `scripts/paper_stats.json`.
 * `scripts/make_fig_rescue.py` draws Fig. `fig:rescue` (rescue vs grid sensitivity, six PDEs) and prints its numbers.
 * `scripts/make_figures.py` regenerates all five figures from the same runs.
 * Both are run from the project root with `.venv/bin/python paper_final/scripts/<name>.py` and need the local

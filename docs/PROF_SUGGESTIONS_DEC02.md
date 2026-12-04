@@ -8,7 +8,7 @@ Kaggle notebooks 21–23 (plan at the end).
 | 1 | Split by highest benefit (within-cell variation), not hottest first; compare with the true best split on a frozen network | Oracle study done (below); GPU test in nb 23 |
 | 2 | On ~3000-cell grids many cells are rarely probed; add a staleness bonus | Staleness measured (below); bonus test in nb 23 |
 | 3 | Our win is "no grid search"; measure it (equal GPU hours, error vs time, many grid shapes); fix the negative "what we claim" | Equal-budget and error-vs-time done and in the paper; shifted/stretched grids in nb 21 |
-| 4 | More baselines: quasi-random fixed points, RAD, h-adaptive collocation | nb 22 |
+| 4 | More baselines: quasi-random fixed points, RAD, h-adaptive collocation | Done: nb 22, 22b, 24 (RAD and h-adaptive lose to uniform in our protocol; nothing claimed against them) |
 
 ---
 
@@ -147,6 +147,19 @@ edges); config `grid_shift_x/t`; experiments `G6s_1/3, G12s_1/3, G25s_1/3, G16x8
 `RULE_REGISTRY.md`; tests `tests/test_notebook21.py` (117 tests pass). Upload: new versions of **dreis-lab-code**
 (0.16.0) and **dreis-lab-data**, plus a new dataset **dreis-nb21-prior** from `kaggle/results_prior_nb21.zip`.
 
+## Step E: notebook 24, h-adaptive collocation (done 4 Dec)
+
+Transcribed from Trynda et al. 2025 (PDF supplied by the user): mesh rebuilt from the 6×6 (6×5) coarse start at every
+adaptation, elements broken 2×2 while mean r² > 10⁻³, down to depth 3; elements drawn ∝ residual L2 norm, uniform
+inside, no weights. BH as published (2,048 points held for 1,000 steps); BHs adapted every 100 steps with a fresh batch
+every step. Rules BH0–BH2 approved 4 Dec before the run (`RULE_REGISTRY.md`).
+
+**Result:** both variants are worse than uniform sampling on every PDE (BH 7–9×, BHs 2.4–6.5×; 0/30 seeds better), so
+BH0 fails everywhere and, as with RAD, no comparison is called fair and BH1/BH2 are not evaluated. Answer to the
+professor: two published residual-driven baselines (RAD, h-adaptive) were implemented from their papers and run in two
+variants each; neither beat uniform sampling in our soft-constraint, Adam-only protocol. Both resample without
+importance weights (post hoc observation, untested as a cause).
+
 ## Step C: notebook 22 (done 3 Dec) and 22b (built)
 
 **Result:** fixed Hammersley points lose badly to every resampling method on both Burgers problems (8–11× worse than
@@ -169,3 +182,4 @@ experiments BQ, BR; rules BL1–BL2; `tests/test_notebook22.py`. RAD settings ch
 2207.10289 §2.3.2, §3.3: k = c = 1 "usually a good default", Burgers N = 2000 resampled every 2,000 iterations).
 **h-adaptive collocation (Trynda et al. 2025):** the publisher, SSRN and both repositories block automated download,
 and our docs record only its mechanism, not its tolerance or schedule. It will be added as BH from the PDF.
+**Update 4 Dec:** the user supplied the PDF; implemented as BH/BHs in notebook 24 (see Step E).

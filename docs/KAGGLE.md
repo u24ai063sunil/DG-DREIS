@@ -37,7 +37,7 @@ run that the remaining notebooks need. Each notebook's first cells extract it in
 | 22_baselines | 34 (+55 without the prior zip) | **0.16.1** | `kaggle/results_prior_nb22.zip` | ~4 h | **done 3 Dec** — BL1 holds on Burgers/Sharp, not on Schrödinger; BL2 non-inferior on all, but BR failed as a baseline (6× worse than uniform on Burgers; protocol mismatch) → 22b; `results/results_nb22.zip` |
 | 22b_rad_matched | 15 (+75 without the prior zip) | **0.16.2** | `kaggle/results_prior_nb22b.zip` | ~2.5 h | **done 3 Dec** — RB0 not met on any PDE (RAD still worse than uniform); no RAD claim; `results/results_nb22b.zip` |
 | 23_benefit_staleness | 40 (+70 without the prior zip) | **0.17.0** | `kaggle/results_prior_nb23.zip` | ~5.5 h | **done 4 Dec** — no rule for 'better' met (BB1, ST1), no harm anywhere (BB2, ST2); `results/results_nb23.zip` |
-| 24_hadaptive | 30 (+90 without the prior zip) | **0.18.0** | `kaggle/results_prior_nb24.zip` | ~5 h | **built 4 Dec, rules approved 4 Dec** — h-adaptive collocation (Trynda et al. 2025): BH as published, BHs fresh batch every step |
+| 24_hadaptive | 30 (+90 without the prior zip) | **0.18.0** | `kaggle/results_prior_nb24.zip` | ~5 h | **done 4 Dec** — BH0 not met for BH or BHs on any PDE (0/30 seeds beat uniform; 2.4–9× worse); no h-adaptive claim, BH1/BH2 not evaluated; `results/results_nb24.zip` |
 
 The current upload set should be rebuilt after code changes: `./scripts/make_bundles.sh` →
 `kaggle/dreis-lab-code.zip` (**0.15.0+**) and `kaggle/dreis-lab-data.zip` (includes `burgers_sharp.npz` when present).

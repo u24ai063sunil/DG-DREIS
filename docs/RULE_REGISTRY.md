@@ -399,3 +399,23 @@ refined; error at 6k BH 0.49, BHs 0.19, uniform 0.10, C3q 0.12.
 holds on both Burgers problems, uncertain on Schrödinger.
 Implementation: `HAdaptiveSampler`, `EXPERIMENTS["BH"/"BHs"]`, `nb24_report` in `dreis_lab/analysis.py`;
 tests `tests/test_notebook24.py`.
+
+### Result (run 4 Dec on Kaggle T4, code 0.18.0; 30 new runs; recomputed locally from `results/results_nb24.zip`)
+
+| PDE | E0 | BH | BHs | BH vs E0 | BHs vs E0 | C3q vs BH | C3q vs BHs | BHs vs BH | mean cells BH / BHs |
+|-----|----|----|-----|----------|-----------|-----------|------------|-----------|---------------------|
+| Burgers | 1.134e-2 | 8.425e-2 | 2.718e-2 | 0.135 (0/5) | 0.417 (0/5; CI 0.34–0.52) | 27.5 (5/5) | 8.88 (5/5) | 3.10 (5/5) | 406 / 62 |
+| Sharp Burgers | 5.481e-2 | 4.660e-1 | 1.464e-1 | 0.118 (0/5) | 0.374 (0/5; CI 0.26–0.54) | 25.0 (5/5) | 7.86 (5/5) | 3.18 (5/5) | 1353 / 369 |
+| Schrödinger | 4.179e-2 | 3.733e-1 | 2.727e-1 | 0.112 (0/5) | 0.153 (0/5; CI 0.11–0.21) | 16.5 (5/5) | 12.0 (5/5) | 1.37 (4/5) | 275 / 164 |
+
+* **BH0 NOT met** for either variant on any PDE (0/30 seeds better than uniform). By the rule, the h-adaptive
+  comparison is reported but not called fair; **BH1 and BH2 are not evaluated.**
+* Predictions: "BH0 fails for BH" right on all three; BHs was "uncertain" and failed on all three. BH1/BH2
+  predictions untestable.
+* Reported: fixed DREIS E1 vs BH 23.1 / 24.0 / 16.2×, vs BHs 7.5 / 7.5 / 11.8× (all 5/5).
+* Post hoc diagnostics (not ruled): with the absolute tolerance 10⁻³, the BHs mesh on Burgers shrank back to the
+  coarse 36 cells by the end on 2 of 5 seeds (no element above tolerance); on the other PDEs the final meshes keep
+  100–1,500 cells refined to depth 3. Like RAD (nb 22/22b), both variants resample without importance weights and
+  lose to uniform sampling under our soft-constraint, Adam-only protocol; which difference causes this is untested.
+* **Paper:** §VI-A "Other samplers" (RAD and h-adaptive in one sentence pair), Limitations, Table `tab:related` (merge
+  column: "rebuild"), run count 849.

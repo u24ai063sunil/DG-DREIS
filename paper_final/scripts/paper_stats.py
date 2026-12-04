@@ -54,6 +54,9 @@ for s23 in ("burgers", "burgers_sharp", "schrodinger"):
     C += [pair("C3q","C3b",s23,O), pair("D3q","C3b",s23,O)]
 for e23, s23 in (("E4","burgers"),("F1","burgers"),("F3","burgers"),("E4","schrodinger"),("F3","schrodinger")):
     C.append(pair(e23, e23 + "s", s23, O))
+# notebook 24: h-adaptive collocation (Trynda et al. 2025), as published (BH) and with a fresh batch (BHs)
+for s24 in ("burgers", "burgers_sharp", "schrodinger"):
+    C += [pair("BH","E0",s24,O), pair("BHs","E0",s24,O), pair("BH","C3q",s24,O), pair("BHs","C3q",s24,O)]
 json.dump(C, open("paper_final/scripts/paper_stats.json","w"), indent=1)
 for c in C:
     tag = "" if c["n"] > 1 else " (n=1)"
