@@ -16,7 +16,7 @@ The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` an
   and every section was tightened without dropping a reported result or failed rule. **Compiled on Overleaf (4 Dec):
   exactly 8 pages, page 8 full, no unresolved references** (`DG-DREIS_paper.pdf`). Any addition now needs an equal cut.
   After notebook 24 the h-adaptive result was added to "Other samplers" and Limitations with an equal cut
-  (6,043 → 6,044 words, same floats); recompile on Overleaf to confirm it is still 8 pages.
+  (6,043 → 6,044 words, same floats). Recompiled on Overleaf 4 Dec 17:09: still exactly 8 pages, page 8 full. Then Table `tab:repro` Schrödinger moved from one seed to five (1.81×, 5/5; same length): recompile once more.
   * If it still exceeds 8 pages, drop `fig:inverse` next (the text gives both phases), then shorten the captions.
   * The last page is balanced with `\IEEEtriggeratref{14}` (reference 14 starts the second column). Adjust the number if the references move.
   * If it is under 7, the supplementary material in `../paper/` has more detail.

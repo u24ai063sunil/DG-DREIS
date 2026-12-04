@@ -4,6 +4,7 @@ Thank you for the four suggestions. We tested each with decision rules fixed and
 (`docs/RULE_REGISTRY.md`), on paired seeds 2000–2004, and we report the rules that failed as failures. Since your review
 the study has grown from 620 to 849 runs (notebooks 21, 22, 22b, 23 and 24). The detailed log is
 `docs/PROF_SUGGESTIONS_DEC02.md`.
+Section 5 gives the status of your six critiques of 18 Nov, including the two that are only partly answered.
 
 **Summary**
 
@@ -146,6 +147,23 @@ grid" does not hold, and the paper no longer claims it.
 - Observation, not tested: RAD and h-adaptive both train on residual-proportional points without importance weights,
   while DREIS and ours reweight; both lost to uniform sampling in our protocol. Comparisons under their own protocols
   are listed as open in Limitations.
+
+## 5. Status of your 18 Nov critiques
+
+These were answered in the paper over notebooks 19 and 20 and the December work; this is the first written summary.
+
+| # | Critique | What we did | Status | In the paper |
+|---|---|---|---|---|
+| 1 | Does not beat DREIS on its tuned grid (0.97); the benefit is only less tuning | Accepted, and the claim is now about this. "Less tuning" is measured: one run of ours matches a DREIS search over about 3 grids at equal GPU time (section 3 above) | **Answered** | Abstract, "What DG-DREIS buys", Limitations |
+| 2 | Gains only on Burgers and (slightly) Schrödinger | Two new problems with rules fixed in advance (nb 19): the rescue holds on a sharper Burgers shock (1.87×, 4/5) and is harmless on a 2-D Poisson peak, where a 6×6 grid is already enough (1.005). Across the six original PDEs the gain tracks how much the coarse grid costs fixed DREIS (log-scale slope 0.93, r = 0.94), so KdV, Allen–Cahn and VCMS are negative controls | **Answered** | `sec:sharp`, Table `tab:coarse`, Fig. `fig:rescue`, Discussion |
+| 3 | Many 5-seed results; narrow and failed rules; no registration | Both main claims are now on more seeds: Burgers rescue 1.63× (15/15), Schrödinger 1.17× (10/10; fresh seeds 5/5). The eight headline comparisons survive a Holm correction (adjusted p ≤ 0.009). Narrow misses are reported as failed, with their numbers. Rules are committed to git before each run | **Mostly answered.** Still open: the rules are in our git history, not a public registry; the paper says so | Protocol ("Decision rules") |
+| 4 | Every problem is 1-D in space; the 2^d cost of a quadtree is untested | One problem that is 2-D in space (the Poisson peak): ours does no harm, but resolution does not matter there, so it shows no rescue. The text notes that a direction-adaptive split adds one cell in any dimension (a quadtree split adds 2^d − 1) | **Partly answered.** An (x, y, t) problem with a k-d tree, the real 2^d test, was not built | Limitations |
+| 5 | Inverse problem: no benefit after L-BFGS | Accepted. We claim the Adam-phase benefit only (1.37–1.44× from the coarse grid, 5/5). After L-BFGS every sampler recovers ν to 0.35–0.63% (DREIS vs. uniform 0.89, CI 0.74–1.06). DREIS reaches 1% error in 36% fewer L-BFGS iterations, but ours and fixed DREIS do not differ there | **Answered** | Inverse section, Limitations |
+| 6 | Our reproduction does not match Yu et al. (Schrödinger); publication status of DREIS | The paper compares methods only under one shared protocol. Yu et al. report ranges for the network and optimiser and single values without seed counts, and our per-seed Burgers gain of DREIS over uniform already ranges 1.95–7.46×. Burgers matches (3.11×, 5/5, vs. 3.59×). **Updated now:** Schrödinger on 5 seeds is 1.81× (5/5, CI 1.49–2.20; the earlier 1.63× was one seed) vs. their 4.23×. DREIS is cited as an SSRN preprint; we found no journal version | **Mostly answered.** Still open: KdV, Allen–Cahn and VCMS-FL are on one seed, as the table marks | Section "Reproducing DREIS", Table `tab:repro` |
+
+Both remaining gaps (a public registry, a 3-D test of the quadtree cost) are listed in the paper rather than claimed.
+The 5-seed reruns for the three single-seed reproduction rows (18 runs) would take about 13 GPU hours if you think they are
+needed.
 
 ---
 

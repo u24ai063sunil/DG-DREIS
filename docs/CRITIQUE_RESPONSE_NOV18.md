@@ -146,3 +146,10 @@ Poisson no harm, Schrödinger 1.17× (10/10); new Section `sec:sharp`; two rows 
 the two new PDEs in Fig. `fig:rescue` (not used in the fit; Sharp Burgers predicted 1.69, observed 1.87); direction-
 adaptive failure on Sharp Burgers stated; Discussion no longer claims grid sensitivity can always be read from the
 problem (Poisson peak counter-example); Limitations: one 2-D case, harmlessness only; 108 tests. Overleaf zip rebuilt.
+
+## Status summary sent with the Dec 2 reply (4 Dec 2026)
+
+Section 5 of [`PROF_RESPONSE_DEC02.md`](PROF_RESPONSE_DEC02.md) gives the professor the status of all six critiques:
+#1, #2 and #5 answered; #3 and #6 mostly answered (no public registry; KdV, Allen–Cahn and VCMS-FL reproduction still
+one seed); #4 partly answered ((x, y, t) / k-d tree test not built). Table `tab:repro` Schrödinger updated 4 Dec to
+5 seeds: DREIS vs uniform 1.81× (5/5, CI 1.49–2.20), replacing the single-seed 1.63×.

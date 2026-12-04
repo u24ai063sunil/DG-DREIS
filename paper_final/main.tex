@@ -194,7 +194,7 @@ VCMS-SD & $[0,1]\times[0,1]$ & $36\times28$ & 4 & 0.12 / 0 & 60k \\
 
 \section{Results}
 \subsection{Reproducing DREIS}
-On Burgers, DREIS reduces the error of uniform sampling by $3.11\times$ (5/5 seeds; CI 1.61--6.00), close to the $3.59\times$ reported by Yu et al.~\cite{yu_dreis} (Table~\ref{tab:repro}). On other problems the absolute errors and Yu ratios diverge sharply (e.g.\ Schr\"odinger $1.63\times$ vs.\ $4.23\times$ in~\cite{yu_dreis}), which is expected: key training details in that preprint are unreported (it gives ranges for the network and optimiser, and single values without seed counts), so we do not claim to match their absolute numbers and interpret only relative rankings under one shared protocol. Single-seed ratios are fragile: our per-seed Burgers gain of DREIS over uniform sampling ranges from $1.95\times$ to $7.46\times$.
+On Burgers, DREIS reduces the error of uniform sampling by $3.11\times$ (5/5 seeds; CI 1.61--6.00), close to the $3.59\times$ reported by Yu et al.~\cite{yu_dreis} (Table~\ref{tab:repro}). On other problems the absolute errors and Yu ratios diverge sharply (e.g.\ Schr\"odinger $1.81\times$ vs.\ $4.23\times$ in~\cite{yu_dreis}), which is expected: key training details in that preprint are unreported (it gives ranges for the network and optimiser, and single values without seed counts), so we do not claim to match their absolute numbers and interpret only relative rankings under one shared protocol. Single-seed ratios are fragile: our per-seed Burgers gain of DREIS over uniform sampling ranges from $1.95\times$ to $7.46\times$.
 
 \begin{table}[t]
 \centering
@@ -207,7 +207,7 @@ On Burgers, DREIS reduces the error of uniform sampling by $3.11\times$ (5/5 see
 PDE & uniform & DREIS & gain (ours) & gain in~\cite{yu_dreis} \\
 \midrule
 Burgers & $1.13\mathrm{e}{-2}$ & $3.58\mathrm{e}{-3}$ & $3.11\times$ (5/5) & $3.59\times$ \\
-Schr\"odinger & $4.81\mathrm{e}{-2}$ & $2.31\mathrm{e}{-2}$ & $1.63\times$ (1) & $4.23\times$ \\
+Schr\"odinger & $4.18\mathrm{e}{-2}$ & $2.31\mathrm{e}{-2}$ & $1.81\times$ (5/5) & $4.23\times$ \\
 KdV & $3.07\mathrm{e}{-2}$ & $2.31\mathrm{e}{-2}$ & $1.72\times$ (1) & $1.01\times$ \\
 VCMS-FL & $1.90\mathrm{e}{-3}$ & $1.73\mathrm{e}{-3}$ & $1.14\times$ (1) & $2.70\times$ \\
 VCMS-SD & $1.39\mathrm{e}{-3}$ & $1.32\mathrm{e}{-3}$ & $1.05\times$ (4/5) & $4.18\times$ \\
