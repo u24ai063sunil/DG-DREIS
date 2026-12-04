@@ -1381,6 +1381,90 @@ def rad_stream_report(runs, seeds=range(2000, 2005), settings=("burgers", "burge
     return "\n".join(out + v)
 
 
+NB24_RULES = """# Notebook 24 rules (fixed before any run; seeds 2000–2004; ratio > 1 = first-named better)
+Professor's suggestion 4: h-adaptive collocation (Trynda et al. 2025, J. Comput. Sci. 91, 102684), transcribed from
+the paper. Every bh_every steps the guiding mesh restarts from the coarse mesh (6x6 Burgers, 6x5 Schrödinger, the same
+start as C3q) and breaks every element (2x2 at the midpoint) whose size-normalised residual (mean r^2 on the element;
+our reading of "normalised by element size") exceeds 1e-3 (their 2-D tolerance), repeatedly, down to depth 3 (48x48).
+Elements are drawn with probability proportional to their residual L2 norm sqrt(area * mean r^2), points uniformly
+inside; plain mean, no importance weights; residuals evaluated on the whole 131k pool at each adaptation.
+  BH  as published: one population of 2,048 points held for 1,000 steps between adaptations.
+  BHs our protocol: the same density adapted every 100 steps, a fresh batch of 2,048 drawn every step (as BRs, nb 22b).
+Departures shared by every method here: uniform initial/boundary points, Adam, a fixed budget (the paper stops at a
+tolerance). PDEs: Burgers, Sharp Burgers (nu/2), Schrödinger. Existing runs: E0, E1, C1q, C3q, BR, BRs.
+Pilot (CPU, Burgers seed 2000, first 6k of 40k steps, run before these rules; no setting changed after it): both
+variants refine ~1,500 of 2,304 cells; error at 6k: BH 0.49, BHs 0.19, uniform 0.10, C3q 0.12.
+
+BH0 the baseline works (per PDE and variant): BH or BHs vs uniform E0 > 1.10 with >= 4/5. Where neither variant meets
+    it, the h-adaptive comparison on that PDE is reported but not called fair.
+BH1 ours vs h-adaptive, non-inferiority: C3q vs the more accurate working variant >= 1/1.10 on each PDE where BH0 holds.
+BH2 ours vs h-adaptive, superiority: C3q vs the more accurate working variant > 1.10 with >= 4/5 on those PDEs.
+Reported (no rule): E1 vs BH/BHs; BHs vs BH; C3q vs each variant; mean cells; probe evaluations per step; wall clock.
+
+Predictions: BH0 fails for BH on all three PDEs (the held population stalls, as RAD's did in nb 22). For BHs, BH0 is
+uncertain on all three (it lags uniform early, as BRs did). Where a variant works, BH1 holds; BH2 holds on Burgers
+and Sharp Burgers and is uncertain on Schrödinger."""
+
+
+def nb24_rules():
+    return NB24_RULES.strip()
+
+
+def nb24_report(runs, seeds=range(2000, 2005), settings=("burgers", "burgers_sharp", "schrodinger")):
+    """Notebook 24 automatic verdicts BH0-BH2 (h-adaptive collocation baseline), plus a table of every method."""
+    import numpy as np
+    seeds = list(seeds)
+    methods = ["E0", "BH", "BHs", "BR", "BRs", "E1", "C1q", "C3q"]
+    out = [nb24_rules()]
+    v = ["", "## Automatic verdicts (rules fixed before run)"]
+    f_ = lambda t: "-" if t[0] is None or not t[2] else f"{t[0]:.3f} ({t[1]}/{t[2]})"
+    gm = lambda rr: float(np.exp(np.mean([np.log(robust(r)) for r in rr])))
+    for s in settings:
+        rs = _subset(runs, s, seeds)
+        out += ["", f"## {s}", "method | seeds | geo-mean L2RE | vs uniform E0 (wins/n) | ours C3q vs method (wins/n) | "
+                "mean cells | probe evals/step | wall s"]
+        for e in methods:
+            rr = [r for r in rs if r["exp_id"] == e]
+            if not rr:
+                continue
+            c0 = f_(_paired(rs, s, e, "E0")) if e != "E0" else "-"
+            co = f_(_paired(rs, s, "C3q", e)) if e != "C3q" else "-"
+            cells = [(r.get("grid") or {}).get("leaf_count") for r in rr]
+            cells = f"{np.mean([c for c in cells if c]):.0f}" if any(cells) else "-"
+            pe = np.mean([r.get("probe_evals", 0) / max(r.get("steps", 1), 1) for r in rr])
+            out.append(f"{e} | {len(rr)} | {gm(rr):.3e} | {c0} | {co} | {cells} | {pe:.0f} | "
+                       f"{np.mean([r.get('wall_clock_s', 0) for r in rr]):.0f}")
+        works = []
+        for b in ("BH", "BHs"):
+            r0, w0, n0 = _paired(rs, s, b, "E0")
+            if r0 is None or n0 < len(seeds):
+                v.append(f"BH0 {s} {b} vs E0: incomplete data")
+                continue
+            ok = r0 > 1.10 and w0 >= _need(n0)
+            v.append(f"BH0 {s} {b} vs E0: {r0:.3f} ({w0}/{n0}) -> " + ("HOLDS (baseline works)" if ok else "NOT met"))
+            if ok:
+                works.append(b)
+        if not works:
+            v.append(f"BH1/BH2 {s}: no h-adaptive variant beat uniform sampling -> comparison not called fair")
+        else:
+            best = min(works, key=lambda b: gm([r for r in rs if r["exp_id"] == b]))
+            r1, w1, n1 = _paired(rs, s, "C3q", best)
+            if r1 is None or n1 < len(seeds):
+                v.append(f"BH1/BH2 {s}: incomplete data")
+            else:
+                v.append(f"BH1 {s} C3q vs {best} (most accurate working variant): {r1:.3f} ({w1}/{n1}) -> "
+                         + ("non-inferior" if r1 >= 1 / 1.10 else "WORSE than h-adaptive"))
+                v.append(f"BH2 {s} C3q vs {best}: {r1:.3f} ({w1}/{n1}) -> "
+                         + ("HOLDS (ours better)" if r1 > 1.10 and w1 >= _need(n1) else "NOT met"))
+        for a, b, lab in (("E1", "BH", "fixed DREIS E1 vs BH"), ("E1", "BHs", "fixed DREIS E1 vs BHs"),
+                          ("BHs", "BH", "BHs vs BH (fresh batch vs held set)"), ("C3q", "BH", "C3q vs BH"),
+                          ("C3q", "BHs", "C3q vs BHs")):
+            t = _paired(rs, s, a, b)
+            if t[0] is not None:
+                v.append(f"   reported: {lab} {f_(t)}")
+    return "\n".join(out + v)
+
+
 NB23_RULES = """# Notebook 23 rules (fixed before any run; seeds 2000–2004; ratio > 1 = first-named better)
 Professor's suggestions 1 and 2 of 2 Dec. Existing runs: C3q (ours from 6x6: hot leaves split 2x2, hottest first),
 D3q (direction-adaptive), E1 (fixed DREIS, paper grid), E4 (fixed 50x50), F1 (fixed 100x100), F3 (ours from 50x50).

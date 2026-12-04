@@ -378,3 +378,24 @@ Implementation: `split_rank="benefit"`, `stale_age`, `stale_frac` in `RunConfig`
   A fix would reset the age only for leaves that received probes and skip zero-allocation leaves in the bonus.
 * **Paper:** third paragraph of §"Refining the split rule and the sampling signal" (oracle numbers + both tests).
 
+## Notebook 24 — h-adaptive collocation baseline (frozen 2026-12-04; approved before any run)
+
+Transcribed from Trynda et al. 2025 (J. Comput. Sci. 91, 102684; Listings 1–3, Sec. 4.2, 8): mesh rebuilt from the
+coarse mesh at every adaptation, elements broken 2×2 while mean r² > 10⁻³ (2-D tolerance) down to depth 3; element
+probability ∝ residual L2 norm; uniform inside; no weights. BH: population of 2,048 held for 1,000 steps (as
+published). BHs: adapted every 100 steps, fresh batch every step. Both from the C3q coarse start. Code 0.18.0.
+Seeds 2000–2004. Existing: E0, E1, C1q, C3q, BR, BRs.
+
+| ID | Rule |
+|----|------|
+| BH0 | The baseline works: BH or BHs vs E0 > 1.10 with ≥ 4/5 per PDE (else that PDE's comparison is reported, not called fair) |
+| BH1 | Ours non-inferior: C3q vs the more accurate working variant ≥ 1/1.10 on each PDE where BH0 holds |
+| BH2 | Ours superior: C3q vs the more accurate working variant > 1.10 with ≥ 4/5 on those PDEs |
+
+Reported: E1 vs BH/BHs; BHs vs BH; C3q vs each; cells; probe evaluations per step; wall clock.
+Pilot before the rules (CPU, Burgers seed 2000, 6k of 40k steps; nothing changed after it): ~1,500 of 2,304 cells
+refined; error at 6k BH 0.49, BHs 0.19, uniform 0.10, C3q 0.12.
+**Predictions:** BH0 fails for BH on all PDEs; uncertain for BHs on all; where a variant works, BH1 holds and BH2
+holds on both Burgers problems, uncertain on Schrödinger.
+Implementation: `HAdaptiveSampler`, `EXPERIMENTS["BH"/"BHs"]`, `nb24_report` in `dreis_lab/analysis.py`;
+tests `tests/test_notebook24.py`.

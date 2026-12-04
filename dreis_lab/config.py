@@ -34,12 +34,21 @@ class RunConfig:
     n_pool: int = 131_072                  # [OURS] pool-sizing rule
 
     # --- sampler selection ---
-    sampler: str = "regional"              # "uniform" | "regional" | nb 22 baselines: "qmc" (fixed Hammersley) | "rad"
+    sampler: str = "regional"              # "uniform" | "regional" | nb 22 baselines: "qmc" (fixed Hammersley) | "rad" | nb 24: "hadaptive"
     rad_k: float = 1.0                     # [WU2023] RAD density eps^k / mean(eps^k) + c, eps = |residual|
     rad_c: float = 1.0                     # [WU2023]
     rad_every: int = 2000                  # [WU2023] steps between resamplings (their Burgers setting)
     rad_chunk: int = 32768                 # residual evaluation chunk on the pool
     rad_stream: bool = False               # nb 22b: draw a fresh batch from the RAD density every step (the set is not held)
+    # nb 24 baseline "hadaptive": Trynda et al. 2025, J. Comput. Sci. 91, 102684 (docs/paper/trynda2025.pdf)
+    bh_every: int = 1000                   # [TRYNDA] "1000 epochs per iteration" (Sec. 8): steps between adaptations
+    bh_tol: float = 1e-3                   # [TRYNDA] threshold1 = 1e-3 for 2-D problems (Sec. 4.2, 8.4-8.5)
+    bh_indicator: str = "ms"               # [TRYNDA] element residual normalised by element size: "ms" = mean r^2
+                                           #   (squared L2 norm / measure; our reading) | "rms" = sqrt(mean r^2)
+    bh_split: str = "quad"                 # [TRYNDA] "middle point adaptation": 2 x 2 at the midpoint | "longest"
+    bh_stream: bool = False                # [TRYNDA] False: one population of batch_size points held between
+                                           #   adaptations (Listing 1) | True (nb 24 BHs): fresh batch every step
+    bh_max_cells: int = 0                  # 0: no cap; the finest mesh (T_dense) is set by D_max
 
     # --- DREIS (paper) ---
     grid_nx: int = 25                      # [PAPER] per setting

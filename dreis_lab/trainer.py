@@ -17,7 +17,7 @@ from .grid import Grid
 from .metrics import error_metrics, iso_accuracy, vcms_diagnostics
 from .model import MLP
 from .pdes import VCMS, make_pde
-from .samplers import QMCSampler, RADSampler, RegionalSampler, UniformSampler, hammersley
+from .samplers import HAdaptiveSampler, QMCSampler, RADSampler, RegionalSampler, UniformSampler, hammersley
 
 
 def run_dir(cfg: RunConfig) -> str:
@@ -115,7 +115,7 @@ def train(cfg: RunConfig, log=print) -> dict:
                     shift=(cfg.grid_shift_x, cfg.grid_shift_t))
         for _ in range(cfg.init_split):
             grid.split(np.arange(grid.L))
-        sampler = RegionalSampler(cfg, grid, samp_seed)
+        sampler = (HAdaptiveSampler if cfg.sampler == "hadaptive" else RegionalSampler)(cfg, grid, samp_seed)
 
     xr, tr, Ur = pde.reference(cfg.data_dir)
     xr_t = torch.tensor(xr, dtype=torch.float32, device=dev)
@@ -240,7 +240,7 @@ def train(cfg: RunConfig, log=print) -> dict:
             if not np.isfinite(losses[step - 1]):
                 log(f"[{cfg.exp_id}/{cfg.setting}/seed{cfg.seed}] non-finite loss at step {step}; stopping")
                 break
-        if cfg.sampler == "regional" and (step % cfg.snapshot_every == 0 or step == cfg.iterations):
+        if cfg.sampler in ("regional", "hadaptive") and (step % cfg.snapshot_every == 0 or step == cfg.iterations):
             snaps[f"grid_step{step}"] = sampler.snapshot()
         if step % cfg.ckpt_every == 0 and step < cfg.iterations:
             write_log(); save_ckpt()
@@ -270,7 +270,8 @@ def train(cfg: RunConfig, log=print) -> dict:
                  grid={k: last.get(k) for k in ("leaf_count", "max_depth", "split_total", "merge_total", "refined_area_frac",
                                                "split_x", "split_t", "split_xt", "max_lx", "max_lt", "gate_blocked", "merge_similar_total",
                                                "mass_refined", "top10_share", "band_precision", "band_recall",
-                                               "mass_in_band", "centroid_err", "stale_probed", "age_median", "age_gt10", "age_max")},
+                                               "mass_in_band", "centroid_err", "stale_probed", "age_median", "age_gt10", "age_max",
+                                               "bh_adapts", "bh_rounds", "bh_above_tol", "bh_max_depth")},
                  device=str(dev), gpu=(torch.cuda.get_device_name(dev) if dev.type == "cuda" else platform.processor()),
                  code_version=__version__)
     if inv is not None:

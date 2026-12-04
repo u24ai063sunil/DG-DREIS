@@ -30,3 +30,6 @@ Ojas-Study/
 .~lock.*#
 *.swp
 .DS_Store
+
+# Papers saved for transcription (nb 24: Trynda et al. 2025); not redistributed
+docs/paper/*.pdf

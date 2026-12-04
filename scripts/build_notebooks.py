@@ -1435,3 +1435,60 @@ print('=== REPORT END ===')
 open(os.path.join(WORK, 'nb23_report.txt'), 'w').write(t)
 export_results(RES, os.path.join(WORK, 'results_nb23.zip'))'''),
 ])
+
+
+write("24_hadaptive.ipynb", [
+    md("""# 24 — h-adaptive collocation baseline (Trynda et al. 2025; professor's suggestion 4)
+
+Transcribed from the paper (J. Comput. Sci. 91, 102684): every 1,000 steps the guiding mesh restarts from the coarse
+mesh and breaks (2×2 at the midpoint) every element whose mean squared residual exceeds 10⁻³, until none does or
+depth 3 is reached; elements are drawn with probability ∝ their residual L2 norm, points uniformly inside.
+
+| run | what | settings |
+|---|---|---|
+| **BH** | h-adaptive as published | population of 2,048 points held between adaptations, adapted every 1,000 steps, plain mean |
+| **BHs** | same density, our protocol | fresh batch of 2,048 every step, adapted every 100 steps (~1,300 residual evaluations per step) |
+| E0, E1, C1q, C3q, BR, BRs | uniform, fixed DREIS (paper grid / 6×6), ours from 6×6, RAD (nb 22/22b) | existing runs (attach the prior zip, else re-run) |
+
+Both start from the same coarse grid as ours (6×6 Burgers, 6×5 Schrödinger). PDEs: Burgers, Sharp Burgers (ν/2),
+Schrödinger; seeds 2000–2004. **New runs:** 30, ~5 h on T4 ×2. Without the prior zip: +90 runs.
+
+**Inputs:** dreis-lab-code (**version 0.18.0+**), dreis-lab-data, optionally **dreis-nb24-prior**
+(`kaggle/results_prior_nb24.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import nb24_rules
+print('=== REPORT START ===')
+print(nb24_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB24_IDS
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+S5 = [2000, 2001, 2002, 2003, 2004]
+PDES = ['burgers', 'burgers_sharp', 'schrodinger']
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''', bh_every=10)
+    cfgs = plan(NB24_IDS, ['burgers'], [2000], **OVR)
+else:
+    cfgs = plan(NB24_IDS + ['E0', 'E1', 'C1q', 'C3q', 'BR', 'BRs'], PDES, S5, **OVR)
+done = sum(os.path.exists(os.path.join(RES, c.exp_id, c.setting, f'seed{c.seed}', 'final.json')) for c in cfgs)
+print(f'{done} of {len(cfgs)} runs already present (prior zip / earlier versions)')
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, nb24_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 24', end=False)
+t = nb24_report(runs, seeds=S5 if not QUICK else [2000], settings=PDES if not QUICK else ['burgers'])
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb24_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb24.zip'))'''),
+])
+
+

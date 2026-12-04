@@ -141,6 +141,111 @@ class RADSampler:
         self.cdf = None if s.get("cdf") is None else np.asarray(s["cdf"])
 
 
+class HAdaptiveSampler:
+    """Notebook 24 baseline: h-adaptive collocation (Trynda et al. 2025, J. Comput. Sci. 91, 102684; transcribed from
+    docs/paper/trynda2025.pdf, Listings 1-3, Sec. 4.2 and 8).
+
+    * Listing 1: the first population is uniform; the network is trained on it for bh_every steps ("1000 epochs per
+      iteration"), then the densities are adapted and a new population is drawn.
+    * Listing 2: every adaptation restarts from the coarse mesh T_coarse (here the starting grid) and repeatedly
+      breaks every element whose size-normalised residual exceeds threshold1 = bh_tol (1e-3 in 2-D), until none does
+      or the dense mesh T_dense (depth D_max) is reached. Elements are broken at the midpoint (2 x 2). There is no
+      other coarsening: the next adaptation starts again from T_coarse.
+    * Element density d_e = ||r||_{2,e} / m_e, so the roulette probability d_e m_e = ||r||_{2,e} = sqrt(m_e mean_e r^2)
+      (Listing 3, statement 7); points are uniform inside the element. Loss: plain sum over the population (here a
+      mean: the same up to a constant). No importance weights.
+    * The residual is evaluated on the whole pool at each adaptation (the paper integrates it per element with the
+      trapezoidal rule); our pool has ~57 points per element of the finest mesh.
+    Departures, all shared with every method in our protocol: initial/boundary points stay uniform (the paper also
+    adapts boundary densities); fixed training budget instead of stopping at a tolerance; Adam with our schedule.
+    bh_stream (nb 24 BHs) keeps the density but draws a fresh batch every step, as nb 22b did for RAD."""
+    name = "hadaptive"
+
+    def __init__(self, cfg, grid: Grid, seed):
+        self.cfg, self.g = cfg, grid
+        (self.rng,) = _rngs(seed, 1)
+        self.coarse = grid.state_dict()
+        self.rho = np.full(grid.L, 1.0 / grid.L)        # uniform first population (coarse grid is uniform)
+        self.idx = self._draw(cfg.batch_size)
+        self.n_adapt, self.last = 0, {}
+
+    def _draw(self, B):
+        r = np.minimum(np.searchsorted(np.cumsum(self.rho), self.rng.random(B) * self.rho.sum(), side="right"),
+                       self.g.L - 1)
+        return self.g.sample_in(r, self.rng.random(B))
+
+    def _indicator(self, r2):
+        g = self.g
+        ms = np.bincount(g.leaf_of, r2, minlength=g.L) / np.maximum(g.n, 1)
+        return ms, (ms if self.cfg.bh_indicator == "ms" else np.sqrt(ms))
+
+    def refresh(self, step, residual_fn):
+        c, g = self.cfg, self.g
+        if step == 0 or step % c.bh_every != 0:
+            return 0
+        N = len(g.leaf_of)
+        r2 = np.concatenate([np.maximum(residual_fn(np.arange(s, min(s + c.rad_chunk, N)))[0], 0.0)
+                             for s in range(0, N, c.rad_chunk)])
+        g.load_state_dict(self.coarse)                  # Listing 2, statement 2: T = T_coarse
+        cap = c.bh_max_cells or np.inf
+        a, b = (2, 2) if c.bh_split == "quad" else (None, None)
+        span = g.hi - g.lo
+        rounds = 0
+        while True:
+            ms, ind = self._indicator(r2)
+            hot = np.nonzero(ind > c.bh_tol)[0]
+            parents, kx, kt = [], [], []
+            for r in hot[np.argsort(-ind[hot], kind="stable")]:
+                if a is None:
+                    lx = (g.x1[r] - g.x0[r]) / span[0] >= (g.t1[r] - g.t0[r]) / span[1]
+                    sx, st = (2, 1) if lx else (1, 2)
+                else:
+                    sx, st = a, b
+                if max(g.lx[r] + (sx > 1), g.lt[r] + (st > 1)) > c.D_max:       # T_dense reached
+                    continue
+                if g.L + sum(x * y - 1 for x, y in zip(kx, kt)) + sx * st - 1 > cap:
+                    continue
+                if g.child_counts(r, sx, st).min() < c.n_child:
+                    continue
+                parents.append(int(r)); kx.append(sx); kt.append(st)
+            if not parents:
+                break
+            g.split(parents, kx, kt)
+            rounds += 1
+        ms, ind = self._indicator(r2)
+        rho = np.sqrt(g.area * ms)                       # ||r||_{2,e} up to the constant |Omega|^(1/2)
+        self.rho = rho / rho.sum() if rho.sum() > 0 else np.full(g.L, 1.0 / g.L)
+        if not c.bh_stream:
+            self.idx = self._draw(c.batch_size)          # Listing 1: sample a new population
+        self.n_adapt += 1
+        self.last = {"bh_rounds": rounds, "bh_above_tol": int((ind > c.bh_tol).sum()),
+                     "bh_max_ind": float(ind.max()), "bh_max_depth": int(max(g.lx.max(), g.lt.max()))}
+        return N
+
+    def grid_event(self, step):
+        return {}
+
+    def sample(self, B, step):
+        idx = self._draw(B) if self.cfg.bh_stream else self.idx
+        return idx, np.ones(len(idx))
+
+    def diagnostics(self):
+        return {"leaf_count": int(self.g.L), "bh_adapts": self.n_adapt, **self.last}
+
+    def snapshot(self):
+        return {**self.g.state_dict(), "p": self.rho}
+
+    def state_dict(self):
+        return {"rng": self.rng.bit_generator.state, "rho": self.rho, "idx": self.idx, "grid": self.g.state_dict(),
+                "n": self.n_adapt, "last": self.last}
+
+    def load_state_dict(self, s):
+        self.rng.bit_generator.state = s["rng"]
+        self.g.load_state_dict(s["grid"])
+        self.rho, self.idx = np.asarray(s["rho"]), np.asarray(s["idx"])
+        self.n_adapt, self.last = s["n"], dict(s.get("last", {}))
+
+
 class RegionalSampler:
     name = "regional"
 

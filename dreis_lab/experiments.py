@@ -255,6 +255,14 @@ EXPERIMENTS["BR"] = dict(sampler="rad")
 NB22_IDS = ["BQ", "BR"]
 EXPERIMENTS["BRs"] = dict(sampler="rad", rad_stream=True, rad_every=100)   # nb 22b: protocol-matched RAD
 NB22B_IDS = ["BRs"]
+
+# Notebook 24: h-adaptive collocation (Trynda et al. 2025), from the same 4x coarser start as C3q (T_coarse = 6x6 on
+# Burgers, 6x5 on Schroedinger; T_dense = depth 3, i.e. 48x48). BH as published (population of 2,048 held for 1,000
+# steps, tol 1e-3); BHs keeps the density but draws a fresh batch every step and adapts every 100 steps (the nb 22b
+# protocol match; ~1,300 residual evaluations per step, DREIS probes 1,500).
+EXPERIMENTS["BH"] = dict(sampler="hadaptive", _grid_factor=0.25, D_max=3)
+EXPERIMENTS["BHs"] = dict(EXPERIMENTS["BH"], bh_stream=True, bh_every=100)
+NB24_IDS = ["BH", "BHs"]
 # notebook 23 (professor's suggestions 1-2 of 2 Dec): benefit-ranked splitting, probe-staleness bonus
 # Cell cap = C3q's mean final cell count on seeds 2000-2004 (Burgers 329, Sharp 404, Schrodinger 352), so both rules end
 # with the same number of cells and only the choice of splits differs (the CPU pilot without it grew past C3q).
@@ -294,7 +302,7 @@ DESCRIPTIONS = {
     "I0L": "Inverse: uniform + L-BFGS", "I1L": "Inverse: fixed DREIS + L-BFGS", "I1qL": "Inverse: fixed 6x6 + L-BFGS",
     "I3qL": "Inverse: ours 6x6 + L-BFGS", "ID3qL": "Inverse: ours direction-adaptive + L-BFGS",
     "I3q": "Inverse: DG-DREIS from 4x coarser grid", "ID3q": "Inverse: DG-DREIS direction-adaptive, 4x coarser",
-    "F1": "Fixed DREIS, 4x finer grid", "BQ": "Quasi-random fixed points (Hammersley)", "BR": "RAD (Wu et al. 2023, k=c=1)", "BRs": "RAD density refreshed every 100 steps, fresh batch every step", "C3b": "DG-DREIS from 6x6, benefit-ranked splits", "E4s": "Fixed DREIS 50x50 + staleness bonus", "F3s": "DG-DREIS from 50x50 + staleness bonus", "F1s": "Fixed DREIS 100x100 + staleness bonus", "F3": "DG-DREIS from 2x finer start", "F3m": "DG-DREIS from 2x finer start + merging",
+    "F1": "Fixed DREIS, 4x finer grid", "BQ": "Quasi-random fixed points (Hammersley)", "BR": "RAD (Wu et al. 2023, k=c=1)", "BRs": "RAD density refreshed every 100 steps, fresh batch every step", "BH": "h-adaptive collocation (Trynda et al. 2025), as published", "BHs": "h-adaptive density, fresh batch every step, adapted every 100 steps", "C3b": "DG-DREIS from 6x6, benefit-ranked splits", "E4s": "Fixed DREIS 50x50 + staleness bonus", "F3s": "DG-DREIS from 50x50 + staleness bonus", "F1s": "Fixed DREIS 100x100 + staleness bonus", "F3": "DG-DREIS from 2x finer start", "F3m": "DG-DREIS from 2x finer start + merging",
 }
 
 
