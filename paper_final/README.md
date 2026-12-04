@@ -8,13 +8,15 @@
 The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` and `figures/*.pdf` (vector).
 
 ## Before submitting
-* **Authors:** replace the placeholder block in `main.tex` (marked `% TODO`) with the real names, affiliations and emails.
-* **Page count:** the 25 Oct version compiled to 7 pages on Overleaf. The 19 Nov update (professor's review) adds about 480 words and Fig. `fig:rescue`; expect 7.7–8 pages. The 10 Nov update added Section VI-E (heterogeneity gate, learning-progress and gradient-norm energies; ≈ 490 words and Table `tab:refine`), compiled on Overleaf (10 Nov) to 7 pages.
-  The 22 Nov update (notebooks 19–20: Section `sec:sharp`, two table rows, open markers in Fig. `fig:rescue`, Schrödinger on 10 seeds) adds about 330 words; expect about 8 pages.
-  The 3 Dec update (notebook 21: paragraph `sec:family` and Table `tab:family`, ≈ 330 words; notebooks 22/22b: "Other samplers" paragraph, ≈ 250 words; 4 Dec, notebook 23: third paragraph of `sec:refine`, ≈ 300 words) may push it past 8 pages.
-  It could not be compiled locally, so check the count on Overleaf.
+* **Authors:** the author block in `main.tex` is filled in; check names, affiliation and emails once more.
+* **Page count (target: 8 pages including references).** Calibration from earlier Overleaf compiles: 25 Oct, 4,697 source
+  words (`wc -w main.tex`) and 13 floats → 6.5 pages; 10 Nov, 5,319 words and 14 floats → 7 full pages. So one page ≈
+  1,000 source words. After the December additions (notebooks 21–23) the source reached 7,880 words and 17 floats
+  (≈ 10 pages). On 4 Dec it was cut to ≈ 6,050 words and 16 floats (≈ 8 pages): Table `tab:sens` became two sentences,
+  and every section was tightened without dropping a reported result or failed rule. It could not be compiled locally,
+  so check the count on Overleaf.
+  * If it still exceeds 8 pages, drop `fig:inverse` next (the text gives both phases), then shorten the captions.
   * The last page is balanced with `\IEEEtriggeratref{14}` (reference 14 starts the second column). Adjust the number if the references move.
-  * If it exceeds 8 pages, drop Table `tab:sens` first (its key numbers are already in the text), then `fig:inverse`.
   * If it is under 7, the supplementary material in `../paper/` has more detail.
 * **DREIS reference:** the DREIS paper had no public DOI or arXiv record when checked. Update `yu_dreis` in
   `references.bib` if it has been published since.
@@ -22,7 +24,7 @@ The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` an
 
 ## Where the numbers come from
 * `scripts/paper_stats.py` computes every ratio, 95% confidence interval (t-interval on log-ratios across paired
-  seeds) and sign test from `results/v2_all` (620 runs). Its output is `scripts/paper_stats.json`.
+  seeds) and sign test from `results/v2_all` (819 runs). Its output is `scripts/paper_stats.json`.
 * `scripts/make_fig_rescue.py` draws Fig. `fig:rescue` (rescue vs grid sensitivity, six PDEs) and prints its numbers.
 * `scripts/make_figures.py` regenerates all five figures from the same runs.
 * Both are run from the project root with `.venv/bin/python paper_final/scripts/<name>.py` and need the local

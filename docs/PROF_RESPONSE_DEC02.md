@@ -1,0 +1,148 @@
+# Reply to the professor's suggestions of 2 Dec 2026
+
+Thank you for the four suggestions. We tested each with decision rules fixed and committed before the GPU runs
+(`docs/RULE_REGISTRY.md`), on paired seeds 2000–2004, and we report the rules that failed as failures. Since your review
+the study has grown from 620 to 819 runs (notebooks 21, 22, 22b and 23). The detailed log is
+`docs/PROF_SUGGESTIONS_DEC02.md`.
+
+**Summary**
+
+| # | Suggestion | What we did | Outcome | In the paper |
+|---|---|---|---|---|
+| 1 | Split by highest benefit, compare with the true best split | Oracle on frozen networks, then a benefit-ranked split rule in training (nb 23) | Hottest-first is a weak ranking late in training, but the benefit rule did not improve accuracy | §VI `sec:refine`, third paragraph |
+| 2 | Bonus for unprobed cells on large grids | Measured staleness, then a staleness bonus in training (nb 23) | Fine grids do have stale cells; the bonus did not change accuracy | §VI `sec:refine`, third paragraph |
+| 3 | Measure the "no grid search" win; make the claims less negative | Equal-GPU-time search, error vs. time, eight shifted/stretched grids (nb 21) | Equal-time win holds (one run ≈ a search over 3 grids); lower grid sensitivity does not | §VI-B, Fig. `fig:budget`, Table `tab:family`, abstract, Discussion |
+| 4 | More baselines | Fixed Hammersley points and RAD (nb 22, 22b); h-adaptive pending | Hammersley loses on shocks and ties on Schrödinger; RAD did not work in our protocol, so nothing is claimed against it | §VI-A "Other samplers", Limitations |
+
+---
+
+## 1. Split the cell with the highest benefit, not the hottest
+
+**Oracle on frozen networks.**
+- The true benefit of splitting a cell is the drop in the variance of the loss estimate (MISER-style):
+  B_c = A_c √mean_c f² − Σ_children A_ch √mean_ch f², with f = r².
+- We computed it on the final network and grid of every coarse-start run (Burgers 15 seeds, Sharp Burgers 5,
+  Schrödinger 10).
+- **Hottest-first captures only 16–36% of the achievable benefit at the top 10%, close to random (12–14%).**
+- **B estimated from the probes the sampler already collects captures 100%** (Spearman 0.99), with no extra residual
+  evaluations.
+- A mid-training check (one Burgers seed) shows that hottest-first is a good proxy while the grid is coarse
+  (62–79% captured up to step 10k, when most splits happen) and decays afterwards.
+
+**In training (nb 23).** We tested a rule that splits by estimated benefit per added cell and chooses the direction
+(x, t or both) by the same criterion. It was capped at the cell count of the current method.
+
+| PDE | benefit rule vs. current (ratio, wins) | rule "better" (> 1.10, ≥ 4/5) |
+|---|---|---|
+| Burgers | 1.061 (4/5) | not met |
+| Sharp Burgers | 0.983 (2/5) | not met |
+| Schrödinger | 1.027 (5/5) | not met |
+
+- It did no harm anywhere.
+- It halves a cell in 99% of splits, more often along t than along x. We had predicted x, so that prediction was wrong.
+- It is no more accurate than our direction-adaptive rule, which uses about half the cells (0.96–1.02).
+
+**Answer.** Your diagnosis is correct: by the variance criterion, hottest-first ranks cells barely better than
+random late in training, and the right ranking can be computed almost exactly. But it does not limit accuracy in
+our tests, because most splits happen early, while hottest-first is still a good proxy. We report this as a tested
+idea with a negative result.
+
+## 2. Bonus for cells that are rarely probed
+
+**Measured (no new runs).** Each step probes 200 cells.
+- On our recommended coarse start (≈300 cells), every cell is probed about every 2 steps.
+- On fine grids the energy of most cells comes from their neighbours:
+  - 50×50: 83% of cells have a gap of more than 10 steps between probes;
+  - 100×100: 98%, and 8% wait more than 100 steps.
+
+So your concern applies to grids of a few thousand cells.
+
+**In training (nb 23).** Cells unprobed for at least 10 steps were probed first, oldest first, using up to a quarter of
+the probes.
+- The median time since a cell's last probe fell to 6–56 steps.
+- Error changed by 0.96–1.03× on five grid–PDE pairs: fixed 50² and 100², and ours from 50².
+- No rule was met and there was no harm.
+
+**Answer.** Stale cells exist on fine grids, but they carry little sampling mass and refreshing them does not change
+accuracy. We also found a corner case: a cell allocated zero probes never resets its age. It occurred in 2 of 25 runs
+and does not affect the verdicts. It is documented but not fixed.
+
+## 3. Measure the "no grid search" win
+
+**Equal GPU time (reanalysis of existing runs; labelled as post hoc in the paper).**
+- Training takes the same time on every grid, so GPU time = number of runs.
+- The two users compared:
+  - a DREIS user tries k fixed grids and keeps the run with the lowest held-out residual, since the reference
+    solution is unknown;
+  - a DG-DREIS user does the same over its starting grids.
+- Results:
+  - for one run, ours is 1.18× more accurate on Burgers (CI 1.09–1.28, 9/10 seeds) and 1.05–1.07× on Schrödinger;
+  - one run of ours matches a DREIS search over about 3.4 grids (Burgers) and 3.3 grids (Schrödinger);
+  - the held-out residual picks the truly best fixed grid on only 6 of 10 Burgers seeds, even when all grids are tried.
+
+**Error vs. time.**
+- From 6×6, ours follows the error curve of the tuned 25×25 grid throughout training (Fig. `fig:budget`b).
+- To reach 1.1× the tuned grid's final error, ours needs a median of 27k steps (9/15 seeds) and the tuned grid 34k
+  (11/15). Fixed 6×6 reaches it on only 3/15 seeds.
+- So the saving is the search, not faster training.
+
+**Shifted and stretched grids (nb 21).** We ran eight starting grids on Burgers: 6², 12² and 25², the same three
+shifted by half a cell, and 16×8 and 8×16.
+
+| measure | result | rule |
+|---|---|---|
+| average (random grid) | **1.17×** better than DREIS (5/5, CI 1.15–1.18), never worse on any grid | held |
+| search to match one run of ours | k = 3 grids | held |
+| DREIS is grid-sensitive | spread 1.55× | held |
+| worst grid | 1.09× (4/5, CI 0.94–1.26) | **failed** (needed > 1.20) |
+| spread of ours vs. DREIS | 1.60× vs. 1.55× | **failed** (ours is not less sensitive) |
+
+- Shifting the 6×6 grid made ours 34% worse on all five seeds, against our prediction of less than 10%.
+- Post hoc: grid differences are only slightly larger than seed noise for either method (F = 1.9 and 1.6,
+  p > 0.05). Ours gains least on the stretched grids, where it hits the cell cap.
+
+**Changes to the claims.**
+- "Scope of claims" became **"What DG-DREIS buys"**. It leads with "one run replaces a grid search" and gives the
+  average, worst-grid and spread numbers, as you asked.
+- We removed our earlier claim "within 1.11× of the best grid from every start", because the wider family
+  contradicts it.
+- The abstract, Discussion and Limitations now say that the error still depends on the starting grid as much as
+  DREIS's does.
+
+**Answer.** The equal-time saving holds and is now measured: one run instead of about three. "Insensitive to the
+grid" does not hold, and the paper no longer claims it.
+
+## 4. More baselines
+
+**Fixed quasi-random points (Hammersley, nb 22).**
+- On both Burgers problems they are 8–11× less accurate than uniform resampling (0/5 seeds each), the same direction
+  as Wu et al. (2023).
+- On Schrödinger they match DREIS and ours (ours 1.016×, 3/5), so our rule that ours would be better there failed.
+
+**RAD (Wu et al. 2023; nb 22 and 22b).**
+- **As published** (2,048 points redrawn every 2,000 steps): 6.4× worse than uniform on Burgers.
+- **Matched to our samplers** (density every 100 steps, a fresh batch every step, probe cost close to DREIS's): still
+  worse than uniform, by 2.0× on Burgers, 1.2× on Sharp Burgers and 1.5× on Schrödinger (1/15 seeds better).
+- Our rule fixed before the run does not call a comparison fair when the baseline loses to uniform sampling, so
+  **the paper claims nothing against RAD**.
+- The likely cause is protocol. Wu et al. enforce the initial and boundary conditions exactly and train each point set
+  with L-BFGS; our shared protocol uses soft constraints and Adam only.
+- A comparison under RAD's own protocol is listed as open in Limitations.
+
+**h-adaptive collocation (Trynda et al. 2025).**
+- This is **pending**. The publisher, SSRN and the repositories block automated download, and the abstract does not
+  give the refinement tolerance or schedule.
+- Once we have the full text we will implement it from the paper, check first that it beats uniform sampling (as for
+  RAD), and run it with rules fixed in advance (about 15 runs).
+- Until then the paper compares with it only in Related Work and Table `tab:related`: it refines a FEM mesh, does not
+  coarsen, and has no probing or importance weights.
+
+---
+
+**What changed overall.** The paper's central claim is now positive and measured: DG-DREIS replaces a grid search
+with a single run at equal accuracy. The negative findings are stated next to it:
+- it does not beat DREIS on its tuned grid;
+- it does not narrow the spread over starting grids;
+- neither of your two algorithmic refinements improved accuracy, although both diagnoses were confirmed.
+
+Code version 0.17.0, 129 automated tests; all numbers are regenerated by `paper_final/scripts/paper_stats.py`.
