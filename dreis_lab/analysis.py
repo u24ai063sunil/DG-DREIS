@@ -1379,3 +1379,83 @@ def rad_stream_report(runs, seeds=range(2000, 2005), settings=("burgers", "burge
             if t[0] is not None:
                 v.append(f"   reported: {lab} {f_(t)}")
     return "\n".join(out + v)
+
+
+NB23_RULES = """# Notebook 23 rules (fixed before any run; seeds 2000–2004; ratio > 1 = first-named better)
+Professor's suggestions 1 and 2 of 2 Dec. Existing runs: C3q (ours from 6x6: hot leaves split 2x2, hottest first),
+D3q (direction-adaptive), E1 (fixed DREIS, paper grid), E4 (fixed 50x50), F1 (fixed 100x100), F3 (ours from 50x50).
+
+Part 1, benefit-ranked splitting. C3b = C3q, but each grid event adds as many cells as the hot rule would and chooses
+the leaves and the split shape (x half, t half or 2x2) with the largest estimated benefit per added cell,
+B = A sqrt(mean f^2) - sum_children A_ch sqrt(mean_ch f^2), f = r^2, from the probes collected since the last grid
+event (no extra residual evaluations). Its cell cap is C3q's mean final cell count on these seeds (Burgers 329,
+Sharp Burgers 404, Schrödinger 352), so both end with about the same cells and only the choice of splits differs.
+Burgers, Sharp Burgers (nu/2), Schrödinger.
+BB1 better: C3b vs C3q > 1.10 with >= 4/5, per PDE.
+BB2 no harm: C3b vs C3q >= 1/1.10, per PDE.
+Reported (no rule): C3b vs D3q; C3b vs E1; cells; split shapes (x / t / 2x2).
+
+Part 2, probe-staleness bonus. Xs = X, but leaves unprobed for >= 10 steps (the energy average's time constant,
+1/(1 - beta_E)) are probed first, oldest first, up to 25% of the 200 leaves probed per refresh. Tested where leaves
+go unprobed: Burgers E4, F1, F3 and Schrödinger E4, F3 (5 pairs).
+ST1 better: Xs vs X > 1.10 with >= 4/5, per pair.
+ST2 no harm: Xs vs X >= 1/1.10, per pair.
+Reported (no rule): Xs vs E1 (does the bonus close the gap of over-fine grids to the paper grid?); probe gaps
+(median / max steps since last probe, share of leaves unprobed > 10 steps) for the bonus runs.
+
+Predictions: BB1 fails on all three PDEs (most splits happen before ~10k steps, where hottest-first already captures
+62-79% of the achievable benefit); BB2 holds on all three; C3b splits mostly by halving, along x more than t on the
+two Burgers problems. ST1 fails on all five pairs (the stale leaves hold less sampling mass than their share of
+leaves); ST2 holds on all five; the bonus lowers the longest probe gap on every grid."""
+
+
+def nb23_rules():
+    return NB23_RULES.strip()
+
+
+NB23_BEN_PDES = ("burgers", "burgers_sharp", "schrodinger")
+NB23_STALE_PAIRS = (("E4", "burgers"), ("F1", "burgers"), ("F3", "burgers"), ("E4", "schrodinger"), ("F3", "schrodinger"))
+
+
+def nb23_report(runs, seeds=range(2000, 2005), ben_pdes=NB23_BEN_PDES, stale_pairs=NB23_STALE_PAIRS):
+    """Notebook 23 automatic verdicts BB1–BB2 and ST1–ST2."""
+    import numpy as np
+    seeds = list(seeds)
+    f_ = lambda t: "-" if t[0] is None or not t[2] else f"{t[0]:.3f} ({t[1]}/{t[2]})"
+    gm = lambda rr: np.exp(np.mean([np.log(robust(r)) for r in rr])) if rr else float("nan")
+    out, v = [nb23_rules()], ["", "## Automatic verdicts (rules fixed before run)"]
+    out += ["", "## Part 1: benefit-ranked splitting",
+            "PDE | C3q | C3b | C3b vs C3q (wins/n) | C3b vs D3q | C3b vs E1 | cells C3q / C3b / D3q | C3b shapes x / t / 2x2"]
+    for s in ben_pdes:
+        rs = _subset(runs, s, seeds)
+        get = lambda e: [r for r in rs if r["exp_id"] == e and robust(r)]
+        cells = lambda e: f"{np.mean([r['grid']['leaf_count'] for r in get(e)]):.0f}" if get(e) else "-"
+        b = get("C3b")
+        shp = "-" if not b else " / ".join(f"{np.mean([(r['grid'].get(k) or 0) for r in b]):.0f}" for k in ("split_x", "split_t", "split_xt"))
+        t = _paired(rs, s, "C3q", "C3b")
+        out.append(f"{s} | {gm(get('C3q')):.3e} | {gm(b):.3e} | {f_(_paired(rs, s, 'C3b', 'C3q'))} | {f_(_paired(rs, s, 'C3b', 'D3q'))} | "
+                   f"{f_(_paired(rs, s, 'C3b', 'E1'))} | {cells('C3q')} / {cells('C3b')} / {cells('D3q')} | {shp}")
+        r1, w1, n1 = _paired(rs, s, "C3b", "C3q")
+        if r1 is None or n1 < len(seeds):
+            v.append(f"BB {s}: incomplete data")
+            continue
+        v.append(f"BB1 {s} C3b vs C3q: {r1:.3f} ({w1}/{n1}) -> " + ("HOLDS (better)" if r1 > 1.10 and w1 >= _need(n1) else "NOT met"))
+        v.append(f"BB2 {s} C3b vs C3q: {r1:.3f} ({w1}/{n1}) -> " + ("no harm" if r1 >= 1 / 1.10 else "HARM"))
+    out += ["", "## Part 2: probe-staleness bonus",
+            "grid | PDE | X | Xs | Xs vs X (wins/n) | X vs E1 | Xs vs E1 | Xs probe gap median / max, share > 10 steps"]
+    for e, s in stale_pairs:
+        rs = _subset(runs, s, seeds)
+        get = lambda x: [r for r in rs if r["exp_id"] == x and robust(r)]
+        xs = get(e + "s")
+        gap = "-" if not xs or xs[0]["grid"].get("age_median") is None else (
+            f"{np.mean([r['grid']['age_median'] for r in xs]):.1f} / {np.mean([r['grid']['age_max'] for r in xs]):.0f}, "
+            f"{np.mean([r['grid']['age_gt10'] for r in xs]):.2f}")
+        out.append(f"{e} | {s} | {gm(get(e)):.3e} | {gm(xs):.3e} | {f_(_paired(rs, s, e + 's', e))} | "
+                   f"{f_(_paired(rs, s, e, 'E1'))} | {f_(_paired(rs, s, e + 's', 'E1'))} | {gap}")
+        r2, w2, n2 = _paired(rs, s, e + "s", e)
+        if r2 is None or n2 < len(seeds):
+            v.append(f"ST {e} {s}: incomplete data")
+            continue
+        v.append(f"ST1 {e} {s} {e}s vs {e}: {r2:.3f} ({w2}/{n2}) -> " + ("HOLDS (better)" if r2 > 1.10 and w2 >= _need(n2) else "NOT met"))
+        v.append(f"ST2 {e} {s} {e}s vs {e}: {r2:.3f} ({w2}/{n2}) -> " + ("no harm" if r2 >= 1 / 1.10 else "HARM"))
+    return "\n".join(out + v)

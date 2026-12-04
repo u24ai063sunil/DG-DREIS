@@ -1376,3 +1376,62 @@ print('=== REPORT END ===')
 open(os.path.join(WORK, 'nb22b_report.txt'), 'w').write(t)
 export_results(RES, os.path.join(WORK, 'results_nb22b.zip'))'''),
 ])
+
+
+write("23_benefit_staleness.ipynb", [
+    md("""# 23 — Benefit-ranked splitting and the probe-staleness bonus (professor's suggestions 1–2)
+
+| run | what | where |
+|---|---|---|
+| **C3b** | ours from 6×6; each grid event adds as many cells as the hot rule would, but picks leaves and split shape (x half, t half, 2×2) by estimated benefit per added cell | Burgers, Sharp Burgers, Schrödinger |
+| **E4s, F1s, F3s** | fixed 50×50, fixed 100×100, ours from 50×50, each + staleness bonus (leaves unprobed ≥ 10 steps probed first, ≤ 25% of the 200 probed leaves) | E4s/F3s on Burgers and Schrödinger, F1s on Burgers |
+| C3q, D3q, E1, E4, F1, F3 | existing runs (attach the prior zip, else re-run) | |
+
+Seeds 2000–2004. **New runs:** 40 (15 + 25), ~5.5 h on T4 ×2. Without the prior zip: +70 runs.
+
+**Inputs:** dreis-lab-code (**version 0.17.0+**), dreis-lab-data, optionally **dreis-nb23-prior**
+(`kaggle/results_prior_nb23.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import nb23_rules
+print('=== REPORT START ===')
+print(nb23_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.analysis import NB23_BEN_PDES, NB23_STALE_PAIRS
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+S5 = [2000, 2001, 2002, 2003, 2004]
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''')
+    cfgs = plan(['C3b', 'E4s'], ['burgers'], [2000], **OVR)
+else:
+    cfgs = plan(['C3b'], list(NB23_BEN_PDES), S5, **OVR)                       # new: benefit-ranked splits
+    for e, s in NB23_STALE_PAIRS:
+        cfgs += plan([e + 's'], [s], S5, **OVR)                                 # new: staleness bonus
+    cfgs += plan(['C3q', 'D3q', 'E1'], list(NB23_BEN_PDES), S5, **OVR)         # existing (prior zip)
+    for e, s in NB23_STALE_PAIRS:
+        cfgs += plan([e], [s], S5, **OVR)
+    cfgs += plan(['E1'], ['schrodinger'], S5, **OVR)
+    seen = set(); cfgs = [c for c in cfgs if (c.exp_id, c.setting, c.seed) not in seen and not seen.add((c.exp_id, c.setting, c.seed))]
+done = sum(os.path.exists(os.path.join(RES, c.exp_id, c.setting, f'seed{c.seed}', 'final.json')) for c in cfgs)
+print(f'{done} of {len(cfgs)} runs already present (prior zip / earlier versions)')
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, nb23_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 23', end=False)
+if QUICK:
+    t = nb23_report(runs, seeds=[2000], ben_pdes=['burgers'], stale_pairs=[('E4', 'burgers')])
+else:
+    t = nb23_report(runs, seeds=S5)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb23_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb23.zip'))'''),
+])

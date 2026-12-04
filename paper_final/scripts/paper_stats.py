@@ -49,6 +49,11 @@ C += [dict(a="ours", b="fixed", s="nb21 random grid", n=5, ratio=_family(np.mean
 # notebooks 22 / 22b: samplers without a grid (seeds 2000-2004)
 for s22 in ("burgers", "burgers_sharp", "schrodinger"):
     C += [pair("BQ","E0",s22,O), pair("BR","E0",s22,O), pair("BRs","E0",s22,O), pair("BQ","C3q",s22,O), pair("BRs","C3q",s22,O)]
+# notebook 23: benefit-ranked splits (C3b) and the probe-staleness bonus (Xs)
+for s23 in ("burgers", "burgers_sharp", "schrodinger"):
+    C += [pair("C3q","C3b",s23,O), pair("D3q","C3b",s23,O)]
+for e23, s23 in (("E4","burgers"),("F1","burgers"),("F3","burgers"),("E4","schrodinger"),("F3","schrodinger")):
+    C.append(pair(e23, e23 + "s", s23, O))
 json.dump(C, open("paper_final/scripts/paper_stats.json","w"), indent=1)
 for c in C:
     tag = "" if c["n"] > 1 else " (n=1)"

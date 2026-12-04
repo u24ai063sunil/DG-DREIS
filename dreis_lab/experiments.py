@@ -255,6 +255,18 @@ EXPERIMENTS["BR"] = dict(sampler="rad")
 NB22_IDS = ["BQ", "BR"]
 EXPERIMENTS["BRs"] = dict(sampler="rad", rad_stream=True, rad_every=100)   # nb 22b: protocol-matched RAD
 NB22B_IDS = ["BRs"]
+# notebook 23 (professor's suggestions 1-2 of 2 Dec): benefit-ranked splitting, probe-staleness bonus
+# Cell cap = C3q's mean final cell count on seeds 2000-2004 (Burgers 329, Sharp 404, Schrodinger 352), so both rules end
+# with the same number of cells and only the choice of splits differs (the CPU pilot without it grew past C3q).
+NB23_CELLS = {"burgers": 329, "burgers_sharp": 404, "schrodinger": 352}
+EXPERIMENTS["C3b"] = dict(EXPERIMENTS["C3q"], split_rank="benefit", L_max_factor=_cap(329, 36))
+SETTING_OVERRIDES[("C3b", "burgers_sharp")] = dict(L_max_factor=_cap(404, 36))
+SETTING_OVERRIDES[("C3b", "schrodinger")] = dict(L_max_factor=_cap(352, 30))
+STALE = dict(stale_age=10, stale_frac=0.25)
+for _e in ("E4", "F3", "F1"):
+    EXPERIMENTS[_e + "s"] = dict(EXPERIMENTS[_e], **STALE)
+NB23_BENEFIT = [("C3b", s) for s in ("burgers", "burgers_sharp", "schrodinger")]
+NB23_STALE = [("E4s", "burgers"), ("F3s", "burgers"), ("F1s", "burgers"), ("E4s", "schrodinger"), ("F3s", "schrodinger")]
 
 # C3m is defined but not run: in all 10 C3q Burgers runs no sibling group ever had S < 1 (median group max-S 4-17),
 # so merging cannot fire on a static shock. Merging is kept for problems whose difficulty moves during training.
@@ -282,7 +294,7 @@ DESCRIPTIONS = {
     "I0L": "Inverse: uniform + L-BFGS", "I1L": "Inverse: fixed DREIS + L-BFGS", "I1qL": "Inverse: fixed 6x6 + L-BFGS",
     "I3qL": "Inverse: ours 6x6 + L-BFGS", "ID3qL": "Inverse: ours direction-adaptive + L-BFGS",
     "I3q": "Inverse: DG-DREIS from 4x coarser grid", "ID3q": "Inverse: DG-DREIS direction-adaptive, 4x coarser",
-    "F1": "Fixed DREIS, 4x finer grid", "BQ": "Quasi-random fixed points (Hammersley)", "BR": "RAD (Wu et al. 2023, k=c=1)", "BRs": "RAD density refreshed every 100 steps, fresh batch every step", "F3": "DG-DREIS from 2x finer start", "F3m": "DG-DREIS from 2x finer start + merging",
+    "F1": "Fixed DREIS, 4x finer grid", "BQ": "Quasi-random fixed points (Hammersley)", "BR": "RAD (Wu et al. 2023, k=c=1)", "BRs": "RAD density refreshed every 100 steps, fresh batch every step", "C3b": "DG-DREIS from 6x6, benefit-ranked splits", "E4s": "Fixed DREIS 50x50 + staleness bonus", "F3s": "DG-DREIS from 50x50 + staleness bonus", "F1s": "Fixed DREIS 100x100 + staleness bonus", "F3": "DG-DREIS from 2x finer start", "F3m": "DG-DREIS from 2x finer start + merging",
 }
 
 

@@ -270,7 +270,7 @@ def train(cfg: RunConfig, log=print) -> dict:
                  grid={k: last.get(k) for k in ("leaf_count", "max_depth", "split_total", "merge_total", "refined_area_frac",
                                                "split_x", "split_t", "split_xt", "max_lx", "max_lt", "gate_blocked", "merge_similar_total",
                                                "mass_refined", "top10_share", "band_precision", "band_recall",
-                                               "mass_in_band", "centroid_err")},
+                                               "mass_in_band", "centroid_err", "stale_probed", "age_median", "age_gt10", "age_max")},
                  device=str(dev), gpu=(torch.cuda.get_device_name(dev) if dev.type == "cuda" else platform.processor()),
                  code_version=__version__)
     if inv is not None:

@@ -87,6 +87,16 @@ class RunConfig:
     dir_min: int = 64                      # adaptive: fewer probe points than this in the cell since the last
                                            #   grid event -> no evidence, fall back to 2 x 2
     L_max_factor: float = 2.5
+    # --- professor's suggestions of 2 Dec 2026 ([OURS], notebook 23) ---
+    split_rank: str = "hot"                # "hot": split hot leaves, hottest first (default); "benefit": each grid event
+                                           #   adds as many cells as the hot rule would, but chooses the leaves and the
+                                           #   split shape (x half, t half or 2 x 2) with the largest estimated benefit
+                                           #   per added cell, B = A sqrt(mean f^2) - sum_children A_ch sqrt(mean_ch f^2),
+                                           #   f = r^2, from the probes collected since the last grid event
+    ben_min: int = 16                      # benefit: fewer probes than this in some quadrant -> leaf not ranked
+    stale_age: int = 0                     # probe-staleness bonus: leaves unprobed for >= stale_age steps are probed
+                                           #   first (oldest first), up to stale_frac of B_R; 0 = off (DREIS)
+    stale_frac: float = 0.25
     # --- refinement rules from the professor's questions of 2 Nov 2026 ([OURS], notebook 17) ---
     split_gate: str = "none"               # "none" | "hetero": split a hot leaf only if its probes vary inside it: on some
                                            #   axis the highest and lowest of dir_bins strip means differ by >= gate_spread

@@ -36,6 +36,7 @@ run that the remaining notebooks need. Each notebook's first cells extract it in
 | 21_grid_family | 50 (80 without the prior zip) | **0.16.0** (ran on 0.16.1) | `kaggle/results_prior_nb21.zip` | ~4–4.5 h | **done 3 Dec** — GF1, GF3, GF5 hold; GF2, GF4 not met (ours not less grid-sensitive); `results/results_nb21.zip` |
 | 22_baselines | 34 (+55 without the prior zip) | **0.16.1** | `kaggle/results_prior_nb22.zip` | ~4 h | **done 3 Dec** — BL1 holds on Burgers/Sharp, not on Schrödinger; BL2 non-inferior on all, but BR failed as a baseline (6× worse than uniform on Burgers; protocol mismatch) → 22b; `results/results_nb22.zip` |
 | 22b_rad_matched | 15 (+75 without the prior zip) | **0.16.2** | `kaggle/results_prior_nb22b.zip` | ~2.5 h | **done 3 Dec** — RB0 not met on any PDE (RAD still worse than uniform); no RAD claim; `results/results_nb22b.zip` |
+| 23_benefit_staleness | 40 (+70 without the prior zip) | **0.17.0** | `kaggle/results_prior_nb23.zip` | ~5.5 h | **done 4 Dec** — no rule for 'better' met (BB1, ST1), no harm anywhere (BB2, ST2); `results/results_nb23.zip` |
 
 The current upload set should be rebuilt after code changes: `./scripts/make_bundles.sh` →
 `kaggle/dreis-lab-code.zip` (**0.15.0+**) and `kaggle/dreis-lab-data.zip` (includes `burgers_sharp.npz` when present).

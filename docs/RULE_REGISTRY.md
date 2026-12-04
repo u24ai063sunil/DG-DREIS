@@ -315,3 +315,66 @@ S1 pooled 2000–2009: C3q vs C1q **1.170 (10/10)**, 95% CI 1.152–1.187 → **
 S2 fresh 2005–2009: **1.176 (5/5)**, CI 1.143–1.211 → **HOLDS** (replication).
 Verdicts re-computed locally from `final.json` (identical). The prior runs bundled in the zip are byte-identical to
 `results/v2_all`.
+
+---
+
+## Notebook 23 — benefit-ranked splitting and the probe-staleness bonus (frozen 2026-12-03; approved before any run)
+
+Professor's suggestions 1 and 2 (2 Dec). Code 0.17.0. Seeds 2000–2004. New runs: 40.
+
+**Part 1 (C3b):** C3q, but each grid event adds as many cells as the hot rule would (3 per hot, persistent leaf with
+depth left, capped by L_max) and fills that budget greedily with the leaves and shapes (x half, t half, 2×2) of
+largest estimated benefit per added cell, B = A√mean f² − Σ_children A_ch√mean_ch f², f = r², from the probes since the
+last grid event (per-quadrant sums; ≥ 16 probes per quadrant; per-axis depth limit D_max as D3q). **Cell cap =
+C3q's mean final cell count on seeds 2000–2004** (Burgers 329, Sharp Burgers 404, Schrödinger 352): a CPU pilot
+(Burgers seed 2000, 12k steps) without it grew to 420 cells by step 10k against C3q's 282 and was still growing,
+because halvings add 1 cell each and leave depth on the other axis. PDEs: Burgers, Sharp Burgers, Schrödinger.
+
+| ID | Rule |
+|----|------|
+| BB1 | Better: C3b vs C3q > 1.10 with ≥ 4/5, per PDE |
+| BB2 | No harm: C3b vs C3q ≥ 1/1.10, per PDE |
+
+Reported: C3b vs D3q, C3b vs E1, cells, split shapes.
+
+**Part 2 (Xs):** leaves unprobed for ≥ 10 steps (1/(1 − β_E)) are probed first, oldest first, up to 25% of B_R = 200.
+Pairs: Burgers E4, F1, F3; Schrödinger E4, F3.
+
+| ID | Rule |
+|----|------|
+| ST1 | Better: Xs vs X > 1.10 with ≥ 4/5, per pair |
+| ST2 | No harm: Xs vs X ≥ 1/1.10, per pair |
+
+Reported: Xs vs E1; probe gaps (median / max, share > 10 steps) for the bonus runs.
+**Predictions:** BB1 fails on all three PDEs; BB2 holds on all three; C3b splits mostly by halving, x more than t on the
+two Burgers problems. ST1 fails on all five pairs; ST2 holds on all five; the bonus lowers the longest probe gap.
+Implementation: `split_rank="benefit"`, `stale_age`, `stale_frac` in `RunConfig`; `RegionalSampler.split_benefits`,
+`_benefit_choice`, `select_regions`; `nb23_report` in `dreis_lab/analysis.py`; tests `tests/test_notebook23.py`.
+
+### Outcome (run 2026-12-04, Kaggle T4, code 0.17.0; 110 runs, 40 new; verdicts recomputed locally and identical; v2_all -> 819)
+
+| PDE | C3q | C3b | C3b vs C3q | C3b vs D3q | cells C3q / C3b / D3q | C3b shapes x / t / 2×2 |
+|-----|-----|-----|------------|------------|-----------------------|------------------------|
+| Burgers | 3.061e-3 | 2.886e-3 | 1.061 (4/5; CI 1.00–1.12) | 0.981 (3/5) | 329 / 329 / 176 | 119 / 164 / 3 |
+| Sharp Burgers | 1.863e-2 | 1.895e-2 | 0.983 (2/5) | 0.955 (3/5) | 404 / 404 / 227 | 147 / 210 / 3 |
+| Schrödinger | 2.263e-2 | 2.204e-2 | 1.027 (5/5; CI 1.01–1.04) | 1.017 (3/5) | 352 / 352 / 209 | 135 / 173 / 4 |
+
+| pair | X | Xs | Xs vs X | Xs median / max probe gap, share > 10 steps |
+|------|---|----|---------|---------------------------------------------|
+| E4 Burgers | 3.713e-3 | 3.602e-3 | 1.031 (2/5) | 8.0 / 25, 0.39 |
+| F1 Burgers | 3.873e-3 | 3.934e-3 | 0.985 (3/5) | 39.8 / 5291, 0.83 |
+| F3 Burgers | 3.591e-3 | 3.532e-3 | 1.017 (3/5) | 10.6 / 60, 0.51 |
+| E4 Schrödinger | 2.410e-2 | 2.524e-2 | 0.955 (2/5) | 6.0 / 19, 0.28 |
+| F3 Schrödinger | 2.373e-2 | 2.438e-2 | 0.973 (3/5) | 9.4 / 30, 0.46 |
+
+* **BB1 NOT met** on all three PDEs; **BB2 no harm** on all three. **ST1 NOT met** on all five pairs; **ST2 no harm**
+  on all five.
+* Predictions: BB1/BB2/ST1/ST2 right; "mostly halvings" right (99%); "x more than t on Burgers" **wrong** (t 58%).
+  "The bonus lowers the longest gap": not testable exactly, the runs without the bonus do not log probe ages.
+* **Defect found after the run (does not change the verdicts):** the probe allocation has no per-leaf minimum
+  (`min_probe = 0`, as in DREIS), so a selected leaf with tiny p can get 0 probe points; its age then never resets and
+  it keeps one of the 50 bonus slots. Seen in 2 of 25 bonus runs (F1s seed 2001: max gap 26,015 steps; F3s seed 2000:
+  165); the other 23 runs had max gaps of 19–124 steps. E4s, with no stuck leaf, is also not better (1.031, 2/5).
+  A fix would reset the age only for leaves that received probes and skip zero-allocation leaves in the bonus.
+* **Paper:** third paragraph of §"Refining the split rule and the sampling signal" (oracle numbers + both tests).
+

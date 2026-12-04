@@ -119,7 +119,17 @@ indicative.
 
 ---
 
-## Step B: notebook 21 (done 3 Dec; paper `tab:family`)
+## Step D: notebook 23 (done 4 Dec; paper §"Refining the split rule and the sampling signal")
+
+**Point 1:** benefit-ranked splitting at equal cells: Burgers 1.061 (4/5), Sharp 0.983, Schrödinger 1.027 (5/5); the
+rule for "better" (> 1.10) held on no PDE, no harm anywhere. It halves 99% of the time, more along t than x, and is no
+more accurate than direction-adaptive splitting with about half the cells (0.96–1.02). **Point 2:** the staleness bonus
+changed the error by 0.96–1.03 on five fine-grid pairs (no rule met, no harm). Answer to the professor: both ideas are
+sound on paper (the oracle shows hottest-first is a weak ranking late in training, and fine grids do have stale cells),
+but neither limits accuracy in our tests: most splits happen early, when hottest-first is already a good proxy, and the
+stale cells carry little sampling mass.
+
+ (done 3 Dec; paper `tab:family`)
 
 **Result (5 seeds, 8 starting grids, rules fixed before the run):** on a randomly chosen grid ours is 1.17× more
 accurate than fixed DREIS (5/5, CI 1.15–1.18) and never worse on any grid; a DREIS search must try 3 grids to match

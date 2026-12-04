@@ -162,6 +162,9 @@ class RegionalSampler:
         self.adaptive = cfg.split_dir == "adaptive"
         self.gate = cfg.split_gate == "hetero"
         self.track = self.adaptive or self.gate    # per-leaf probe-strip statistics are collected
+        self.benefit = cfg.split_rank == "benefit"  # nb 23: per-quadrant sums of f^2 (f = r^2) between grid events
+        self.age = np.zeros(grid.L)                # steps since each leaf was last probed (staleness bonus, nb 23)
+        self.n_stale = 0                           # stale leaves probed through the bonus
         self.progress = cfg.energy_mode == "progress"
         self.n_shape = np.zeros(3, int)            # adaptive splits chosen: x only, t only, both
         self.n_blocked = 0                         # hot leaves not split by the heterogeneity gate
@@ -173,6 +176,7 @@ class RegionalSampler:
         self.Gam = np.ones(grid.L) if self.gradnorm else None   # gradient energy (sampling only; splits still use E)
         self.n_refresh = 0
         self._reset_dir()
+        self._reset_ben()
 
     # ------------------------------------------------------------------ helpers
     def mass_w(self):
@@ -190,6 +194,13 @@ class RegionalSampler:
         sigma = (1 - c.xi) * self.p + c.xi * self.mass_w()
         k = min(c.B_R, L)
         keys = np.log(np.maximum(sigma, 1e-300)) + self.rng_select.gumbel(size=L)   # Gumbel-top-k
+        if c.stale_age > 0:   # nb 23 staleness bonus: the oldest leaves unprobed for >= stale_age steps go first
+            stale = np.nonzero(self.age >= c.stale_age)[0]
+            ks = min(len(stale), int(c.stale_frac * k))
+            if ks > 0:
+                old = stale[np.lexsort((-keys[stale], -self.age[stale]))[:ks]]
+                keys[old] = np.inf
+                self.n_stale += ks
         return np.sort(np.argpartition(-keys, k - 1)[:k])
 
     def allocate(self, S):
@@ -224,9 +235,13 @@ class RegionalSampler:
             Ghat = np.maximum(np.bincount(pos, weights=gs, minlength=len(S)) / m, c.E_min)
             self.Gam = self._ema_fallback(self.Gam, S, Ghat)
         self.n_refresh += 1
+        self.age += c.K
+        self.age[S] = 0
         self.update(S, Ehat)
         if self.track:
             self._accumulate(idx, reg, score)
+        if self.benefit:
+            self._accumulate_ben(idx, reg, rho2)
         if c.reuse_frac > 0:   # keep the highest-residual probe points for the next batch
             k = int(round(c.reuse_frac * c.batch_size))
             ranked = idx[np.argsort(-rho2, kind="stable")]
@@ -276,18 +291,25 @@ class RegionalSampler:
             return {}
         if step < c.k_warm:
             self._reset_dir()
+            self._reset_ben()
             return {}
         w = self.mass_w()
         S = self.E / ((w * self.E).sum() + c.eps)
         hot = S > c.theta_split
         self.pi = np.where(hot, self.pi + 1, 0)
         g = self.grid
-        room = ((g.lx < c.D_max) | (g.lt < c.D_max)) if self.adaptive else (g.depth < c.D_max)
+        per_axis = self.adaptive or self.benefit
+        room = ((g.lx < c.D_max) | (g.lt < c.D_max)) if per_axis else (g.depth < c.D_max)
         if c.merge_cooldown:
             room = room & (self.cool <= 0)
             self.cool = np.maximum(self.cool - 1, 0)
         elig = np.nonzero(hot & (self.pi >= c.P_split) & room & g.splittable)[0]
         chosen, kxs, kts, L = [], [], [], g.L
+        if self.benefit:   # nb 23: same number of added cells as the hot rule, chosen by benefit per added cell
+            budget = min(3 * len(elig), max(self.L_max - g.L, 0))
+            chosen, kxs, kts = self._benefit_choice(room & g.splittable, budget)
+            L += int(np.dot(kxs, kts)) - len(chosen) if chosen else 0
+            elig = np.zeros(0, int)
         for r in elig[np.argsort(-S[elig], kind="stable")]:
             if self.gate and not self.heterogeneous(r):
                 self.n_blocked += 1
@@ -312,6 +334,7 @@ class RegionalSampler:
             else:
                 ratio[child] = g.area[child] / old_area[src[child]]
             self.E = self.E[src]
+            self.age = self.age[src]
             self.p = self.p[src] * ratio
             self.p /= self.p.sum()
             self.pi = np.where(child, 0, self.pi[src])
@@ -324,13 +347,71 @@ class RegionalSampler:
                 self.Gam = self.Gam[src]
             self.counts = np.zeros(g.L)
             self.n_splits += len(chosen)
-            if self.adaptive:
+            if self.adaptive or self.benefit:
                 for kx, kt in zip(kxs, kts):
                     self.n_shape[0 if kt == 1 else 1 if kx == 1 else 2] += 1
         n_merge = self._merge_phase() if c.merge else 0
         if self.track:
             self._reset_dir()
+        self._reset_ben()
         return {"n_split": len(chosen), "n_merge": n_merge}
+
+    # ------------------------------------------------------------------ benefit-ranked splitting ([OURS], nb 23)
+    def _reset_ben(self):
+        """Per-leaf sums of f^2 (f = r^2) and probe counts in each quadrant, q = 2 * (upper t half) + (right x half)."""
+        if self.benefit:
+            self.ben_s = np.zeros((self.grid.L, 4))
+            self.ben_n = np.zeros((self.grid.L, 4))
+
+    def _accumulate_ben(self, idx, reg, rho2):
+        g = self.grid
+        p = g.pts[idx]
+        q = ((p[:, 0] >= 0.5 * (g.x0[reg] + g.x1[reg])).astype(int)
+             + 2 * (p[:, 1] >= 0.5 * (g.t0[reg] + g.t1[reg])).astype(int))
+        flat = reg * 4 + q
+        self.ben_s += np.bincount(flat, weights=rho2 * rho2, minlength=g.L * 4).reshape(g.L, 4)
+        self.ben_n += np.bincount(flat, minlength=g.L * 4).reshape(g.L, 4)
+
+    def split_benefits(self):
+        """Estimated benefit of each split shape per leaf, from the probes since the last grid event (MISER-style:
+        a split lowers sum_c A_c sqrt(mean_c f^2), the variance proxy of the loss estimate under the best per-leaf
+        density). Returns (B_x, B_t, B_xt) per leaf, NaN where some quadrant has fewer than ben_min probes."""
+        A, s, n = self.grid.area, self.ben_s, self.ben_n
+        rt = lambda ss, nn: np.sqrt(ss / np.maximum(nn, 1))
+        V = A * rt(s.sum(1), n.sum(1))
+        halves_x = (A / 2) * (rt(s[:, [0, 2]].sum(1), n[:, [0, 2]].sum(1)) + rt(s[:, [1, 3]].sum(1), n[:, [1, 3]].sum(1)))
+        halves_t = (A / 2) * (rt(s[:, [0, 1]].sum(1), n[:, [0, 1]].sum(1)) + rt(s[:, [2, 3]].sum(1), n[:, [2, 3]].sum(1)))
+        quads = (A / 4) * rt(s, n).sum(1)
+        B = np.stack([V - halves_x, V - halves_t, V - quads], 1)
+        B[(n < self.cfg.ben_min).any(1)] = np.nan
+        return B
+
+    def _benefit_choice(self, ok, budget):
+        """Greedy: leaves and shapes by estimated benefit per added cell (x or t half: 1 cell, 2 x 2: 3 cells) until
+        budget added cells are used. Only positive benefits; a shape needs depth left on its axes."""
+        c, g = self.cfg, self.grid
+        chosen, kxs, kts = [], [], []
+        if budget <= 0:
+            return chosen, kxs, kts
+        B = self.split_benefits()
+        shapes = ((2, 1, 1), (1, 2, 1), (2, 2, 3))
+        allow = np.stack([g.lx < c.D_max, g.lt < c.D_max, (g.lx < c.D_max) & (g.lt < c.D_max)], 1)
+        per = np.where(allow & ~np.isnan(B), B, -np.inf) / np.array([1.0, 1.0, 3.0])
+        per[~ok] = -np.inf
+        best = np.argmax(per, 1)
+        val = per[np.arange(g.L), best]
+        used = 0
+        for r in np.argsort(-val, kind="stable"):
+            if not np.isfinite(val[r]) or val[r] <= 0:
+                break
+            kx, kt, add = shapes[best[r]]
+            if used + add > budget:
+                continue
+            if g.child_counts(r, kx, kt).min() < c.n_child:
+                continue
+            chosen.append(int(r)); kxs.append(kx); kts.append(kt)
+            used += add
+        return chosen, kxs, kts
 
     # ------------------------------------------------------------------ direction-adaptive splitting ([OURS], nb 12)
     def _reset_dir(self):
@@ -429,6 +510,7 @@ class RegionalSampler:
         Gm_new = [float((a[g] * self.Gam[g]).sum() / a[g].sum()) for g in groups] if self.gradnorm else None
         keep, groups = self.grid.merge(groups)
         self.E = np.concatenate([self.E[keep], E_new])
+        self.age = np.concatenate([self.age[keep], [float(self.age[g].min()) for g in groups]])
         self.p = np.concatenate([self.p[keep], p_new])
         self.p /= self.p.sum()
         self.pi = np.concatenate([self.pi[keep], np.zeros(len(groups), int)])
@@ -468,6 +550,12 @@ class RegionalSampler:
                      max_lx=int(g.lx.max()), max_lt=int(g.lt.max())) if self.adaptive else {}
         if self.gate:
             extra["gate_blocked"] = self.n_blocked
+        if self.benefit:
+            extra.update(split_x=int(self.n_shape[0]), split_t=int(self.n_shape[1]), split_xt=int(self.n_shape[2]))
+        if self.cfg.stale_age > 0:
+            extra["stale_probed"] = self.n_stale
+        extra.update(age_median=float(np.median(self.age)), age_gt10=float((self.age > 10).mean()),
+                     age_max=float(self.age.max()))
         if self.cfg.merge_similar:
             extra["merge_similar_total"] = self.n_sim_merges
         return dict(**extra, leaf_count=g.L, max_depth=int(g.depth.max()), split_total=self.n_splits, merge_total=self.n_merges,
@@ -484,6 +572,8 @@ class RegionalSampler:
         return dict(E=self.E, p=self.p, pi=self.pi, pim=self.pim, n_splits=self.n_splits, n_merges=self.n_merges,
                     reuse_idx=self.reuse_idx, grid=self.grid.state_dict(), n_shape=self.n_shape,
                     acc=(np.stack([self.acc_s, self.acc_n] + ([self.acc_q] if self.gate else [])) if self.track else None),
+                    age=self.age, n_stale=self.n_stale,
+                    ben=(np.stack([self.ben_s, self.ben_n]) if self.benefit else None),
                     psim=self.psim, cool=self.cool, E_slow=self.E_slow, Gam=self.Gam, n_refresh=self.n_refresh, n_blocked=self.n_blocked, n_sim_merges=self.n_sim_merges,
                     rng=[r.bit_generator.state for r in (self.rng_select, self.rng_probe, self.rng_batch)])
 
@@ -507,6 +597,10 @@ class RegionalSampler:
         if self.gradnorm:
             self.Gam = np.asarray(s["Gam"]).copy()
         self.n_refresh = int(s.get("n_refresh", 0))
+        self.age = np.asarray(s.get("age", np.zeros(self.grid.L))).astype(float).copy()
+        self.n_stale = int(s.get("n_stale", 0))
+        if self.benefit:
+            self.ben_s, self.ben_n = (np.asarray(a).copy() for a in s["ben"])
         self.n_blocked = int(s.get("n_blocked", 0))
         self.n_sim_merges = int(s.get("n_sim_merges", 0))
         for r, st in zip((self.rng_select, self.rng_probe, self.rng_batch), s["rng"]):
