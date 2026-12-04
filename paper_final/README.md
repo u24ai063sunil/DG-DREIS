@@ -13,8 +13,8 @@ The zip contains `main.tex`, `references.bib`, `IEEEtran.cls`, `IEEEtran.bst` an
   words (`wc -w main.tex`) and 13 floats → 6.5 pages; 10 Nov, 5,319 words and 14 floats → 7 full pages. So one page ≈
   1,000 source words. After the December additions (notebooks 21–23) the source reached 7,880 words and 17 floats
   (≈ 10 pages). On 4 Dec it was cut to ≈ 6,050 words and 16 floats (≈ 8 pages): Table `tab:sens` became two sentences,
-  and every section was tightened without dropping a reported result or failed rule. It could not be compiled locally,
-  so check the count on Overleaf.
+  and every section was tightened without dropping a reported result or failed rule. **Compiled on Overleaf (4 Dec):
+  exactly 8 pages, page 8 full, no unresolved references** (`DG-DREIS_paper.pdf`). Any addition now needs an equal cut.
   * If it still exceeds 8 pages, drop `fig:inverse` next (the text gives both phases), then shorten the captions.
   * The last page is balanced with `\IEEEtriggeratref{14}` (reference 14 starts the second column). Adjust the number if the references move.
   * If it is under 7, the supplementary material in `../paper/` has more detail.
