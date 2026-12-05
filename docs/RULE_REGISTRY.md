@@ -419,3 +419,24 @@ tests `tests/test_notebook24.py`.
   lose to uniform sampling under our soft-constraint, Adam-only protocol; which difference causes this is untested.
 * **Paper:** §VI-A "Other samplers" (RAD and h-adaptive in one sentence pair), Limitations, Table `tab:related` (merge
   column: "rebuild"), run count 849.
+
+## Notebook 25 — reproduction on 5 seeds (written 2026-12-05; approved by the user 2026-12-05, committed before any run)
+
+Professor's critique 6 of 18 Nov: the KdV, Allen–Cahn and VCMS-FL rows of Table `tab:repro` were one seed. New runs:
+E0 (uniform) seeds 2001–2004 and E1 (DREIS, paper grid) seeds 2003–2004 on the three PDEs (18 runs); existing E0
+seed 2000, E1 seeds 2000–2002 (`kaggle/results_prior_nb25.zip`). Code 0.19.0. One-seed gains so far: KdV 1.72,
+Allen–Cahn 0.87, VCMS-FL 1.14 (Yu et al.: 1.01, 2.16, 2.70).
+
+| ID | Rule |
+|----|------|
+| RA1 | Per PDE, DREIS beats uniform: E1 vs E0 > 1.10 with ≥ 4/5 |
+
+Reported: 5-seed ratio with 95% CI next to Yu et al.'s value (inside / outside the CI). Table `tab:repro` takes the
+5-seed values whatever the outcome.
+**Predictions:** RA1 holds on KdV, fails on Allen–Cahn and VCMS-FL; Yu et al.'s ratio outside our CI on all three.
+
+**Dropped before the rules (critique 4, 2-D rescue):** `PoissonRing`, u = tanh((r − 0.5)/δ) on [−1, 1]², CPU pilot
+seed 2000, 10k of 20k steps, selection rule written before any result (δ = 0.02 if 25×25 beats 6×6 by ≥ 1.3× with
+L2RE < 0.1, else δ = 0.01 under the same test, else no test). δ = 0.02: 25×25 0.135, 6×6 0.093, ours 0.092 (69 cells);
+δ = 0.01: no method trained (0.64–0.76). Neither passed, so no 2-D rescue test is run; critique 4 stays partly answered.
+Implementation: `NB25_REPRO_*` in `experiments.py`, `nb25_report` in `analysis.py`, `tests/test_notebook25.py`.

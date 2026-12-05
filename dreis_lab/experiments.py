@@ -201,6 +201,9 @@ SETTING_OVERRIDES[("C3q", "burgers_sharp")] = dict(L_max_factor=17.3)
 SETTING_OVERRIDES[("D3q", "burgers_sharp")] = dict(L_max_factor=17.3)
 SETTING_OVERRIDES[("C3q", "poisson_peak")] = dict(L_max_factor=17.3)
 SETTING_OVERRIDES[("D3q", "poisson_peak")] = dict(L_max_factor=17.3)
+for _e in ("C3q", "D3q"):
+    for _s in ("poisson_ring", "poisson_ring_thin"):
+        SETTING_OVERRIDES[(_e, _s)] = dict(L_max_factor=17.3)
 
 
 def register_improved(confirmed: list | tuple) -> list:
@@ -263,6 +266,11 @@ NB22B_IDS = ["BRs"]
 EXPERIMENTS["BH"] = dict(sampler="hadaptive", _grid_factor=0.25, D_max=3)
 EXPERIMENTS["BHs"] = dict(EXPERIMENTS["BH"], bh_stream=True, bh_every=100)
 NB24_IDS = ["BH", "BHs"]
+# Notebook 25 (professor's critique 6 of 18 Nov): uniform E0 and fixed DREIS E1 on the three paper PDEs whose
+# reproduction rows were one seed, now seeds 2000-2004. A 2-D ring-front Poisson problem (PoissonRing) was piloted for
+# a 2-D rescue test (critique 4) and dropped before the rules: on the pilot seed the 25x25 grid did not beat 6x6.
+NB25_REPRO_PDES = ["kdv", "allen_cahn", "vcms_fl"]
+NB25_REPRO_IDS = ["E0", "E1"]
 # notebook 23 (professor's suggestions 1-2 of 2 Dec): benefit-ranked splitting, probe-staleness bonus
 # Cell cap = C3q's mean final cell count on seeds 2000-2004 (Burgers 329, Sharp 404, Schrodinger 352), so both rules end
 # with the same number of cells and only the choice of splits differs (the CPU pilot without it grew past C3q).

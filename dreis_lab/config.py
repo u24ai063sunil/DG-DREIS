@@ -184,6 +184,9 @@ SETTINGS: dict[str, dict] = {
     # Notebook 19: sharper Burgers (ν/2) and 2-D Poisson peak (paper has no grid for Poisson → 25×25 chosen).
     "burgers_sharp":     dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=40_000),
     "poisson_peak":      dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_ic=0),
+    # Notebook-25 pilot only (dropped before the rules): sharp circular front in 2-D space.
+    "poisson_ring":      dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_ic=0),
+    "poisson_ring_thin": dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_ic=0),
     "kdv":               dict(grid_nx=36, grid_nt=30, connectivity=4, gamma=0.15, lambda_c=0.025, iterations=100_000),
     "schrodinger":       dict(grid_nx=25, grid_nt=20, connectivity=8, gamma=0.40, lambda_c=0.025, iterations=60_000),
     "vcms_fl":           dict(grid_nx=26, grid_nt=24, connectivity=8, gamma=0.05, lambda_c=0.0, iterations=60_000),

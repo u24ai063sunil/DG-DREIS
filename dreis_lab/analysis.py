@@ -1465,6 +1465,75 @@ def nb24_report(runs, seeds=range(2000, 2005), settings=("burgers", "burgers_sha
     return "\n".join(out + v)
 
 
+NB25_RULES = """# Notebook 25 rules (fixed before any run; seeds 2000–2004; ratio > 1 = first-named better)
+Professor's critique 6 of 18 Nov: three rows of the reproduction table (uniform vs DREIS on the paper grid) were one
+seed. New runs: uniform E0 (seeds 2001-2004) and fixed DREIS E1 on the paper grid (seeds 2003-2004) on KdV, Allen-Cahn
+and VCMS-FL (18 runs); existing: E0 seed 2000, E1 seeds 2000-2002. Same protocol as every other run (code 0.19.0).
+Single-seed gains so far (E1 vs E0, seed 2000): KdV 1.72, Allen-Cahn 0.87, VCMS-FL 1.14; Yu et al. report 1.01,
+2.16 and 2.70.
+
+RA1 (per PDE) DREIS beats uniform sampling: E1 vs E0 > 1.10 with >= 4/5.
+Reported (no rule): the 5-seed ratio with its 95% CI next to Yu et al.'s value, and whether that value lies inside
+the CI. Whatever the outcome, the paper's Table tab:repro replaces the one-seed entries with the 5-seed values.
+
+Predictions: RA1 holds on KdV, fails on Allen-Cahn and VCMS-FL. Yu et al.'s ratio lies outside our CI on all three.
+
+Dropped before these rules (critique 4, a 2-D-in-space rescue test): a Poisson problem with a sharp circular front,
+u = tanh((r - 0.5)/delta), was piloted on CPU (seed 2000, 10k of 20k steps) with a selection rule written down before
+any result: use delta = 0.02 if the 25x25 grid beats 6x6 by >= 1.3x with L2RE < 0.1, else delta = 0.01 under the same
+test, else no 2-D test. delta = 0.02: 25x25 0.135, 6x6 0.093, ours from 6x6 0.092 (the coarse grid is better);
+delta = 0.01: no method trained (L2RE 0.64-0.76). So neither passed and no 2-D rescue test is run."""
+
+NB25_YU = {"kdv": 1.01, "allen_cahn": 2.16, "vcms_fl": 2.70}
+
+
+def nb25_rules():
+    return NB25_RULES.strip()
+
+
+def _ci_ratio(runs, s, a, b, seeds):
+    """Geo-mean ratio b/a over common seeds with a 95% t-interval on the log-ratios (>1: a better)."""
+    import numpy as np
+    from scipy import stats
+    va = {r["seed"]: robust(r) for r in runs if r["exp_id"] == a and r["setting"] == s and r["seed"] in seeds}
+    vb = {r["seed"]: robust(r) for r in runs if r["exp_id"] == b and r["setting"] == s and r["seed"] in seeds}
+    k = sorted(set(va) & set(vb))
+    if len(k) < 2:
+        return None
+    lr = np.log([vb[i] / va[i] for i in k])
+    h = stats.t.ppf(0.975, len(k) - 1) * lr.std(ddof=1) / np.sqrt(len(k))
+    return float(np.exp(lr.mean())), int((lr > 0).sum()), len(k), float(np.exp(lr.mean() - h)), float(np.exp(lr.mean() + h))
+
+
+def nb25_report(runs, seeds=range(2000, 2005), repro=("kdv", "allen_cahn", "vcms_fl")):
+    """Notebook 25 verdicts: RA1 (DREIS vs uniform on the paper grid, 5 seeds)."""
+    import numpy as np
+    seeds = list(seeds)
+    out = [nb25_rules()]
+    v = ["", "## Automatic verdicts (rules fixed before run; ratio > 1 = first-named better)"]
+    gm = lambda rr: float(np.exp(np.mean([np.log(robust(r)) for r in rr])))
+    out += ["", "## Part A: reproduction (DREIS E1 vs uniform E0)",
+            "PDE | seeds E0/E1 | E0 geo-mean | E1 geo-mean | E1 vs E0 (wins/n) [95% CI] | Yu et al."]
+    for s in repro:
+        rs = _subset(runs, s, seeds)
+        e0 = [r for r in rs if r["exp_id"] == "E0"]; e1 = [r for r in rs if r["exp_id"] == "E1"]
+        c = _ci_ratio(rs, s, "E1", "E0", seeds)
+        if not e0 or not e1 or c is None:
+            out.append(f"{s} | {len(e0)}/{len(e1)} | - | - | - | {NB25_YU.get(s)}")
+            v.append(f"RA1 {s}: incomplete data")
+            continue
+        out.append(f"{s} | {len(e0)}/{len(e1)} | {gm(e0):.3e} | {gm(e1):.3e} | {c[0]:.3f} ({c[1]}/{c[2]}) "
+                   f"[{c[3]:.2f}, {c[4]:.2f}] | {NB25_YU.get(s)}")
+        if c[2] < len(seeds):
+            v.append(f"RA1 {s}: incomplete data ({c[2]} seeds)")
+            continue
+        ok = c[0] > 1.10 and c[1] >= _need(c[2])
+        inside = c[3] <= NB25_YU[s] <= c[4]
+        v.append(f"RA1 {s} DREIS vs uniform: {c[0]:.3f} ({c[1]}/{c[2]}) -> " + ("HOLDS (DREIS better)" if ok else "NOT met")
+                 + f"; Yu's {NB25_YU[s]} " + ("inside" if inside else "outside") + " our 95% CI")
+    return "\n".join(out + v)
+
+
 NB23_RULES = """# Notebook 23 rules (fixed before any run; seeds 2000–2004; ratio > 1 = first-named better)
 Professor's suggestions 1 and 2 of 2 Dec. Existing runs: C3q (ours from 6x6: hot leaves split 2x2, hottest first),
 D3q (direction-adaptive), E1 (fixed DREIS, paper grid), E4 (fixed 50x50), F1 (fixed 100x100), F3 (ours from 50x50).

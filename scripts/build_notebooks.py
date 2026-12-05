@@ -1492,3 +1492,50 @@ export_results(RES, os.path.join(WORK, 'results_nb24.zip'))'''),
 ])
 
 
+write("25_repro_seeds.ipynb", [
+    md("""# 25 — Reproduction on 5 seeds (professor's critique 6 of 18 Nov)
+
+Uniform sampling (E0) and fixed DREIS on the paper grid (E1) on KdV, Allen–Cahn and VCMS-FL, seeds 2000–2004. These
+rows of Table `tab:repro` were one seed. A 2-D ring-front rescue test was piloted and dropped before the rules (see the
+rules printout).
+
+**New runs:** 18, ~4–5 h on T4 ×2 (the KdV runs are the longest). Without the prior zip: +12.
+
+**Inputs:** dreis-lab-code (**version 0.19.0+**), dreis-lab-data, optionally **dreis-nb25-prior**
+(`kaggle/results_prior_nb25.zip`).
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import nb25_rules
+print('=== REPORT START ===')
+print(nb25_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB25_REPRO_PDES, NB25_REPRO_IDS
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+S5 = [2000, 2001, 2002, 2003, 2004]
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''')
+    cfgs = plan(['E0', 'E1'], ['allen_cahn'], [2000], **OVR)
+else:
+    cfgs = plan(NB25_REPRO_IDS, NB25_REPRO_PDES, S5, **OVR)
+done = sum(os.path.exists(os.path.join(RES, c.exp_id, c.setting, f'seed{c.seed}', 'final.json')) for c in cfgs)
+print(f'{done} of {len(cfgs)} runs already present (prior zip / earlier versions)')
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, nb25_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 25', end=False)
+t = nb25_report(runs, seeds=S5 if not QUICK else [2000], repro=NB25_REPRO_PDES if not QUICK else ['allen_cahn'])
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb25_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb25.zip'))'''),
+])
+
+

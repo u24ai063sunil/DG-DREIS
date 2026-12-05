@@ -290,6 +290,51 @@ class Poisson2D(PDE):
         return _grid_ref(x, y, U)
 
 
+RING_DELTA = {"poisson_ring": 0.02, "poisson_ring_thin": 0.01}
+
+
+class PoissonRing(Poisson2D):
+    """−Δu = f on [−1, 1]² with a sharp circular front u = tanh((r − 0.5)/δ) (notebook-25 pilot only).
+
+    Piloted on CPU for a 2-D rescue test and dropped before the rules: at δ = 0.02 the 6×6 grid beat 25×25 on the
+    pilot seed, and at δ = 0.01 no method trained in 10k steps. Kept so the pilot can be reproduced.
+
+    A curved 2-D analogue of the Burgers shock: the front is thin (δ = 0.02 or 0.01) and not aligned with any grid
+    line, so most of a coarse cell that contains it is flat. f = −(u'' + u'/r); u' ≈ 0 near r = 0, so a tiny floor on
+    r keeps the 1/r term finite. Dirichlet data from the exact field on all four sides.
+    """
+    r0 = 0.5
+
+    def __init__(self, setting: str = "poisson_ring"):
+        self.name = setting
+        self.delta = RING_DELTA[setting]
+
+    def _r(self, x, y, lib=torch):
+        return lib.sqrt(x ** 2 + y ** 2 + 1e-12)
+
+    def u0(self, x):
+        return torch.tanh((x.abs() - self.r0) / self.delta)[:, None]
+
+    def u_exact(self, x, y):
+        return torch.tanh((self._r(x, y) - self.r0) / self.delta)[:, None]
+
+    def forcing(self, x, y, lib=torch):
+        r = self._r(x, y, lib)
+        th = lib.tanh((r - self.r0) / self.delta)
+        sech2 = 1.0 - th ** 2
+        up = sech2 / self.delta
+        upp = -2.0 * th * sech2 / self.delta ** 2
+        return -(upp + up / r)
+
+    def reference(self, data_dir):
+        n = 513  # 0.0039 spacing: 5 points per front width at δ = 0.02, 2.6 at δ = 0.01
+        x = np.linspace(self.lo[0], self.hi[0], n)
+        y = np.linspace(self.lo[1], self.hi[1], n)
+        X, Y = np.meshgrid(x, y, indexing="ij")
+        U = np.tanh((np.sqrt(X ** 2 + Y ** 2 + 1e-12) - self.r0) / self.delta)
+        return _grid_ref(x, y, U)
+
+
 def make_pde(setting: str, ac_form: str = "paper") -> PDE:
     if setting == "burgers":
         return Burgers()
@@ -297,6 +342,8 @@ def make_pde(setting: str, ac_form: str = "paper") -> PDE:
         return BurgersSharp()
     if setting == "poisson_peak":
         return Poisson2D()
+    if setting in RING_DELTA:
+        return PoissonRing(setting)
     if setting in ("allen_cahn", "allen_cahn_raissi"):
         return AllenCahn("raissi" if setting == "allen_cahn_raissi" else ac_form)
     if setting == "kdv":
