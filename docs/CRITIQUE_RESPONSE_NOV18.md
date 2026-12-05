@@ -147,9 +147,18 @@ the two new PDEs in Fig. `fig:rescue` (not used in the fit; Sharp Burgers predic
 adaptive failure on Sharp Burgers stated; Discussion no longer claims grid sensitivity can always be read from the
 problem (Poisson peak counter-example); Limitations: one 2-D case, harmlessness only; 108 tests. Overleaf zip rebuilt.
 
-## Status summary sent with the Dec 2 reply (4 Dec 2026)
+## Status summary drafted with the Dec 2 reply (4 Dec 2026; not sent, superseded below)
 
 Section 5 of [`PROF_RESPONSE_DEC02.md`](PROF_RESPONSE_DEC02.md) gives the professor the status of all six critiques:
 #1, #2 and #5 answered; #3 and #6 mostly answered (no public registry; KdV, Allen–Cahn and VCMS-FL reproduction still
 one seed); #4 partly answered ((x, y, t) / k-d tree test not built). Table `tab:repro` Schrödinger updated 4 Dec to
 5 seeds: DREIS vs uniform 1.81× (5/5, CI 1.49–2.20), replacing the single-seed 1.63×.
+
+## Update 5 Dec 2026 (notebook 25)
+
+Critique 6 is now **answered**: the KdV, Allen–Cahn and VCMS-FL rows of Table `tab:repro` are on five seeds. DREIS vs
+uniform: KdV 1.14× (3/5, CI 0.77–1.67), Allen–Cahn 1.00× (2/5, CI 0.88–1.15), VCMS-FL 0.95× (2/5, CI 0.78–1.16); rule RA1
+(> 1.10 with ≥ 4/5) met on none, and our prediction that it would hold on KdV was wrong. Yu et al.'s 2.16× and 2.70× lie
+outside our CIs, their KdV 1.01× inside. Critique 4 remains partly answered: a 2-D ring-front Poisson rescue test was
+piloted and dropped by a selection rule fixed before the pilot (the 6×6 grid was already better than 25×25 at δ = 0.02;
+nothing trained at δ = 0.01). The single reply to both reviews, sent with the 5 Dec PDF: [`PROF_REPLY_NOV18_DEC02.md`](PROF_REPLY_NOV18_DEC02.md).

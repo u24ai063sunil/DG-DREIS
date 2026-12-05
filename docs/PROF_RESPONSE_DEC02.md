@@ -1,3 +1,5 @@
+> **Superseded (not sent).** The reply actually sent to the professor is [`PROF_REPLY_NOV18_DEC02.md`](PROF_REPLY_NOV18_DEC02.md), which merges this draft with the 18 Nov critiques and the notebook 25 results.
+
 # Reply to the professor's suggestions of 2 Dec 2026
 
 Thank you for the four suggestions. We tested each with decision rules fixed and committed before the GPU runs

@@ -56,6 +56,9 @@ for e23, s23 in (("E4","burgers"),("F1","burgers"),("F3","burgers"),("E4","schro
     C.append(pair(e23, e23 + "s", s23, O))
 # Table tab:repro: DREIS vs uniform on Schrodinger, 5 seeds (was seed 2000 only before the uniform runs on 2001-2004)
 C.append(pair("E1","E0",S,O))
+# notebook 25: Table tab:repro on KdV, Allen-Cahn and VCMS-FL, 5 seeds (were seed 2000 only)
+for s25 in ("kdv", "allen_cahn", "vcms_fl"):
+    C.append(pair("E1","E0",s25,O))
 # notebook 24: h-adaptive collocation (Trynda et al. 2025), as published (BH) and with a fresh batch (BHs)
 for s24 in ("burgers", "burgers_sharp", "schrodinger"):
     C += [pair("BH","E0",s24,O), pair("BHs","E0",s24,O), pair("BH","C3q",s24,O), pair("BHs","C3q",s24,O)]

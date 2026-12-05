@@ -440,3 +440,16 @@ seed 2000, 10k of 20k steps, selection rule written before any result (δ = 0.02
 L2RE < 0.1, else δ = 0.01 under the same test, else no test). δ = 0.02: 25×25 0.135, 6×6 0.093, ours 0.092 (69 cells);
 δ = 0.01: no method trained (0.64–0.76). Neither passed, so no 2-D rescue test is run; critique 4 stays partly answered.
 Implementation: `NB25_REPRO_*` in `experiments.py`, `nb25_report` in `analysis.py`, `tests/test_notebook25.py`.
+
+**Result (5 Dec 2026, 18 new runs merged, `results/v2_all` 849 → 867):**
+
+| PDE | E0 geo-mean | E1 geo-mean | E1 vs E0 (wins) [95% CI] | Yu et al. | RA1 |
+|---|---|---|---|---|---|
+| KdV | 2.536e-2 | 2.234e-2 | 1.135 (3/5) [0.77, 1.67] | 1.01 (inside CI) | not met |
+| Allen–Cahn | 8.969e-3 | 8.929e-3 | 1.004 (2/5) [0.88, 1.15] | 2.16 (outside) | not met |
+| VCMS-FL | 1.773e-3 | 1.863e-3 | 0.951 (2/5) [0.78, 1.16] | 2.70 (outside) | not met |
+
+Predictions: RA1 failing on Allen–Cahn and VCMS-FL was right; RA1 holding on KdV was **wrong** (the one-seed 1.72 was
+seed noise; 3/5, CI includes 1). Yu et al. outside our CI: right on Allen–Cahn and VCMS-FL, **wrong** on KdV (1.01 is
+inside). Table `tab:repro` now has five seeds on every row; "Reproducing DREIS" adds that DREIS is within seed noise of
+uniform sampling on these three problems. Critique 6 is answered.

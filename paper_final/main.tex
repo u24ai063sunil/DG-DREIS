@@ -27,7 +27,7 @@
 \maketitle
 
 \begin{abstract}
-Physics-informed neural networks (PINNs) are trained on a residual loss at collocation points, whose placement strongly affects accuracy. DREIS, a regional importance sampler, concentrates points using an energy field over a fixed grid that must be tuned for each equation. We show that the self-refining grid its authors propose is not obtained by applying the original formulas to a refined grid: with one probability unit per region, every split multiplies the sampling mass of the refined area, by up to four per level. We introduce \ours{}, which weights regions by area, propagates energy with contact-weighted adjacency on a non-conforming quadtree, splits and merges cells from the probed energy, and reduces exactly to DREIS on a uniform grid. In 849 runs with decision rules fixed in advance and paired seeds, \ours{} started from a $4\times$ coarser grid reduces the error of fixed DREIS on that grid by $1.63\times$ on Burgers (15/15 seeds; 95\% CI 1.53--1.73), $1.87\times$ on a sharper shock (4/5) and $1.17\times$ on Schr\"odinger (10/10), matching the hand-tuned grid with about half its cells; without area weighting it is worse than no refinement. Over eight shifted and stretched starting grids it is $1.17\times$ more accurate than DREIS (5/5) and never worse, so one run matches a DREIS search over three grids at equal GPU time, although its error depends on the starting grid as much as that of DREIS does. Choosing the split direction per cell adds $9.5\%$ at equal cell count. \ours{} is neutral where resolution does not limit accuracy and does not outperform DREIS on its tuned grid.
+Physics-informed neural networks (PINNs) are trained on a residual loss at collocation points, whose placement strongly affects accuracy. DREIS, a regional importance sampler, concentrates points using an energy field over a fixed grid that must be tuned for each equation. We show that the self-refining grid its authors propose is not obtained by applying the original formulas to a refined grid: with one probability unit per region, every split multiplies the sampling mass of the refined area, by up to four per level. We introduce \ours{}, which weights regions by area, propagates energy with contact-weighted adjacency on a non-conforming quadtree, splits and merges cells from the probed energy, and reduces exactly to DREIS on a uniform grid. In 867 runs with decision rules fixed in advance and paired seeds, \ours{} started from a $4\times$ coarser grid reduces the error of fixed DREIS on that grid by $1.63\times$ on Burgers (15/15 seeds; 95\% CI 1.53--1.73), $1.87\times$ on a sharper shock (4/5) and $1.17\times$ on Schr\"odinger (10/10), matching the hand-tuned grid with about half its cells; without area weighting it is worse than no refinement. Over eight shifted and stretched starting grids it is $1.17\times$ more accurate than DREIS (5/5) and never worse, so one run matches a DREIS search over three grids at equal GPU time, although its error depends on the starting grid as much as that of DREIS does. Choosing the split direction per cell adds $9.5\%$ at equal cell count. \ours{} is neutral where resolution does not limit accuracy and does not outperform DREIS on its tuned grid.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -43,7 +43,7 @@ That extension is not a matter of splitting cells. DREIS assigns each region one
 \begin{enumerate}
 \item \textbf{Measure consistency.} We show that per-region base weights amplify the mass of refined areas (Proposition~1), and that area weighting with mass-conserving splits removes the effect while reducing exactly to DREIS on a uniform grid (Proposition~2). Without it, a dynamic grid is $2.1\times$ \emph{worse} than the full method and worse than no refinement.
 \item \textbf{\ours{}}, a dynamic quadtree inside DREIS: split/merge decisions from the probed energy field, contact-weighted neighbour propagation on a non-conforming tree, and a direction-adaptive variant that chooses the split axis per cell at no extra residual cost.
-\item \textbf{A controlled evaluation} (849 runs) on the six benchmarks of~\cite{yu_dreis}, a sharper Burgers shock, a 2-D Poisson peak, eight shifted and stretched starting grids and other samplers, with an ablation, fresh-seed confirmations, an inverse problem and a sensitivity sweep, reporting failed rules and wrong predictions.
+\item \textbf{A controlled evaluation} (867 runs) on the six benchmarks of~\cite{yu_dreis}, a sharper Burgers shock, a 2-D Poisson peak, eight shifted and stretched starting grids and other samplers, with an ablation, fresh-seed confirmations, an inverse problem and a sensitivity sweep, reporting failed rules and wrong predictions.
 \end{enumerate}
 \textbf{What \ours{} buys.} A DREIS user must find a good grid, which in practice means training on several and keeping the best. \ours{} removes this search: one run from a coarse grid is as accurate as a DREIS search over about three grids at equal GPU time (Fig.~\ref{fig:budget}), and it is never less accurate than DREIS on the same starting grid. It does not make the error independent of the grid (Section~\ref{sec:family}), and against an already tuned grid it is as accurate (Burgers $0.97$) but not more.
 
@@ -160,7 +160,7 @@ Between grid events, each probe score $s_j=\log(1+\rho_j^2)$ in leaf $r$ is accu
 \end{algorithmic}
 \end{algorithm}
 
-\textbf{Cost and implementation.} Probing costs $O(B_P)$ residuals per refresh, as in DREIS. A grid event re-indexes the pool (stored grouped by leaf, so drawing a point in a leaf is $O(1)$) and rebuilds the adjacency, which is negligible against the network's forward and backward passes; wall-clock differences between methods were smaller than between GPU sessions. Every random stream has its own seed, runs resume from checkpoints bit-identically, and 129 automated tests cover mass conservation, Proposition~2, resumption and the split rules.
+\textbf{Cost and implementation.} Probing costs $O(B_P)$ residuals per refresh, as in DREIS. A grid event re-indexes the pool (stored grouped by leaf, so drawing a point in a leaf is $O(1)$) and rebuilds the adjacency, which is negligible against the network's forward and backward passes; wall-clock differences between methods were smaller than between GPU sessions. Every random stream has its own seed, runs resume from checkpoints bit-identically, and 138 automated tests cover mass conservation, Proposition~2, resumption and the split rules.
 
 \section{Experimental Protocol}
 \textbf{Benchmarks.} The six problems of~\cite{yu_dreis}, standard PINN test cases~\cite{hao2024pinnacle}: Allen--Cahn, Burgers ($\nu=0.01/\pi$), KdV, nonlinear Schr\"odinger, and two variable-coefficient moving-source problems (VCMS-FL, VCMS-SD), with references from the standard datasets~\cite{raissi2019pinn} or our own solvers (VCMS, Allen--Cahn in the form of~\cite{yu_dreis}). Table~\ref{tab:bench} lists the domains and the sampler settings of~\cite{yu_dreis}. Two problems added later (Section~\ref{sec:sharp}) use the Burgers settings: Burgers with $\nu=0.005/\pi$ (shock half as wide; exact Cole--Hopf reference), and $-\Delta u=f$ on $[-1,1]^2$ with the manufactured peak $u=\exp(-r^2/0.005)$ (20k steps).
@@ -190,15 +190,15 @@ VCMS-SD & $[0,1]\times[0,1]$ & $36\times28$ & 4 & 0.12 / 0 & 60k \\
 
 \textbf{Metric and statistics.} \Ltwo{} is the relative $L^2$ error against the reference, median over the last 20\% of training. Methods are compared on identical seeds; we report the geometric mean of per-seed error ratios (ratio $>1$: first method better), the winning seeds, and a 95\% $t$-interval on log-ratios.
 
-\textbf{Decision rules.} Each experiment's rules and predictions were committed to version control before it ran (not to a public registry): \emph{better} means a ratio $>1.10$ with at least $4/5$ (or $8/10$, $12/15$) wins, and promising effects were re-tested on fresh seeds. Narrow misses are reported as failed. Pairing matters: the seed alone moves the Burgers error by up to $2.8\times$. One early finding ($1.19\times$ over DREIS on its own grid, 4/5) shrank to $0.99$ on fresh seeds and is not claimed. The eight headline comparisons (both rescues, area weighting, two direction-adaptive results, the inverse Adam phase on $u$ and $\nu$, DREIS vs.\ uniform) remain significant after a Holm correction (adjusted $p\le0.009$; paired $t$-test on log-ratios). Seeds 2000--2009 were used for main studies and 2010--2014 for the ablation and confirmations; all 849 runs used Tesla T4 GPUs except six CPU runs (Section~\ref{sec:hw}).
+\textbf{Decision rules.} Each experiment's rules and predictions were committed to version control before it ran (not to a public registry): \emph{better} means a ratio $>1.10$ with at least $4/5$ (or $8/10$, $12/15$) wins, and promising effects were re-tested on fresh seeds. Narrow misses are reported as failed. Pairing matters: the seed alone moves the Burgers error by up to $2.8\times$. One early finding ($1.19\times$ over DREIS on its own grid, 4/5) shrank to $0.99$ on fresh seeds and is not claimed. The eight headline comparisons (both rescues, area weighting, two direction-adaptive results, the inverse Adam phase on $u$ and $\nu$, DREIS vs.\ uniform) remain significant after a Holm correction (adjusted $p\le0.009$; paired $t$-test on log-ratios). Seeds 2000--2009 were used for main studies and 2010--2014 for the ablation and confirmations; all 867 runs used Tesla T4 GPUs except six CPU runs (Section~\ref{sec:hw}).
 
 \section{Results}
 \subsection{Reproducing DREIS}
-On Burgers, DREIS reduces the error of uniform sampling by $3.11\times$ (5/5 seeds; CI 1.61--6.00), close to the $3.59\times$ reported by Yu et al.~\cite{yu_dreis} (Table~\ref{tab:repro}). On other problems the absolute errors and Yu ratios diverge sharply (e.g.\ Schr\"odinger $1.81\times$ vs.\ $4.23\times$ in~\cite{yu_dreis}), which is expected: key training details in that preprint are unreported (it gives ranges for the network and optimiser, and single values without seed counts), so we do not claim to match their absolute numbers and interpret only relative rankings under one shared protocol. Single-seed ratios are fragile: our per-seed Burgers gain of DREIS over uniform sampling ranges from $1.95\times$ to $7.46\times$.
+On Burgers, DREIS reduces the error of uniform sampling by $3.11\times$ (5/5 seeds; CI 1.61--6.00), close to the $3.59\times$ reported by Yu et al.~\cite{yu_dreis} (Table~\ref{tab:repro}). Elsewhere absolute errors and ratios differ sharply; on KdV, Allen--Cahn and VCMS-FL DREIS is within seed noise of uniform sampling ($0.95$--$1.14\times$, 2--3/5, every CI includes 1). This is expected: key training details in that preprint are unreported (it gives ranges for the network and optimiser, and single values without seed counts), so we do not claim to match their absolute numbers and interpret only relative rankings under one shared protocol. Single-seed ratios are fragile: our per-seed Burgers gain ranges from $1.95\times$ to $7.46\times$.
 
 \begin{table}[t]
 \centering
-\caption{Uniform sampling vs.\ DREIS on the paper's grids (\Ltwo{}; gain = uniform/DREIS, with seeds won; (1): one seed).}
+\caption{Uniform sampling vs.\ DREIS on the paper's grids (\Ltwo{}; gain = uniform/DREIS, with seeds won).}
 \label{tab:repro}
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
@@ -208,10 +208,10 @@ PDE & uniform & DREIS & gain (ours) & gain in~\cite{yu_dreis} \\
 \midrule
 Burgers & $1.13\mathrm{e}{-2}$ & $3.58\mathrm{e}{-3}$ & $3.11\times$ (5/5) & $3.59\times$ \\
 Schr\"odinger & $4.18\mathrm{e}{-2}$ & $2.31\mathrm{e}{-2}$ & $1.81\times$ (5/5) & $4.23\times$ \\
-KdV & $3.07\mathrm{e}{-2}$ & $2.31\mathrm{e}{-2}$ & $1.72\times$ (1) & $1.01\times$ \\
-VCMS-FL & $1.90\mathrm{e}{-3}$ & $1.73\mathrm{e}{-3}$ & $1.14\times$ (1) & $2.70\times$ \\
+KdV & $2.54\mathrm{e}{-2}$ & $2.23\mathrm{e}{-2}$ & $1.14\times$ (3/5) & $1.01\times$ \\
+VCMS-FL & $1.77\mathrm{e}{-3}$ & $1.86\mathrm{e}{-3}$ & $0.95\times$ (2/5) & $2.70\times$ \\
 VCMS-SD & $1.39\mathrm{e}{-3}$ & $1.32\mathrm{e}{-3}$ & $1.05\times$ (4/5) & $4.18\times$ \\
-Allen--Cahn & $9.44\mathrm{e}{-3}$ & $9.19\mathrm{e}{-3}$ & $0.87\times$ (1) & $2.16\times$ \\
+Allen--Cahn & $8.97\mathrm{e}{-3}$ & $8.93\mathrm{e}{-3}$ & $1.00\times$ (2/5) & $2.16\times$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -389,7 +389,7 @@ A regional importance sampler with a dynamic grid must be measure-consistent. On
 Applying DREIS's per-region formulas to a refined grid inflates the sampling mass of refined areas; area weighting with mass-conserving splits fixes this and keeps DREIS as an exact special case. The resulting \ours{} recovers the accuracy of a hand-tuned grid from a $4\times$ coarser start with about half the cells, replacing a grid search by one run, and is harmless where the grid does not limit accuracy. Future work includes problems in two or more space dimensions plus time, moving features where merging should matter, and the stronger training settings found in the sensitivity sweep.
 
 \section*{Reproducibility}
-Code (134 automated tests), notebooks, per-run logs, the decision rules with their commit history, and scripts that regenerate every figure and table are available from the authors.
+Code (138 automated tests), notebooks, per-run logs, the decision rules with their commit history, and scripts that regenerate every figure and table are available from the authors.
 
 % Optional: balance the two reference columns on the last page. Uncomment and set the number to the
 % reference that should start the second column of the last page.
