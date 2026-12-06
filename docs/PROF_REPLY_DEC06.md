@@ -27,7 +27,7 @@ coarse grid (2.7× and 1.7×). It also no longer matches the hand-tuned grid on 
 The paper now reports this as it is:
 - Table `tab:coarse` gives the 15-seed values.
 - The abstract says the hand-tuned grid is matched on Burgers and Schrödinger only.
-- The text calls the rescue on the sharper shock partial and unstable across seeds, and the Limitations say the same.
+- Section VI-C calls the rescue on the sharper shock partial and unstable across seeds, and the Limitations say the same.
 
 This is exactly the risk you pointed out. A five-seed estimate with a wide interval overstated the effect, and fresh
 seeds corrected it.
@@ -93,7 +93,7 @@ d = 2, 3, 4:
 
 **What we claim.** The method runs in (x, y, t), does no harm and adds no cost. Whether it rescues a coarse grid in
 higher dimensions remains untested, because none of the 3-D problems we tried was grid-sensitive. The paper says this
-in the new "Three dimensions" paragraph and in the Limitations, and lists it as future work.
+in the new "Three dimensions" paragraph (Section VI-C) and in the Limitations (Section VII), and lists it as future work.
 
 ## 3. Reference columns on the last page
 
@@ -106,6 +106,6 @@ Fixed. The two reference columns on the last page are now balanced.
 - Decision rules.
 - Table `tab:coarse`: sharper shock on 15 seeds. The KdV row is updated to 5 seeds.
 - Fig. `fig:rescue` regenerated. The sharper shock now falls below the fitted line (1.37 vs. 1.74 predicted).
-- New "Three dimensions" paragraph.
+- New "Three dimensions" paragraph (Section VI-C).
 - Limitations and Conclusion.
 - The inverse-problem figure was removed to keep 8 pages. Its numbers remain in the text.
