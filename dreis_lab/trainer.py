@@ -68,6 +68,9 @@ def fd_grad_norm(model, pde, x, t, gen, dirs=2, eps=1e-3):
 
 
 def train(cfg: RunConfig, log=print) -> dict:
+    if cfg.grid_ny:                      # notebook 27: (x, y, t) settings (dreis_lab/trainer_nd.py)
+        from .trainer_nd import train_nd
+        return train_nd(cfg, log)
     if cfg.polish_from:                  # notebook 14b: L-BFGS polishing of a finished run (dreis_lab/polish.py)
         from .polish import polish
         return polish(cfg, log)

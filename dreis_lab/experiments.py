@@ -271,6 +271,29 @@ NB24_IDS = ["BH", "BHs"]
 # a 2-D rescue test (critique 4) and dropped before the rules: on the pilot seed the 25x25 grid did not beat 6x6.
 NB25_REPRO_PDES = ["kdv", "allen_cahn", "vcms_fl"]
 NB25_REPRO_IDS = ["E0", "E1"]
+
+# Notebook 26 (professor's review of 6 Dec: "only five seeds"): the weakest headline result, the Sharp Burgers rescue
+# (C3q vs C1q 1.865, 4/5, CI 1.03-3.38 on seeds 2000-2004), re-run on 10 fresh seeds never used before (2015-2024).
+# Existing configurations only; rules registered publicly (OSF) before the run.
+NB26_IDS = ["E1", "C1q", "C3q"]
+NB26_SETTING = "burgers_sharp"
+NB26_SEEDS = list(range(2015, 2025))
+
+# Notebook 27 (review of 6 Dec: "all benchmarks are 1-D; higher-dimensional scalability is untested"): (x, y, t).
+# T0 uniform; T1 fixed DREIS on the fine 12^3 grid (paper formulas); T1c fixed DREIS on the coarse 3^3 grid;
+# T3o ours from 3^3 with octree splits (2x2x2, +7 cells); T3k ours from 3^3 with direction-adaptive (k-d) splits.
+# Our cap is the fine grid's cell count (1,728 = 64 x 27), as C3q's cap is the paper grid's 625 cells.
+ND_SETTINGS = ["burgers2d_R400", "burgers2d_R1000", "heatpeak_s0.05"]
+_C3 = dict(grid_nx=3, grid_ny=3, grid_nt=3)
+EXPERIMENTS["T0"] = dict(sampler="uniform")
+EXPERIMENTS["T1"] = dict(PAPER)
+EXPERIMENTS["T1c"] = dict(PAPER, **_C3)
+EXPERIMENTS["T3o"] = dict(OURS, **_C3, D_max=3, L_max_factor=64.0)
+EXPERIMENTS["T3k"] = dict(OURS, **_C3, D_max=3, L_max_factor=64.0, split_dir="adaptive")
+NB27_IDS = ["T0", "T1", "T1c", "T3o", "T3k"]
+NB27_PILOT_SEED = 1999                                     # selection pilot only; never part of the comparison
+NB27_SEEDS = [2000, 2001, 2002, 2003, 2004]
+NB27_CANDIDATES = ["burgers2d_R400", "burgers2d_R1000", "heatpeak_s0.05"]
 # notebook 23 (professor's suggestions 1-2 of 2 Dec): benefit-ranked splitting, probe-staleness bonus
 # Cell cap = C3q's mean final cell count on seeds 2000-2004 (Burgers 329, Sharp 404, Schrodinger 352), so both rules end
 # with the same number of cells and only the choice of splits differs (the CPU pilot without it grew past C3q).

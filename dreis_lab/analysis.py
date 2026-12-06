@@ -1534,6 +1534,164 @@ def nb25_report(runs, seeds=range(2000, 2005), repro=("kdv", "allen_cahn", "vcms
     return "\n".join(out + v)
 
 
+
+NB26_RULES = """# Notebook 26 rules (fixed and registered publicly before any run; ratio > 1 = first-named better)
+Professor's review of 6 Dec: many results rest on five seeds. The weakest headline result is the Sharp Burgers rescue
+(Burgers with nu = 0.005/pi, start 6x6): on seeds 2000-2004 ours from 6x6 (C3q) beat fixed DREIS on the same 6x6 grid
+(C1q) by 1.865x (4/5, 95% CI 1.03-3.38); fixed DREIS on the paper grid 25x25 (E1) vs C1q was 1.789x (4/5, CI 0.81-3.97);
+C3q vs E1 1.042 (2/5). New runs: E1, C1q, C3q on 10 fresh seeds 2015-2024, never used in any earlier run (30 runs).
+Same protocol, settings and code paths as notebook 19 (code 0.20.0). The verdicts use the fresh seeds only; the
+original verdicts stay as recorded.
+RC1 resolution matters: E1 vs C1q > 1.10 with >= 8/10.
+RC2 rescue confirmed (primary): C3q vs C1q > 1.10 with >= 8/10.
+RC3 ours matches the paper grid: C3q vs E1 >= 1/1.10 (geometric mean over the 10 seeds).
+Reported (no rule): ratios with 95% CIs on the fresh seeds and pooled over all 15 seeds; cells of C3q.
+Predictions: RC1 and RC2 hold; RC3 holds (uncertain: the 5-seed CI was 0.63-1.72); the fresh-seed rescue ratio is
+lower than 1.865 (regression to the mean) but its CI excludes 1."""
+
+
+def nb26_rules():
+    return NB26_RULES.strip()
+
+
+def nb26_report(runs, fresh=range(2015, 2025), orig=range(2000, 2005), s="burgers_sharp"):
+    """Notebook 26 verdicts: Sharp Burgers rescue on 10 fresh seeds (RC1-RC3), plus 15-seed pooled estimates."""
+    import numpy as np
+    fresh, orig = list(fresh), list(orig)
+    allseeds = orig + fresh
+    gm = lambda rr: float(np.exp(np.mean([np.log(robust(r)) for r in rr]))) if rr else float("nan")
+    out = [nb26_rules(), "", "## Geometric-mean L2RE (fresh seeds | all 15)", "method | n fresh | fresh | all"]
+    for e in ("E1", "C1q", "C3q"):
+        f = [r for r in _subset(runs, s, fresh) if r["exp_id"] == e]
+        a = [r for r in _subset(runs, s, allseeds) if r["exp_id"] == e]
+        out.append(f"{e} | {len(f)} | {gm(f):.3e} | {gm(a):.3e}")
+    c = _cells(runs, "C3q", s, fresh)
+    out.append(f"C3q mean cells (fresh): {c:.0f}" if c else "C3q mean cells (fresh): -")
+    out += ["", "## Paired ratios (wins/n) [95% CI]", "comparison | fresh 2015-2024 | original 2000-2004 | pooled 15"]
+    v = ["", "## Automatic verdicts (rules fixed before run; ratio > 1 = first-named better)"]
+    fmt = lambda c: "-" if c is None else f"{c[0]:.3f} ({c[1]}/{c[2]}) [{c[3]:.2f}, {c[4]:.2f}]"
+    for rid, a, b, label in (("RC1", "E1", "C1q", "resolution matters (E1 vs C1q)"),
+                             ("RC2", "C3q", "C1q", "rescue (C3q vs C1q)"),
+                             ("RC3", "C3q", "E1", "ours vs paper grid (C3q vs E1)")):
+        cf = _ci_ratio(runs, s, a, b, fresh)
+        out.append(f"{label} | {fmt(cf)} | {fmt(_ci_ratio(runs, s, a, b, orig))} | {fmt(_ci_ratio(runs, s, a, b, allseeds))}")
+        if cf is None or cf[2] < len(fresh):
+            v.append(f"{rid} {label}: incomplete data ({0 if cf is None else cf[2]} fresh seeds)")
+            continue
+        if rid == "RC3":
+            ok = cf[0] >= 1 / 1.10
+            v.append(f"{rid} {label}: {cf[0]:.3f} ({cf[1]}/{cf[2]}) -> " + ("HOLDS (non-inferior)" if ok else "NOT met"))
+        else:
+            ok = cf[0] > 1.10 and cf[1] >= _need(cf[2])
+            v.append(f"{rid} {label}: {cf[0]:.3f} ({cf[1]}/{cf[2]}) -> " + ("HOLDS" if ok else "NOT met"))
+    return "\n".join(out + v)
+
+
+NB27_RULES = """# Notebook 27 rules (fixed and registered publicly before any run; ratio > 1 = first-named better)
+Professor's review of 6 Dec: all benchmarks are 1-D in space; higher-dimensional scalability is untested. New: a
+d-dimensional grid (GridND) and sampler; problems on (x, y, t) in [0, 1]^3, 20k steps, pool 2^18, otherwise the
+protocol of every other run (code 0.21.0). Methods: T0 uniform; T1 fixed DREIS on a fine 12^3 grid (1,728 cells, the
+paper's formulas); T1c fixed DREIS on a coarse 3^3 grid (4x coarser per axis, as 25x25 -> 6x6); T3o ours from 3^3 with
+octree splits (2x2x2: +7 cells per split); T3k ours from 3^3 with direction-adaptive splits (halve only the axes along
+which the residual varies: +1 to +7 cells). Our cap is the fine grid's 1,728 cells; depth <= 3 per axis.
+Candidates: 2-D Burgers with an exact sharp planar front, R = 400 and R = 1000 (front width about 32/R: 0.08 and 0.03;
+burgers2d_R400, burgers2d_R1000), and a heat equation with a Gaussian peak (sigma = 0.05) moving on a circle
+(heatpeak_s0.05).
+Step 1, selection pilot (seed 1999 only, never used in the comparison): T1 and T1c on each candidate. A candidate
+passes if T1 beats T1c by >= 1.3x and T1 reaches L2RE < 0.1. The passing candidate with the largest T1c/T1 ratio is
+used. If none passes, the trained candidate (T1 L2RE < 0.1) with the largest ratio is used and H2-H3 become no-harm
+checks (>= 1/1.10); if no candidate trains, step 2 is not run.
+Step 2 (seeds 2000-2004, 25 runs): T0, T1, T1c, T3o, T3k on the selected problem.
+H1 resolution matters: T1 vs T1c > 1.10 with >= 4/5 (else H2-H3 become no-harm checks).
+H2 rescue with octree splits: T3o vs T1c > 1.10 with >= 4/5.
+H3 rescue with direction-adaptive splits: T3k vs T1c > 1.10 with >= 4/5.
+H4 the 2^d cost: T3k ends with <= 0.75x the cells of T3o (mean over seeds) and T3k vs T3o >= 1/1.10.
+H5 ours matches the fine grid: T3o vs T1 >= 1/1.10 and T3k vs T1 >= 1/1.10 (each reported separately).
+Reported (no rule): T1 vs T0 (DREIS vs uniform); training time per run of every method; cells; axes halved per split.
+Predictions: a Burgers candidate is selected; H1, H2, H3 hold; H4 holds (the front y = x + t/4 varies mostly in x and
+y, so most adaptive splits halve 2 axes, not 3); H5 holds for T3k, uncertain for T3o; ours costs < 15% more time per
+run than fixed DREIS."""
+
+NB27_PASS, NB27_TRAIN = 1.3, 0.1
+
+
+def nb27_rules():
+    return NB27_RULES.strip()
+
+
+def nb27_select(runs, candidates=("burgers2d_R400", "burgers2d_R1000", "heatpeak_s0.05"), seed=1999):
+    """Step-1 selection. Returns (setting or None, mode in {"rescue", "no-harm", None}, table lines)."""
+    val = {(r["exp_id"], r["setting"]): robust(r) for r in runs if r["seed"] == seed and robust(r)}
+    lines, passing, trained = ["candidate | T1 (fine) | T1c (coarse) | T1c/T1 | passes"], [], []
+    for s in candidates:
+        f, c = val.get(("T1", s)), val.get(("T1c", s))
+        if f is None or c is None:
+            lines.append(f"{s} | {f} | {c} | - | incomplete")
+            continue
+        ratio = c / f
+        ok = ratio >= NB27_PASS and f < NB27_TRAIN
+        lines.append(f"{s} | {f:.3e} | {c:.3e} | {ratio:.3f} | {'yes' if ok else 'no'}")
+        (passing if ok else trained if f < NB27_TRAIN else []).append((ratio, s))
+    if passing:
+        sel, mode = max(passing)[1], "rescue"
+    elif trained:
+        sel, mode = max(trained)[1], "no-harm"
+    else:
+        sel, mode = None, None
+    lines.append(f"SELECTED: {sel} (mode: {mode})")
+    return sel, mode, lines
+
+
+def nb27_report(runs, sel, mode, pilot_lines, seeds=range(2000, 2005)):
+    import numpy as np
+    seeds = list(seeds)
+    out = [nb27_rules(), "", "## Step 1: selection pilot (seed 1999)"] + pilot_lines
+    v = ["", "## Automatic verdicts (rules fixed before run; ratio > 1 = first-named better)"]
+    if sel is None:
+        return "\n".join(out + v + ["No candidate trained: step 2 not run."])
+    rs = _subset(runs, sel, seeds)
+    gm = lambda rr: float(np.exp(np.mean([np.log(robust(r)) for r in rr]))) if rr else float("nan")
+    out += ["", f"## Step 2: {sel}, seeds {seeds[0]}-{seeds[-1]}", "method | n | geo-mean L2RE | mean cells | mean train time (min)"]
+    cells = {}
+    for e in ("T0", "T1", "T1c", "T3o", "T3k"):
+        rr = [r for r in rs if r["exp_id"] == e]
+        cl = [(r.get("grid") or {}).get("leaf_count") for r in rr]
+        cl = [x for x in cl if x]
+        cells[e] = float(np.mean(cl)) if cl else None
+        tm = np.mean([r["wall_clock_s"] for r in rr]) / 60 if rr else float("nan")
+        out.append(f"{e} | {len(rr)} | {gm(rr):.3e} | {cells[e] if cells[e] is None else round(cells[e])} | {tm:.1f}")
+    fmt = lambda c: "-" if c is None else f"{c[0]:.3f} ({c[1]}/{c[2]}) [{c[3]:.2f}, {c[4]:.2f}]"
+    out += ["", "## Paired ratios (wins/n) [95% CI]"]
+    C = {}
+    for a, b in (("T1", "T1c"), ("T3o", "T1c"), ("T3k", "T1c"), ("T3k", "T3o"), ("T3o", "T1"), ("T3k", "T1"), ("T1", "T0")):
+        C[(a, b)] = _ci_ratio(rs, sel, a, b, seeds)
+        out.append(f"{a} vs {b} | {fmt(C[(a, b)])}")
+    full = lambda c: c is not None and c[2] == len(seeds)
+    better = lambda c: c[0] > 1.10 and c[1] >= _need(c[2])
+    c = C[("T1", "T1c")]
+    h1 = full(c) and better(c)
+    v.append(f"H1 resolution matters (T1 vs T1c): " + (f"{c[0]:.3f} ({c[1]}/{c[2]}) -> " + ("HOLDS" if h1 else "NOT met") if full(c) else "incomplete data"))
+    rescue = h1 and mode == "rescue"
+    for hid, e, lab in (("H2", "T3o", "octree"), ("H3", "T3k", "direction-adaptive")):
+        c = C[(e, "T1c")]
+        if not full(c):
+            v.append(f"{hid} {lab} ({e} vs T1c): incomplete data"); continue
+        if rescue:
+            v.append(f"{hid} rescue, {lab} ({e} vs T1c): {c[0]:.3f} ({c[1]}/{c[2]}) -> " + ("HOLDS" if better(c) else "NOT met"))
+        else:
+            v.append(f"{hid} no-harm check, {lab} ({e} vs T1c): {c[0]:.3f} ({c[1]}/{c[2]}) -> " + ("no harm" if c[0] >= 1 / 1.10 else "HARM"))
+    c = C[("T3k", "T3o")]
+    if full(c) and cells["T3o"] and cells["T3k"]:
+        q = cells["T3k"] / cells["T3o"]
+        ok = q <= 0.75 and c[0] >= 1 / 1.10
+        v.append(f"H4 2^d cost: T3k/T3o cells {q:.3f}, T3k vs T3o {c[0]:.3f} ({c[1]}/{c[2]}) -> " + ("HOLDS" if ok else "NOT met"))
+    else:
+        v.append("H4 2^d cost: incomplete data")
+    for e in ("T3o", "T3k"):
+        c = C[(e, "T1")]
+        v.append(f"H5 {e} vs T1 (fine grid): " + (f"{c[0]:.3f} ({c[1]}/{c[2]}) -> " + ("HOLDS (non-inferior)" if c[0] >= 1 / 1.10 else "NOT met") if full(c) else "incomplete data"))
+    return "\n".join(out + v)
+
 NB23_RULES = """# Notebook 23 rules (fixed before any run; seeds 2000–2004; ratio > 1 = first-named better)
 Professor's suggestions 1 and 2 of 2 Dec. Existing runs: C3q (ours from 6x6: hot leaves split 2x2, hottest first),
 D3q (direction-adaptive), E1 (fixed DREIS, paper grid), E4 (fixed 50x50), F1 (fixed 100x100), F3 (ours from 50x50).

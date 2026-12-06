@@ -39,6 +39,8 @@ run that the remaining notebooks need. Each notebook's first cells extract it in
 | 23_benefit_staleness | 40 (+70 without the prior zip) | **0.17.0** | `kaggle/results_prior_nb23.zip` | ~5.5 h | **done 4 Dec** — no rule for 'better' met (BB1, ST1), no harm anywhere (BB2, ST2); `results/results_nb23.zip` |
 | 24_hadaptive | 30 (+90 without the prior zip) | **0.18.0** | `kaggle/results_prior_nb24.zip` | ~5 h | **done 4 Dec** — BH0 not met for BH or BHs on any PDE (0/30 seeds beat uniform; 2.4–9× worse); no h-adaptive claim, BH1/BH2 not evaluated; `results/results_nb24.zip` |
 | 25_repro_seeds | 18 (+12 without the prior zip) | **0.19.0** | `kaggle/results_prior_nb25.zip` | ~4–5 h | **done 5 Dec** (RA1 not met on any of the three: KdV 1.135 (3/5), Allen–Cahn 1.004 (2/5), VCMS-FL 0.951 (2/5)) — E0/E1 on KdV, Allen–Cahn, VCMS-FL to 5 seeds (Table `tab:repro`); 2-D ring rescue piloted and dropped |
+| 26_sharp_fresh_seeds | 30 | **0.20.0** | — | ~2–2.5 h | **built 6 Dec, rules to be registered on OSF before the run** — Sharp Burgers E1/C1q/C3q on fresh seeds 2015–2024 (review of 6 Dec, "only five seeds") |
+| 27_xyt_scalability | 6 + 25 | **0.21.0** | — | ~4–5 h | **built 6 Dec, rules to be registered on OSF before the run** — (x, y, t): pilot selects the problem, then T0/T1/T1c/T3o/T3k (review of 6 Dec, "all benchmarks 1-D") |
 
 The current upload set should be rebuilt after code changes: `./scripts/make_bundles.sh` →
 `kaggle/dreis-lab-code.zip` (**0.15.0+**) and `kaggle/dreis-lab-data.zip` (includes `burgers_sharp.npz` when present).

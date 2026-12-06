@@ -1,0 +1,56 @@
+[
+ {
+  "d": 2,
+  "front": "axis-aligned",
+  "octree_cells": 46,
+  "octree_rebuild_s": 0.003,
+  "kd_cells": 10,
+  "kd_rebuild_s": 0.002,
+  "kd_over_octree": 0.217
+ },
+ {
+  "d": 2,
+  "front": "oblique",
+  "octree_cells": 61,
+  "octree_rebuild_s": 0.004,
+  "kd_cells": 61,
+  "kd_rebuild_s": 0.003,
+  "kd_over_octree": 1.0
+ },
+ {
+  "d": 3,
+  "front": "axis-aligned",
+  "octree_cells": 596,
+  "octree_rebuild_s": 0.132,
+  "kd_cells": 20,
+  "kd_rebuild_s": 0.002,
+  "kd_over_octree": 0.034
+ },
+ {
+  "d": 3,
+  "front": "oblique",
+  "octree_cells": 617,
+  "octree_rebuild_s": 0.123,
+  "kd_cells": 617,
+  "kd_rebuild_s": 0.098,
+  "kd_over_octree": 1.0
+ },
+ {
+  "d": 4,
+  "front": "axis-aligned",
+  "octree_cells": 8776,
+  "octree_rebuild_s": 24.584,
+  "kd_cells": 40,
+  "kd_rebuild_s": 0.002,
+  "kd_over_octree": 0.005
+ },
+ {
+  "d": 4,
+  "front": "oblique",
+  "octree_cells": 7471,
+  "octree_rebuild_s": 15.845,
+  "kd_cells": 7471,
+  "kd_rebuild_s": 15.866,
+  "kd_over_octree": 1.0
+ }
+]

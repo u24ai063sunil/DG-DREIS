@@ -453,3 +453,51 @@ Predictions: RA1 failing on Allen–Cahn and VCMS-FL was right; RA1 holding on K
 seed noise; 3/5, CI includes 1). Yu et al. outside our CI: right on Allen–Cahn and VCMS-FL, **wrong** on KdV (1.01 is
 inside). Table `tab:repro` now has five seeds on every row; "Reproducing DREIS" adds that DREIS is within seed noise of
 uniform sampling on these three problems. Critique 6 is answered.
+
+---
+
+## Notebook 26 — Sharp Burgers rescue on 10 fresh seeds (written 2026-12-06; registered on OSF before any run)
+
+Professor's review of 6 Dec: "only five seeds for many experiments; pre-registration and threshold failures raise
+concerns". The weakest headline result is the Sharp Burgers rescue (nb 19: C3q vs C1q 1.865, 4/5, CI 1.03–3.38).
+New runs: E1 (25×25), C1q (6×6), C3q (ours from 6×6) on `burgers_sharp`, seeds **2015–2024** (never used before),
+30 runs, code 0.20.0, same configurations as nb 19. Verdicts use the fresh seeds only; nb 19 verdicts stay as recorded.
+
+| ID | Rule |
+|----|------|
+| RC1 | Resolution matters: E1 vs C1q > 1.10 with ≥ 8/10 |
+| RC2 | Rescue confirmed (primary): C3q vs C1q > 1.10 with ≥ 8/10 |
+| RC3 | Ours matches the paper grid: C3q vs E1 ≥ 1/1.10 |
+
+Reported: fresh-seed and pooled 15-seed ratios with 95% CIs; C3q cells.
+**Predictions:** RC1, RC2 hold; RC3 holds (uncertain); fresh rescue ratio below 1.865 but CI excludes 1.
+Public registration: OSF (link added once registered). Implementation: `NB26_*` in `experiments.py`, `nb26_report`
+in `analysis.py`, `tests/test_notebook26.py`.
+
+---
+
+## Notebook 27 — (x, y, t): octree vs direction-adaptive splitting (written 2026-12-06; registered on OSF before any run)
+
+Professor's review of 6 Dec: "All benchmarks are 1-D; higher-dimensional scalability is untested." New code (0.21.0):
+`GridND` (d-dimensional regions, face-contact adjacency; in 2-D it reproduces `Grid` exactly, tested),
+`RegionalSamplerND`, `pdes_nd` (2-D Burgers with exact front, moving-peak heat equation), `trainer_nd`.
+Methods: T0 uniform, T1 fixed fine 12³, T1c fixed coarse 3³, T3o ours octree from 3³, T3k ours direction-adaptive
+from 3³ (cap 1,728 cells, depth ≤ 3 per axis). Candidates burgers2d_R400, burgers2d_R1000, heatpeak_s0.05 (the
+candidate list was set before registration after a CPU smoke run showed R = 100 gives a front as wide as a coarse cell;
+no method comparison was made in that smoke run).
+
+Step 1 (seed 1999): T1 and T1c per candidate; pass = T1 beats T1c by ≥ 1.3× with T1 L2RE < 0.1; largest ratio wins;
+otherwise the trained candidate with the largest ratio, with H2–H3 as no-harm checks; none trained → no step 2.
+Step 2 (seeds 2000–2004, 25 runs):
+
+| ID | Rule |
+|----|------|
+| H1 | T1 vs T1c > 1.10 with ≥ 4/5 (else H2–H3 become no-harm checks) |
+| H2 | Rescue, octree: T3o vs T1c > 1.10 with ≥ 4/5 |
+| H3 | Rescue, direction-adaptive: T3k vs T1c > 1.10 with ≥ 4/5 |
+| H4 | 2^d cost: T3k cells ≤ 0.75 × T3o cells and T3k vs T3o ≥ 1/1.10 |
+| H5 | T3o vs T1 ≥ 1/1.10; T3k vs T1 ≥ 1/1.10 (separately) |
+
+**Predictions:** a Burgers candidate is selected; H1–H4 hold; H5 holds for T3k, uncertain for T3o; ours < 15% more
+time per run than fixed DREIS. Implementation: `NB27_*` in `experiments.py`, `nb27_select`/`nb27_report` in
+`analysis.py`, `tests/test_notebook27.py`.

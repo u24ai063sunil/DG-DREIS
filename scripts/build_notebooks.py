@@ -1539,3 +1539,99 @@ export_results(RES, os.path.join(WORK, 'results_nb25.zip'))'''),
 ])
 
 
+write("26_sharp_fresh_seeds.ipynb", [
+    md("""# 26 — Sharp Burgers rescue on 10 fresh seeds (professor's review of 6 Dec)
+
+Fixed DREIS on the paper grid (E1), fixed DREIS on 6×6 (C1q) and ours from 6×6 (C3q) on Sharp Burgers, seeds
+2015–2024 (never used before). Rules RC1–RC3 were registered publicly (OSF) before this run.
+
+**New runs:** 30, ~2–2.5 h on T4 ×2. No prior zip needed.
+
+**Inputs:** dreis-lab-code (**version 0.20.0+**), dreis-lab-data.
+""" + NB13_COMMON),
+    code(setup_requiring('0.20.0')),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import nb26_rules
+print('=== REPORT START ===')
+print(nb26_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB26_IDS, NB26_SETTING, NB26_SEEDS
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''')
+    SEEDS = [2015, 2016]
+else:
+    SEEDS = NB26_SEEDS
+cfgs = plan(NB26_IDS, [NB26_SETTING], SEEDS, **OVR)
+done = sum(os.path.exists(os.path.join(RES, c.exp_id, c.setting, f'seed{c.seed}', 'final.json')) for c in cfgs)
+print(f'{done} of {len(cfgs)} runs already present (earlier versions)')
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, nb26_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 26', end=False)
+t = nb26_report(runs, fresh=SEEDS)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb26_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb26.zip'))'''),
+])
+
+
+write("27_xyt_scalability.ipynb", [
+    md("""# 27 — Higher dimension: (x, y, t) problems (professor's review of 6 Dec)
+
+Step 1 (selection pilot, seed 1999): fixed DREIS on a fine 12³ and a coarse 3³ grid on three (x, y, t) candidates;
+the rule registered on OSF picks the problem automatically. Step 2 (seeds 2000–2004): uniform, fixed fine, fixed coarse,
+ours with octree splits and ours with direction-adaptive splits on the selected problem.
+
+**New runs:** 6 + 25 = 31, about 4–5 h on T4 ×2 (estimate; 3-D residuals are the most expensive so far).
+
+**Inputs:** dreis-lab-code (**version 0.21.0+**), dreis-lab-data. If the session stops, attach this notebook's previous
+output and run again: finished runs are skipped.
+""" + NB13_COMMON),
+    code(SETUP),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import nb27_rules
+print('=== REPORT START ===')
+print(nb27_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Step 1: selection pilot"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB27_IDS, NB27_SEEDS, NB27_PILOT_SEED, NB27_CANDIDATES
+from dreis_lab.analysis import load_runs, nb27_select, nb27_report
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(iterations=60, eval_every=30, batch_size=128, n_ic=32, n_bc=32, depth=2, width=16, n_pool=40_000,
+               K_G=20, k_warm=20, theta_split=1.0, P_split=1, dir_min=8)
+pilot = plan(['T1', 'T1c'], NB27_CANDIDATES, [NB27_PILOT_SEED], **OVR)
+t0 = time.time()
+run_cfgs(pilot, workers_per_device=1 if QUICK else 2)
+print(f'pilot finished in {(time.time() - t0) / 60:.1f} min')
+SEL, MODE, PILOT = nb27_select(load_runs(RES), NB27_CANDIDATES, NB27_PILOT_SEED)
+print('\n'.join(PILOT))'''),
+    md("## Step 2: comparison on the selected problem"),
+    code(r'''cfgs = plan(NB27_IDS, [SEL], NB27_SEEDS if not QUICK else [2000, 2001], **OVR) if SEL else []
+t0 = time.time()
+if cfgs:
+    run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'step 2 finished in {(time.time() - t0) / 60:.1f} min ({len(cfgs)} runs)')'''),
+    md("## Report"),
+    code(r'''runs = load_runs(RES)
+report(pilot + cfgs, title='notebook 27', end=False)
+t = nb27_report(runs, SEL, MODE, PILOT, seeds=NB27_SEEDS if not QUICK else [2000, 2001])
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb27_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb27.zip'))'''),
+])
+
+

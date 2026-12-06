@@ -53,6 +53,7 @@ class RunConfig:
     # --- DREIS (paper) ---
     grid_nx: int = 25                      # [PAPER] per setting
     grid_nt: int = 25
+    grid_ny: int = 0                       # [OURS] nb 27: cells along y for (x, y, t) settings; 0 = 2-D (x, t)
     grid_shift_x: float = 0.0              # [OURS] nb 21: move the grid lines by this fraction of a cell (0.5: half cell)
     grid_shift_t: float = 0.0
     connectivity: int = 4                  # [PAPER] per setting
@@ -187,6 +188,11 @@ SETTINGS: dict[str, dict] = {
     # Notebook-25 pilot only (dropped before the rules): sharp circular front in 2-D space.
     "poisson_ring":      dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_ic=0),
     "poisson_ring_thin": dict(grid_nx=25, grid_nt=25, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_ic=0),
+    # Notebook 27 (review of 6 Dec, higher dimension): (x, y, t) on [0, 1]^3, trained by trainer_nd.train_nd.
+    # Fine fixed grid 12^3 = 1,728 cells (the "paper-size" grid); coarse start 3^3 (4x coarser per axis, as 25 -> 6).
+    "burgers2d_R1000":   dict(grid_nx=12, grid_ny=12, grid_nt=12, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_pool=262_144),
+    "burgers2d_R400":    dict(grid_nx=12, grid_ny=12, grid_nt=12, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_pool=262_144),
+    "heatpeak_s0.05":    dict(grid_nx=12, grid_ny=12, grid_nt=12, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_pool=262_144),
     "kdv":               dict(grid_nx=36, grid_nt=30, connectivity=4, gamma=0.15, lambda_c=0.025, iterations=100_000),
     "schrodinger":       dict(grid_nx=25, grid_nt=20, connectivity=8, gamma=0.40, lambda_c=0.025, iterations=60_000),
     "vcms_fl":           dict(grid_nx=26, grid_nt=24, connectivity=8, gamma=0.05, lambda_c=0.0, iterations=60_000),
