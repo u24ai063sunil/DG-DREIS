@@ -501,3 +501,27 @@ Step 2 (seeds 2000–2004, 25 runs):
 **Predictions:** a Burgers candidate is selected; H1–H4 hold; H5 holds for T3k, uncertain for T3o; ours < 15% more
 time per run than fixed DREIS. Implementation: `NB27_*` in `experiments.py`, `nb27_select`/`nb27_report` in
 `analysis.py`, `tests/test_notebook27.py`.
+
+### Outcome (run 2026-12-06, Kaggle T4, code 0.21.0; 31 new runs; report recomputed locally and identical; v2_all 867 → 898)
+
+Step 1 (seed 1999): no candidate passed. T1c/T1 = 0.992 (burgers2d_R400), 1.000 (burgers2d_R1000), 0.984
+(heatpeak_s0.05); T1 L2RE 4.0e-4, 4.9e-4, 5.4e-2. Selected **burgers2d_R1000 in no-harm mode** (largest ratio among
+trained candidates). Step 2 (seeds 2000–2004), geo-mean L2RE: T0 5.12e-4, T1 5.10e-4, T1c 5.23e-4, T3o 5.38e-4,
+T3k 5.27e-4. Mean cells T3o 1,207, T3k 639. Mean train time (min): T0 10.7, T1 15.1, T1c 15.0, T3o 15.2, T3k 14.3.
+
+| Rule | Result | Verdict |
+|------|--------|---------|
+| H1 T1 vs T1c | 1.026 (4/5) [0.99, 1.06] | **NOT met** (so H2–H3 are no-harm checks) |
+| H2 T3o vs T1c | 0.973 (0/5) [0.95, 1.00] | no harm (≥ 1/1.10) |
+| H3 T3k vs T1c | 0.992 (2/5) [0.97, 1.01] | no harm |
+| H4 cells T3k/T3o 0.529; T3k vs T3o 1.019 (4/5) | | **HOLDS** |
+| H5 T3o vs T1 | 0.949 (0/5) [0.93, 0.97] | holds (non-inferior), but lower on every seed |
+| H5 T3k vs T1 | 0.967 (1/5) [0.94, 1.00] | holds (non-inferior) |
+| (no rule) T1 vs T0 | 1.004 (2/5) [0.95, 1.06] | DREIS = uniform here |
+
+Predictions: "a Burgers candidate is selected" — yes, but no candidate was grid-sensitive (wrong in substance);
+H1–H3 rescue predictions **wrong** (nothing to rescue: every sampler reaches ~5e-4); H4 right, but its stated reason was
+wrong: over the 5 T3k runs 633 splits halved 1 axis, 235 halved 2 and 246 halved 3 (the front moves in t as well, all
+axes reach depth 3); H5 right for both; time prediction right (ours ≤ fixed DREIS; fixed DREIS +41% over uniform).
+Paper claim: the d-dimensional method runs and does no harm at no extra cost; rescue in 3-D is **untested** (no
+grid-sensitive 3-D problem found). T3o's consistent 5% deficit vs T1 is reported, not hidden by the margin.
