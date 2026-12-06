@@ -1543,7 +1543,7 @@ write("26_sharp_fresh_seeds.ipynb", [
     md("""# 26 — Sharp Burgers rescue on 10 fresh seeds (professor's review of 6 Dec)
 
 Fixed DREIS on the paper grid (E1), fixed DREIS on 6×6 (C1q) and ours from 6×6 (C3q) on Sharp Burgers, seeds
-2015–2024 (never used before). Rules RC1–RC3 were registered publicly (OSF) before this run.
+2015–2024 (never used before). Rules RC1–RC3 were committed to git before this run.
 
 **New runs:** 30, ~2–2.5 h on T4 ×2. No prior zip needed.
 
@@ -1588,7 +1588,7 @@ write("27_xyt_scalability.ipynb", [
     md("""# 27 — Higher dimension: (x, y, t) problems (professor's review of 6 Dec)
 
 Step 1 (selection pilot, seed 1999): fixed DREIS on a fine 12³ and a coarse 3³ grid on three (x, y, t) candidates;
-the rule registered on OSF picks the problem automatically. Step 2 (seeds 2000–2004): uniform, fixed fine, fixed coarse,
+the rule committed before the run picks the problem automatically. Step 2 (seeds 2000–2004): uniform, fixed fine, fixed coarse,
 ours with octree splits and ours with direction-adaptive splits on the selected problem.
 
 **New runs:** 6 + 25 = 31, about 4–5 h on T4 ×2 (estimate; 3-D residuals are the most expensive so far).

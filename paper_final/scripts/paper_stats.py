@@ -65,6 +65,9 @@ for s24 in ("burgers", "burgers_sharp", "schrodinger"):
 # notebook 27: (x, y, t) Burgers front R = 1000, seeds 2000-2004 (no-harm mode; selection pilot on seed 1999 excluded)
 for a27, b27 in (("T1","T1c"),("T3o","T1c"),("T3k","T1c"),("T3k","T3o"),("T3o","T1"),("T3k","T1"),("T1","T0")):
     C.append(pair(a27, b27, "burgers2d_R1000", O))
+# notebook 26: Sharp Burgers on the 10 fresh seeds 2015-2024 (the notebook 19 rows above now use all 15 seeds)
+for a26, b26 in (("E1","C1q"),("C3q","C1q"),("C3q","E1")):
+    c = pair(a26, b26, "burgers_sharp", range(2015, 2025)); c["s"] = "burgers_sharp fresh"; C.append(c)
 json.dump(C, open("paper_final/scripts/paper_stats.json","w"), indent=1)
 for c in C:
     tag = "" if c["n"] > 1 else " (n=1)"

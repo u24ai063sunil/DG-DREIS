@@ -274,7 +274,7 @@ NB25_REPRO_IDS = ["E0", "E1"]
 
 # Notebook 26 (professor's review of 6 Dec: "only five seeds"): the weakest headline result, the Sharp Burgers rescue
 # (C3q vs C1q 1.865, 4/5, CI 1.03-3.38 on seeds 2000-2004), re-run on 10 fresh seeds never used before (2015-2024).
-# Existing configurations only; rules registered publicly (OSF) before the run.
+# Existing configurations only; rules committed (e4b91bc) before the run.
 NB26_IDS = ["E1", "C1q", "C3q"]
 NB26_SETTING = "burgers_sharp"
 NB26_SEEDS = list(range(2015, 2025))

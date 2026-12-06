@@ -456,7 +456,7 @@ uniform sampling on these three problems. Critique 6 is answered.
 
 ---
 
-## Notebook 26 — Sharp Burgers rescue on 10 fresh seeds (written 2026-12-06; registered on OSF before any run)
+## Notebook 26 — Sharp Burgers rescue on 10 fresh seeds (written 2026-12-06; committed and pushed in e4b91bc before any run)
 
 Professor's review of 6 Dec: "only five seeds for many experiments; pre-registration and threshold failures raise
 concerns". The weakest headline result is the Sharp Burgers rescue (nb 19: C3q vs C1q 1.865, 4/5, CI 1.03–3.38).
@@ -471,12 +471,31 @@ New runs: E1 (25×25), C1q (6×6), C3q (ours from 6×6) on `burgers_sharp`, seed
 
 Reported: fresh-seed and pooled 15-seed ratios with 95% CIs; C3q cells.
 **Predictions:** RC1, RC2 hold; RC3 holds (uncertain); fresh rescue ratio below 1.865 but CI excludes 1.
-Public registration: OSF (link added once registered). Implementation: `NB26_*` in `experiments.py`, `nb26_report`
+Public registration: not done (the user decided against OSF on 2026-12-07). The rules were committed and pushed in e4b91bc (2026-12-06 12:23 IST); the earliest result files are stamped 12:06 UTC (nb27) and 15:50 UTC (nb26), i.e. 17:36 and 21:20 IST, assuming Kaggle's UTC clock. The printed report headers of both notebooks said "registered publicly"; that wording was changed in the code after the runs because no OSF registration was made. Implementation: `NB26_*` in `experiments.py`, `nb26_report`
 in `analysis.py`, `tests/test_notebook26.py`.
 
 ---
 
-## Notebook 27 — (x, y, t): octree vs direction-adaptive splitting (written 2026-12-06; registered on OSF before any run)
+### Outcome (run 2026-12-06, Kaggle T4, code 0.21.0 bundle; 30 new runs; recomputed locally, identical; v2_all 898 → 928)
+
+The Kaggle report could not see seeds 2000–2004 (not in the notebook's input), so its "original" and "pooled" columns
+were empty / fresh-only; the local recomputation below includes them. Verdicts use the fresh seeds only, as registered.
+
+| Rule | Fresh 2015–2024 | Original 2000–2004 | All 15 | Verdict |
+|------|-----------------|--------------------|--------|---------|
+| RC1 E1 vs C1q | 1.857 (9/10) [1.52, 2.26] | 1.789 (4/5) | 1.834 (13/15) [1.46, 2.30] | **HOLDS** |
+| RC2 C3q vs C1q | 1.180 (8/10) [0.80, 1.75] | 1.865 (4/5) | 1.374 (12/15) [1.01, 1.87] | **HOLDS** (primary) |
+| RC3 C3q vs E1 | 0.635 (1/10) [0.41, 0.98] | 1.042 (2/5) | 0.749 (3/15) [0.54, 1.03] | **NOT met** |
+
+C3q mean cells 400 (fresh). Per-seed C1q/C3q (fresh): 1.11, 1.67, 1.42, 0.37, 1.12, 1.37, 1.82, 1.42, 0.58, 2.34
+(seeds 2018 and 2023: ours 2.7x and 1.7x worse than the fixed coarse grid).
+Predictions: RC1 right; RC2 right by the rule, but "CI excludes 1" **wrong** (0.80–1.75); the ratio did fall below 1.865
+(regression to the mean, right); RC3 **wrong**. Paper: Table tab:coarse sharp row now 15 seeds (1.83 / 1.37 / 0.75);
+abstract says the hand-tuned grid is matched on Burgers and Schrödinger only; the sharp rescue is called partial and
+unstable across seeds. fig:rescue regenerated (sharp point 1.37 vs 1.74 predicted by the line, below it; fit slope
+0.94, r 0.95 after the nb25 KdV seeds; KdV row of tab:coarse 1.09 [0.82, 1.43] on 5 seeds).
+
+## Notebook 27 — (x, y, t): octree vs direction-adaptive splitting (written 2026-12-06; committed and pushed in e4b91bc before any run)
 
 Professor's review of 6 Dec: "All benchmarks are 1-D; higher-dimensional scalability is untested." New code (0.21.0):
 `GridND` (d-dimensional regions, face-contact adjacency; in 2-D it reproduces `Grid` exactly, tested),

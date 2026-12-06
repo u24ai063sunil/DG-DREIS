@@ -1535,7 +1535,7 @@ def nb25_report(runs, seeds=range(2000, 2005), repro=("kdv", "allen_cahn", "vcms
 
 
 
-NB26_RULES = """# Notebook 26 rules (fixed and registered publicly before any run; ratio > 1 = first-named better)
+NB26_RULES = """# Notebook 26 rules (fixed and committed before any run; ratio > 1 = first-named better)
 Professor's review of 6 Dec: many results rest on five seeds. The weakest headline result is the Sharp Burgers rescue
 (Burgers with nu = 0.005/pi, start 6x6): on seeds 2000-2004 ours from 6x6 (C3q) beat fixed DREIS on the same 6x6 grid
 (C1q) by 1.865x (4/5, 95% CI 1.03-3.38); fixed DREIS on the paper grid 25x25 (E1) vs C1q was 1.789x (4/5, CI 0.81-3.97);
@@ -1587,7 +1587,7 @@ def nb26_report(runs, fresh=range(2015, 2025), orig=range(2000, 2005), s="burger
     return "\n".join(out + v)
 
 
-NB27_RULES = """# Notebook 27 rules (fixed and registered publicly before any run; ratio > 1 = first-named better)
+NB27_RULES = """# Notebook 27 rules (fixed and committed before any run; ratio > 1 = first-named better)
 Professor's review of 6 Dec: all benchmarks are 1-D in space; higher-dimensional scalability is untested. New: a
 d-dimensional grid (GridND) and sampler; problems on (x, y, t) in [0, 1]^3, 20k steps, pool 2^18, otherwise the
 protocol of every other run (code 0.21.0). Methods: T0 uniform; T1 fixed DREIS on a fine 12^3 grid (1,728 cells, the

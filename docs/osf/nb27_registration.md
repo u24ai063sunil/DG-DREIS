@@ -1,5 +1,7 @@
 # Pre-registration: DG-DREIS on (x, y, t) problems (notebook 27)
 
+> **Not submitted.** This text was prepared for OSF but never registered (decision of 7 Dec 2026). The same rules were committed and pushed in e4b91bc before any run; see `docs/RULE_REGISTRY.md`.
+
 Registered before any of the runs below were started (including the selection pilot).
 
 ## Study
