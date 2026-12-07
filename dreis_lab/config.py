@@ -193,6 +193,13 @@ SETTINGS: dict[str, dict] = {
     "burgers2d_R1000":   dict(grid_nx=12, grid_ny=12, grid_nt=12, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_pool=262_144),
     "burgers2d_R400":    dict(grid_nx=12, grid_ny=12, grid_nt=12, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_pool=262_144),
     "heatpeak_s0.05":    dict(grid_nx=12, grid_ny=12, grid_nt=12, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=20_000, n_pool=262_144),
+    # Notebook 28 (review of 7 Dec: a 3-D problem where the grid limits accuracy): a Burgers shock that forms inside
+    # [-1, 1]^2 x [0, 1] from a smooth start. Fine fixed grid 16^3 = 4,096 cells; coarse start 4^3 (4x coarser per axis,
+    # as 25 -> 6); 40k steps as 1-D Burgers. Pool 2^20: >= 64 points (here 256) in the smallest cell ours can make
+    # (4^3 refined 2 levels = 1/16 per axis), the pool-sizing rule of the 7 Dec review.
+    "shock3d_x":          dict(grid_nx=16, grid_ny=16, grid_nt=16, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=40_000, n_pool=1_048_576),
+    "shock3d_diag":       dict(grid_nx=16, grid_ny=16, grid_nt=16, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=40_000, n_pool=1_048_576),
+    "shock3d_diag_sharp": dict(grid_nx=16, grid_ny=16, grid_nt=16, connectivity=4, gamma=0.30, lambda_c=0.0, iterations=40_000, n_pool=1_048_576),
     "kdv":               dict(grid_nx=36, grid_nt=30, connectivity=4, gamma=0.15, lambda_c=0.025, iterations=100_000),
     "schrodinger":       dict(grid_nx=25, grid_nt=20, connectivity=8, gamma=0.40, lambda_c=0.025, iterations=60_000),
     "vcms_fl":           dict(grid_nx=26, grid_nt=24, connectivity=8, gamma=0.05, lambda_c=0.0, iterations=60_000),

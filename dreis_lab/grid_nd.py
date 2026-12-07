@@ -23,6 +23,7 @@ class GridND:
         self.adjacency_mode = adjacency
         self.total_area = float(np.prod(self.hi - self.lo))
         shape = tuple(int(s) for s in shape)
+        self.shape0 = shape
         edges = [np.linspace(self.lo[k], self.hi[k], shape[k] + 1) for k in range(self.d)]
         idx = np.stack(np.meshgrid(*[np.arange(s) for s in shape], indexing="ij"), -1).reshape(-1, self.d)
         self.a0 = np.stack([edges[k][idx[:, k]] for k in range(self.d)], 1)
@@ -47,7 +48,7 @@ class GridND:
         self.order = np.argsort(self.leaf_of, kind="stable")
         self.start = np.concatenate([[0], np.cumsum(self.n)[:-1]])
         self.area = np.prod(self.a1 - self.a0, 1) / self.total_area
-        self.A = self._adjacency()
+        self.A = self._adjacency_fast()
 
     def members(self, r):
         return self.order[self.start[r]:self.start[r] + self.n[r]]
@@ -55,7 +56,71 @@ class GridND:
     def sample_in(self, leaves, u):
         return self.order[self.start[leaves] + np.minimum((u * self.n[leaves]).astype(int), self.n[leaves] - 1)]
 
+    def _int_boxes(self):
+        """Corners as exact integers on the finest lattice in use: every corner is lo + m * span / (shape0 * 2^lev)."""
+        span = self.hi - self.lo
+        unit = span / (np.asarray(self.shape0) * 2.0 ** self.lev.max(0))
+        return (np.rint((self.a0 - self.lo) / unit).astype(np.int64),
+                np.rint((self.a1 - self.lo) / unit).astype(np.int64))
+
+    def _adjacency_fast(self):
+        """Face-contact adjacency without the all-pairs test (review of 7 Dec; the O(L^2) version is kept as
+        _adjacency for checking, and the two are identical, tested).
+
+        On the integer lattice of _int_boxes every corner of a leaf is a multiple of that leaf's own edge lengths
+        (leaves come from halving an initial grid). Leaf u touches leaf b across b's upper face normal to axis k iff
+        u's lower k-corner equals b's upper k-corner and, on every other axis m, u0_m lies in (b0_m - e_m, b1_m), where
+        e_m is u's edge length. For each size class e of the leaves (few: at most (D+1)^(d-1) per axis), the admissible
+        u0_m are the multiples of e_m in that interval, so every candidate corner of b is enumerated and looked up in a
+        sorted key table. Cost: about L x (size ratio)^(d-1) lookups instead of L^2 pair tests."""
+        L, d = self.L, self.d
+        if L == 1:
+            return sp.csr_matrix((1, 1))
+        I0, I1 = self._int_boxes()
+        ext = I1 - I0
+        R = int(I1.max()) + 1                                  # radix for packing coordinates into one int64 key
+        assert R ** d < 2 ** 62, "lattice too fine for int64 keys"
+        def pack(cols):
+            k = np.zeros(len(cols[0]), np.int64)
+            for c in cols:
+                k = k * R + c
+            return k
+        rows, cols_, vals = [], [], []
+        for k in range(d):
+            others = [m for m in range(d) if m != k]
+            classes, cls_of = np.unique(ext[:, others], axis=0, return_inverse=True)
+            cls_of = cls_of.ravel()
+            for ci, e in enumerate(classes):
+                us = np.nonzero(cls_of == ci)[0]
+                ukey = pack([I0[us, k]] + [I0[us, m] for m in others])
+                o = np.argsort(ukey); ukey, us = ukey[o], us[o]
+                start = [(I0[:, m] // e[t]) * e[t] for t, m in enumerate(others)]
+                cnt = [np.maximum(-(-(I1[:, m] - start[t]) // e[t]), 1) for t, m in enumerate(others)]
+                n = np.prod(np.stack(cnt, 1), 1)
+                tot = int(n.sum())
+                b = np.repeat(np.arange(L), n)
+                rank = np.arange(tot) - np.repeat(np.cumsum(n) - n, n)
+                qcols = [I1[b, k]]
+                for t, m in enumerate(others):
+                    c = cnt[t][b]
+                    qcols.append(start[t][b] + (rank % c) * e[t])
+                    rank = rank // c
+                q = pack(qcols)
+                pos = np.minimum(np.searchsorted(ukey, q), len(ukey) - 1)
+                hit = ukey[pos] == q
+                b, u = b[hit], us[pos[hit]]
+                ov = (np.minimum(I1[b][:, others], I1[u][:, others]) - np.maximum(I0[b][:, others], I0[u][:, others]))
+                ok = (ov > 0).all(1)
+                b, u, ov = b[ok], u[ok], ov[ok].astype(float)
+                rows += [b, u]; cols_ += [u, b]
+                vals += [np.prod(ov / ext[b][:, others], 1), np.prod(ov / ext[u][:, others], 1)]
+        r, c, v = np.concatenate(rows), np.concatenate(cols_), np.concatenate(vals)
+        if self.adjacency_mode == "unweighted":
+            v = np.ones_like(v)
+        return sp.csr_matrix((v, (r, c)), shape=(L, L))
+
     def _adjacency(self, chunk=256):
+        """Reference all-pairs O(L^2) face-contact adjacency (the notebook 27 implementation)."""
         tol = 1e-9 * float(np.max(self.hi - self.lo))
         A0, A1, d = self.a0, self.a1, self.d
         rows, cols, vals = [], [], []

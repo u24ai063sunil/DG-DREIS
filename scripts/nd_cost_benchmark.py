@@ -7,7 +7,8 @@ front crosses until it is `levels` halvings deep along every axis the front vari
   octree: halve all axes (2^d - 1 new cells);
   k-d:    halve axis k only if its share of the front's variation in the cell, (n_k h_k)^2, is >= 0.25 x the largest
           (the direction-adaptive rule of the paper with dir_rho = 0.25 applied to an exact residual).
-Reports final cells and the time of one GridND rebuild (pool indexing + face adjacency) at the final grid.
+Reports final cells and the time of one face-adjacency build at the final grid, fast (sort-based, used since code
+0.22.0) and all-pairs (notebook 27; skipped above 12,000 cells), plus a scaling series to larger grids.
 Run from the project root: .venv/bin/python scripts/nd_cost_benchmark.py"""
 from __future__ import annotations
 
@@ -43,8 +44,11 @@ def refine(d, normal, mode, levels=3, n_pts=20_000, seed=0):
             break
         shapes = [tuple(2 if k else 1 for k in halve[r]) for r in chosen]
         g.split(chosen, shapes)
-    t = time.perf_counter(); g._rebuild(); dt = time.perf_counter() - t
-    return g.L, dt
+    t = time.perf_counter(); g._adjacency_fast(); dt = time.perf_counter() - t
+    dt_old = float("nan")
+    if g.L <= 12_000:
+        t = time.perf_counter(); g._adjacency(); dt_old = time.perf_counter() - t
+    return g.L, dt, dt_old
 
 
 def main():
@@ -53,13 +57,21 @@ def main():
         for name, normal in (("axis-aligned", np.eye(d)[0]), ("oblique", np.ones(d))):
             row = dict(d=d, front=name)
             for mode in ("octree", "kd"):
-                L, dt = refine(d, normal, mode)
-                row[f"{mode}_cells"], row[f"{mode}_rebuild_s"] = L, round(dt, 3)
+                L, dt, dt_old = refine(d, normal, mode)
+                row[f"{mode}_cells"] = L
+                row[f"{mode}_adjacency_s"], row[f"{mode}_adjacency_allpairs_s"] = round(dt, 3), round(dt_old, 3)
             row["kd_over_octree"] = round(row["kd_cells"] / row["octree_cells"], 3)
             out.append(row)
             print(row, flush=True)
+    # scaling of the adjacency build alone (review of 7 Dec): octree refinement of an oblique front, deeper levels
+    scale = []
+    for d, levels in ((3, 3), (3, 4), (3, 5), (4, 3), (4, 4)):
+        L, dt, dt_old = refine(d, np.ones(d), "octree", levels=levels, n_pts=200_000)
+        row = dict(d=d, levels=levels, cells=L, adjacency_s=round(dt, 3), adjacency_allpairs_s=round(dt_old, 3))
+        scale.append(row)
+        print(row, flush=True)
     path = os.path.join(os.path.dirname(__file__), "..", "paper_final", "scripts", "nd_cost_benchmark.json")
-    json.dump(out, open(path, "w"), indent=1)
+    json.dump(dict(fronts=out, adjacency_scaling=scale), open(path, "w"), indent=1)
 
 
 if __name__ == "__main__":

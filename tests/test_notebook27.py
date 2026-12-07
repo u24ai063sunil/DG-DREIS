@@ -2,7 +2,7 @@
 import numpy as np
 import torch
 
-from dreis_lab.experiments import NB27_IDS, ND_SETTINGS, get_config
+from dreis_lab.experiments import NB27_CANDIDATES as ND_SETTINGS, NB27_IDS, get_config
 from dreis_lab.grid import Grid
 from dreis_lab.grid_nd import GridND
 from dreis_lab.pdes_nd import make_pde_nd

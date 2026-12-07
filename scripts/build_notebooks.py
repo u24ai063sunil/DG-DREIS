@@ -1634,4 +1634,104 @@ open(os.path.join(WORK, 'nb27_report.txt'), 'w').write(t)
 export_results(RES, os.path.join(WORK, 'results_nb27.zip'))'''),
 ])
 
+write("28_shock3d.ipynb", [
+    md("""# 28 — A 3-D problem where the grid limits accuracy (professor's review of 7 Dec)
+
+Step 1 (selection pilot, seeds 1998–1999): fixed DREIS on a fine 16³ and a coarse 4³ grid on three (x, y, t) Burgers
+shocks that form inside the domain; a candidate passes only if the fine grid wins by ≥ 1.3× on both seeds (rule
+committed before the run; if none passes, step 2 is skipped). Step 2 (seeds 2000–2009): uniform, fixed fine, fixed
+coarse, ours with octree splits and ours with direction-adaptive splits on the selected problem.
+
+**New runs:** 12 + 50 = 62, about 9 h on T4 ×2 (estimate: 40k steps of a 3-D residual). If the session ends early,
+attach this notebook's previous output and run again: finished runs are skipped.
+
+**Inputs:** dreis-lab-code (**version 0.22.0+**), dreis-lab-data.
+""" + NB13_COMMON),
+    code(setup_requiring('0.22.0')),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import nb28_rules
+print('=== REPORT START ===')
+print(nb28_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Step 1: selection pilot"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB28_IDS, NB28_SEEDS, NB28_PILOT_SEEDS, NB28_CANDIDATES
+from dreis_lab.analysis import load_runs, nb28_select, nb28_report
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(iterations=60, eval_every=30, batch_size=128, n_ic=32, n_bc=32, depth=2, width=16, n_pool=300_000,
+               K_G=20, k_warm=20, theta_split=1.0, P_split=1, dir_min=8)
+pilot = plan(['V1', 'V1c'], NB28_CANDIDATES, NB28_PILOT_SEEDS, **OVR)
+t0 = time.time()
+run_cfgs(pilot, workers_per_device=1 if QUICK else 2)
+print(f'pilot finished in {(time.time() - t0) / 60:.1f} min')
+SEL, PILOT = nb28_select(load_runs(RES), NB28_CANDIDATES, NB28_PILOT_SEEDS)
+if QUICK and SEL is None:
+    SEL = NB28_CANDIDATES[0]                     # smoke test only: exercise step 2 even though nothing passes
+print('\n'.join(PILOT))'''),
+    md("## Step 2: comparison on the selected problem"),
+    code(r'''SEEDS = NB28_SEEDS if not QUICK else [2000, 2001]
+cfgs = plan(NB28_IDS, [SEL], SEEDS, **OVR) if SEL else []
+t0 = time.time()
+if cfgs:
+    run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'step 2 finished in {(time.time() - t0) / 60:.1f} min ({len(cfgs)} runs)')'''),
+    md("## Report"),
+    code(r'''runs = load_runs(RES)
+report(pilot + cfgs, title='notebook 28', end=False)
+t = nb28_report(runs, SEL, PILOT, seeds=SEEDS)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb28_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb28.zip'))'''),
+])
+
+write("29_seed_extensions.ipynb", [
+    md("""# 29 — Abstract claims to 10–15 seeds (professor's review of 7 Dec)
+
+Existing configurations on new seeds: area weighting (A_lit, Burgers, seeds 2000–2009), the tuned grid on Schrödinger
+(E1, seeds 2005–2009), and the five shifted/stretched starting grids (both methods, Burgers, seeds 2005–2009). Rules
+Q1–Q3 were committed to git before this run.
+
+**New runs:** 65, about 6 h on T4 ×2.
+
+**Inputs:** dreis-lab-code (**version 0.22.0+**), dreis-lab-data, and **dreis-nb29-prior** (upload
+`kaggle/results_prior_nb29.zip` as a new dataset): the 140 earlier runs the report pairs with. Without it the new runs
+still complete, but the report says "incomplete data".
+""" + NB13_COMMON),
+    code(setup_requiring('0.22.0')),
+    code(RESTORE),
+    md("## Rules (fixed before any run)"),
+    code(r'''from dreis_lab.analysis import nb29_rules
+print('=== REPORT START ===')
+print(nb29_rules())
+print('--- end of frozen rules; training starts next ---')'''),
+    md("## Runs"),
+    code(r'''from dreis_lab.runner import run_cfgs, plan, report, export_results
+from dreis_lab.experiments import NB29_PLAN
+RES = os.path.join(WORK, 'results', 'v2')
+OVR = dict(data_dir=DATA, out_dir=RES)
+if QUICK:
+    OVR.update(''' + QUICK_OVR + r''')
+cfgs = []
+for ids, s, seeds in NB29_PLAN:
+    cfgs += plan(ids, [s], seeds[:1] if QUICK else seeds, **OVR)
+done = sum(os.path.exists(os.path.join(RES, c.exp_id, c.setting, f'seed{c.seed}', 'final.json')) for c in cfgs)
+print(f'{done} of {len(cfgs)} runs already present (earlier versions)')
+t0 = time.time()
+run_cfgs(cfgs, workers_per_device=1 if QUICK else 2)
+print(f'batch finished in {(time.time() - t0) / 60:.1f} min')'''),
+    md("## Report"),
+    code(r'''from dreis_lab.analysis import load_runs, nb29_report
+runs = load_runs(RES)
+report(cfgs, title='notebook 29', end=False)
+t = nb29_report(runs)
+print(t)
+print('=== REPORT END ===')
+open(os.path.join(WORK, 'nb29_report.txt'), 'w').write(t)
+export_results(RES, os.path.join(WORK, 'results_nb29.zip'))'''),
+])
+
 

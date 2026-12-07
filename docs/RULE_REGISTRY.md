@@ -544,3 +544,75 @@ wrong: over the 5 T3k runs 633 splits halved 1 axis, 235 halved 2 and 246 halved
 axes reach depth 3); H5 right for both; time prediction right (ours ≤ fixed DREIS; fixed DREIS +41% over uniform).
 Paper claim: the d-dimensional method runs and does no harm at no extra cost; rescue in 3-D is **untested** (no
 grid-sensitive 3-D problem found). T3o's consistent 5% deficit vs T1 is reported, not hidden by the margin.
+
+
+## Notebook 28 — a 3-D problem where the grid limits accuracy (written 2026-12-07; registered publicly on Zenodo and committed before any run)
+
+Professor's review of 7 Dec. New code (0.22.0): `GridND._adjacency_fast` (sort-based face adjacency, identical to the
+all-pairs version, tested; 4-D 8,776 cells 0.075 s vs 18.9 s, 52,786 cells 0.67 s; `paper_final/scripts/nd_cost_benchmark.json`),
+`pdes_nd.Shock3D` (Burgers shock forming inside (x, y, t), exact Cole-Hopf reference), configurations V0/V1/V1c/V3o/V3k,
+`nb28_select`/`nb28_report`, `tests/test_notebook28.py`. Pool sizing measured in `scripts/nd_pool_points.py`
+(notebook 27: smallest cells held ~19 points; every run had cells at the n_child = 8 floor).
+Public registration: Zenodo, DOI 10.5281/zenodo.24948177 (https://doi.org/10.5281/zenodo.24948177), published 2026-12-07 18:36 UTC; files identical to `docs/osf/nb28_registration.md` and `nb29_registration.md` (checked byte for byte). OSF project creation was not accessible to the user, so Zenodo was used as the public registry.
+
+```
+# Notebook 28 rules (fixed and committed before any run; ratio > 1 = first-named better)
+Professor's review of 7 Dec: "add at least one higher-dimensional problem where the grid really does limit accuracy
+(chosen by first showing coarse and fine fixed grids differ clearly)". In notebook 27 no candidate was grid-sensitive:
+the front was given by the initial and boundary data and every sampler reached 5e-4. New candidates: a Burgers shock
+that forms inside the domain from a smooth start, on (x, y, t) in [-1, 1]^2 x [0, 1], with exact Cole-Hopf references:
+  shock3d_x          u_t + u u_x = nu (u_xx + u_yy), u0 = -sin(pi x), nu = 0.01/pi; shock on the plane x = 0
+                     (faces x = +-1: u = 0; faces y = +-1: u_y = 0, so no shock data on the boundary);
+  shock3d_diag       u_t + u (u_x + u_y) = 2 nu (u_xx + u_yy), u0 = -sin(pi (x + y)/2), nu = 0.01/pi; the same shock on
+                     the oblique plane x + y = 0 (Dirichlet data on the side faces);
+  shock3d_diag_sharp as shock3d_diag with nu = 0.005/pi (the 1-D sharper shock).
+40k steps, pool 2^20 (>= 64 points in the smallest cell ours can make; here 256), otherwise the protocol of every run
+(code 0.22.0). Methods: V0 uniform; V1 fixed DREIS on a fine 16^3 grid (4,096 cells, the paper's formulas); V1c fixed
+DREIS on a coarse 4^3 grid (4x coarser per axis, as 25x25 -> 6x6); V3o ours from 4^3 with octree splits; V3k ours from
+4^3 with direction-adaptive splits. Our cap is the fine grid's 4,096 cells; depth <= 2 per axis (finest cells = V1's).
+
+Step 1, selection pilot (seeds 1998 and 1999, never used in the comparison): V1 and V1c on each candidate. A candidate
+passes if, on both seeds, V1 reaches L2RE < 0.1 and beats V1c by >= 1.3x. The passing candidate with the largest
+geometric-mean V1c/V1 ratio is used. If none passes, step 2 is not run and the result is reported as is.
+Step 2 (seeds 2000-2009, 50 runs): V0, V1, V1c, V3o, V3k on the selected problem. Better = ratio > 1.10 with >= 8/10
+wins; non-inferior = ratio >= 1/1.10. Every ratio is reported with its 95% CI.
+H1 the grid matters on fresh seeds: V1 vs V1c better (else H2-H3 become no-harm checks).
+H2 rescue with octree splits: V3o vs V1c better.
+H3 rescue with direction-adaptive splits (primary): V3k vs V1c better.
+H4 the 2^d cost: V3k ends with <= 0.75x the cells of V3o (mean over seeds) and V3k vs V3o non-inferior.
+H5 ours matches the fine grid: V3o vs V1 and V3k vs V1 non-inferior (each reported separately).
+Reported (no rule): V1 vs V0 (DREIS vs uniform); training time per run; cells; axes halved per split; points per
+smallest cell.
+Predictions: at least one candidate passes (1-D Burgers: 25x25 vs 6x6 1.68x); H1, H2, H3 hold; H4 holds (the shock is
+nearly stationary in t after it forms, so adaptive splits halve x only (shock3d_x) or x and y (diag), rarely t); H5
+holds for V3k, uncertain for V3o; ours costs <= 15% more time per run than fixed DREIS on the fine grid.
+```
+
+## Notebook 29 — abstract claims to 10–15 seeds (written 2026-12-07; registered publicly on Zenodo and committed before any run)
+
+Existing configurations only. The earlier runs the report pairs with are shipped as `kaggle/results_prior_nb29.zip`
+(`scripts/make_prior_zip.py`, 140 runs) so the Kaggle report is complete (notebook 26's was not).
+Public registration: Zenodo, DOI 10.5281/zenodo.24948177 (https://doi.org/10.5281/zenodo.24948177), published 2026-12-07 18:36 UTC; files identical to `docs/osf/nb28_registration.md` and `nb29_registration.md` (checked byte for byte). OSF project creation was not accessible to the user, so Zenodo was used as the public registry.
+
+```
+# Notebook 29 rules (fixed and committed before any run; ratio > 1 = first-named better)
+Professor's review of 7 Dec: "bring every claim in the abstract and conclusion up to at least 10-15 seeds". Three
+abstract claims rest on 5 seeds. Existing configurations and code paths only (code 0.22.0); 65 new runs.
+Verdicts use the new seeds only; the earlier verdicts stay as recorded; pooled estimates with 95% CIs are reported.
+Q1 area weighting (Burgers; the ablation used seeds 2010-2014, now A_lit on 2000-2009; C3q, C1q exist):
+   Q1a ours vs ours without area weighting: C3q vs A_lit > 1.10 with >= 8/10 (5 seeds: 2.14x, 5/5).
+   Q1b no refinement beats ours without area weighting: C1q vs A_lit > 1.10 with >= 8/10 (5 seeds: 1.43x, 5/5).
+Q2 ours matches the tuned grid on Schrodinger (E1 on 2005-2009; C3q exists): C3q vs E1 >= 1/1.10 on the 5 new seeds
+   (5 seeds: 1.02, 3/5, CI 0.91-1.15); the 10-seed estimate with CI is the reported effect.
+Q3 shifted and stretched starting grids (Burgers; notebook 21 rules GF1-GF5 re-evaluated on the new seeds 2005-2009;
+   the 6x6, 12x12 and 25x25 grids already have these seeds):
+   Q3a (primary; GF3) grid chosen at random: ours vs fixed > 1.10 with >= 4/5 (5 seeds: 1.17x, 5/5).
+   Q3b never worse: ours vs fixed >= 1/1.10 on every one of the 8 grids, 10 seeds pooled (5 seeds: lowest 0.999).
+   GF1, GF2, GF4, GF5 are recomputed on 2005-2009 and on 2000-2009 and reported (no new rule).
+Known before these rules were written (disclosed): the unshifted 6x6, 12x12 and 25x25 grids already have seeds
+2005-2009 for both methods; there ours vs fixed is 1.61, 1.27 and 0.89 (10 seeds: 1.70, 1.28, 0.94 with 4/10 wins).
+So the abstract's "never worse on any grid" no longer holds as stated over 10 seeds and will be rephrased whatever
+Q3b gives; Q3a and Q3b depend on these known values and on the 5 new grids, and only the new grids are unseen.
+Predictions: Q1a, Q1b, Q2, Q3a hold; the Q3a ratio is lower than 1.17 (regression to the mean); Q3b holds (the known
+25x25 value 0.94 is inside the margin); GF2 fails again (ours is not less grid-sensitive).
+```

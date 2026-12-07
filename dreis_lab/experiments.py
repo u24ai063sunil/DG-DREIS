@@ -294,6 +294,30 @@ NB27_IDS = ["T0", "T1", "T1c", "T3o", "T3k"]
 NB27_PILOT_SEED = 1999                                     # selection pilot only; never part of the comparison
 NB27_SEEDS = [2000, 2001, 2002, 2003, 2004]
 NB27_CANDIDATES = ["burgers2d_R400", "burgers2d_R1000", "heatpeak_s0.05"]
+# Notebook 28 (review of 7 Dec: "add at least one higher-dimensional problem where the grid really does limit accuracy,
+# chosen by first showing coarse and fine fixed grids differ clearly"). Burgers shock forming inside (x, y, t).
+# V0 uniform; V1 fixed DREIS on the fine 16^3 grid; V1c fixed DREIS on the coarse 4^3 grid; V3o ours from 4^3 with
+# octree splits; V3k ours from 4^3 with direction-adaptive splits. Cap = the fine grid's 4,096 cells (64 x 64); depth
+# <= 2 per axis, so our finest cells equal the fine grid's (as 6x6 -> 24x24 vs 25x25 in 1-D).
+_C4 = dict(grid_nx=4, grid_ny=4, grid_nt=4)
+EXPERIMENTS["V0"] = dict(sampler="uniform")
+EXPERIMENTS["V1"] = dict(PAPER)
+EXPERIMENTS["V1c"] = dict(PAPER, **_C4)
+EXPERIMENTS["V3o"] = dict(OURS, **_C4, D_max=2, L_max_factor=64.0)
+EXPERIMENTS["V3k"] = dict(OURS, **_C4, D_max=2, L_max_factor=64.0, split_dir="adaptive")
+NB28_IDS = ["V0", "V1", "V1c", "V3o", "V3k"]
+NB28_CANDIDATES = ["shock3d_x", "shock3d_diag", "shock3d_diag_sharp"]
+NB28_PILOT_SEEDS = [1998, 1999]                            # selection pilot only; never part of the comparison
+NB28_SEEDS = list(range(2000, 2010))
+ND_SETTINGS = ND_SETTINGS + NB28_CANDIDATES
+
+# Notebook 29 (review of 7 Dec: "bring every claim in the abstract and conclusion up to at least 10-15 seeds"): the
+# three abstract claims resting on 5 seeds, extended with existing configurations only.
+NB29_PLAN = [(["A_lit"], "burgers", list(range(2000, 2010))),                # area weighting (ablation had 2010-2014)
+             (["E1"], "schrodinger", list(range(2005, 2010))),               # tuned grid on Schrodinger (had 2000-2004)
+             ([f"{g}_{k}" for g in ("G6s", "G12s", "G25s", "G16x8", "G8x16") for k in (1, 3)], "burgers",
+              list(range(2005, 2010)))]                                      # shifted / stretched grids (had 2000-2004)
+
 # notebook 23 (professor's suggestions 1-2 of 2 Dec): benefit-ranked splitting, probe-staleness bonus
 # Cell cap = C3q's mean final cell count on seeds 2000-2004 (Burgers 329, Sharp 404, Schrodinger 352), so both rules end
 # with the same number of cells and only the choice of splits differs (the CPU pilot without it grew past C3q).

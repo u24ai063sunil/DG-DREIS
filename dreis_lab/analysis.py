@@ -1770,3 +1770,197 @@ def nb23_report(runs, seeds=range(2000, 2005), ben_pdes=NB23_BEN_PDES, stale_pai
         v.append(f"ST1 {e} {s} {e}s vs {e}: {r2:.3f} ({w2}/{n2}) -> " + ("HOLDS (better)" if r2 > 1.10 and w2 >= _need(n2) else "NOT met"))
         v.append(f"ST2 {e} {s} {e}s vs {e}: {r2:.3f} ({w2}/{n2}) -> " + ("no harm" if r2 >= 1 / 1.10 else "HARM"))
     return "\n".join(out + v)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Notebook 28 (professor's review of 7 Dec): a 3-D problem where the grid limits accuracy
+NB28_RULES = """# Notebook 28 rules (fixed and committed before any run; ratio > 1 = first-named better)
+Professor's review of 7 Dec: "add at least one higher-dimensional problem where the grid really does limit accuracy
+(chosen by first showing coarse and fine fixed grids differ clearly)". In notebook 27 no candidate was grid-sensitive:
+the front was given by the initial and boundary data and every sampler reached 5e-4. New candidates: a Burgers shock
+that forms inside the domain from a smooth start, on (x, y, t) in [-1, 1]^2 x [0, 1], with exact Cole-Hopf references:
+  shock3d_x          u_t + u u_x = nu (u_xx + u_yy), u0 = -sin(pi x), nu = 0.01/pi; shock on the plane x = 0
+                     (faces x = +-1: u = 0; faces y = +-1: u_y = 0, so no shock data on the boundary);
+  shock3d_diag       u_t + u (u_x + u_y) = 2 nu (u_xx + u_yy), u0 = -sin(pi (x + y)/2), nu = 0.01/pi; the same shock on
+                     the oblique plane x + y = 0 (Dirichlet data on the side faces);
+  shock3d_diag_sharp as shock3d_diag with nu = 0.005/pi (the 1-D sharper shock).
+40k steps, pool 2^20 (>= 64 points in the smallest cell ours can make; here 256), otherwise the protocol of every run
+(code 0.22.0). Methods: V0 uniform; V1 fixed DREIS on a fine 16^3 grid (4,096 cells, the paper's formulas); V1c fixed
+DREIS on a coarse 4^3 grid (4x coarser per axis, as 25x25 -> 6x6); V3o ours from 4^3 with octree splits; V3k ours from
+4^3 with direction-adaptive splits. Our cap is the fine grid's 4,096 cells; depth <= 2 per axis (finest cells = V1's).
+
+Step 1, selection pilot (seeds 1998 and 1999, never used in the comparison): V1 and V1c on each candidate. A candidate
+passes if, on both seeds, V1 reaches L2RE < 0.1 and beats V1c by >= 1.3x. The passing candidate with the largest
+geometric-mean V1c/V1 ratio is used. If none passes, step 2 is not run and the result is reported as is.
+Step 2 (seeds 2000-2009, 50 runs): V0, V1, V1c, V3o, V3k on the selected problem. Better = ratio > 1.10 with >= 8/10
+wins; non-inferior = ratio >= 1/1.10. Every ratio is reported with its 95% CI.
+H1 the grid matters on fresh seeds: V1 vs V1c better (else H2-H3 become no-harm checks).
+H2 rescue with octree splits: V3o vs V1c better.
+H3 rescue with direction-adaptive splits (primary): V3k vs V1c better.
+H4 the 2^d cost: V3k ends with <= 0.75x the cells of V3o (mean over seeds) and V3k vs V3o non-inferior.
+H5 ours matches the fine grid: V3o vs V1 and V3k vs V1 non-inferior (each reported separately).
+Reported (no rule): V1 vs V0 (DREIS vs uniform); training time per run; cells; axes halved per split; points per
+smallest cell.
+Predictions: at least one candidate passes (1-D Burgers: 25x25 vs 6x6 1.68x); H1, H2, H3 hold; H4 holds (the shock is
+nearly stationary in t after it forms, so adaptive splits halve x only (shock3d_x) or x and y (diag), rarely t); H5
+holds for V3k, uncertain for V3o; ours costs <= 15% more time per run than fixed DREIS on the fine grid."""
+NB28_PASS, NB28_TRAIN = 1.3, 0.1
+
+
+def nb28_rules():
+    return NB28_RULES.strip()
+
+
+def nb28_select(runs, candidates=("shock3d_x", "shock3d_diag", "shock3d_diag_sharp"), seeds=(1998, 1999)):
+    """Step-1 selection. Returns (setting or None, table lines)."""
+    import numpy as np
+    val = {(r["exp_id"], r["setting"], r["seed"]): robust(r) for r in runs if r["seed"] in seeds and robust(r)}
+    lines, passing = ["candidate | seed | V1 (fine) | V1c (coarse) | V1c/V1"], []
+    for s in candidates:
+        rat, ok = [], True
+        for sd in seeds:
+            f, c = val.get(("V1", s, sd)), val.get(("V1c", s, sd))
+            if f is None or c is None:
+                lines.append(f"{s} | {sd} | {f} | {c} | incomplete"); ok = False; continue
+            rat.append(c / f)
+            ok = ok and c / f >= NB28_PASS and f < NB28_TRAIN
+            lines.append(f"{s} | {sd} | {f:.3e} | {c:.3e} | {c / f:.3f}")
+        g = float(np.exp(np.mean(np.log(rat)))) if rat else float("nan")
+        lines.append(f"{s} | geo-mean | | | {g:.3f} -> " + ("passes" if ok and len(rat) == len(seeds) else "does not pass"))
+        if ok and len(rat) == len(seeds):
+            passing.append((g, s))
+    sel = max(passing)[1] if passing else None
+    lines.append(f"SELECTED: {sel}" + ("" if sel else " (no candidate passed: step 2 is not run)"))
+    return sel, lines
+
+
+def nb28_report(runs, sel, pilot_lines, seeds=range(2000, 2010)):
+    import numpy as np
+    seeds = list(seeds)
+    out = [nb28_rules(), "", "## Step 1: selection pilot (seeds 1998, 1999)"] + pilot_lines
+    v = ["", "## Automatic verdicts (rules fixed before run; ratio > 1 = first-named better)"]
+    if sel is None:
+        return "\n".join(out + v + ["No candidate passed the pilot: step 2 not run."])
+    rs = _subset(runs, sel, seeds)
+    gm = lambda rr: float(np.exp(np.mean([np.log(robust(r)) for r in rr]))) if rr else float("nan")
+    out += ["", f"## Step 2: {sel}, seeds {seeds[0]}-{seeds[-1]}",
+            "method | n | geo-mean L2RE | mean cells | mean train time (min) | axes halved per split (1/2/3)"]
+    cells = {}
+    for e in ("V0", "V1", "V1c", "V3o", "V3k"):
+        rr = [r for r in rs if r["exp_id"] == e]
+        g = [(r.get("grid") or {}) for r in rr]
+        cl = [x.get("leaf_count") for x in g if x.get("leaf_count")]
+        cells[e] = float(np.mean(cl)) if cl else None
+        ax = "/".join(str(sum(int(x.get(f"split_axes{k}") or 0) for x in g)) for k in (1, 2, 3))
+        tm = np.mean([r["wall_clock_s"] for r in rr]) / 60 if rr else float("nan")
+        out.append(f"{e} | {len(rr)} | {gm(rr):.3e} | {cells[e] if cells[e] is None else round(cells[e])} | {tm:.1f} | {ax}")
+    fmt = lambda c: "-" if c is None else f"{c[0]:.3f} ({c[1]}/{c[2]}) [{c[3]:.2f}, {c[4]:.2f}]"
+    out += ["", "## Paired ratios (wins/n) [95% CI]"]
+    C = {}
+    for a, b in (("V1", "V1c"), ("V3o", "V1c"), ("V3k", "V1c"), ("V3k", "V3o"), ("V3o", "V1"), ("V3k", "V1"), ("V1", "V0")):
+        C[(a, b)] = _ci_ratio(rs, sel, a, b, seeds)
+        out.append(f"{a} vs {b} | {fmt(C[(a, b)])}")
+    full = lambda c: c is not None and c[2] == len(seeds)
+    better = lambda c: c[0] > 1.10 and c[1] >= _need(c[2])
+    c = C[("V1", "V1c")]
+    h1 = full(c) and better(c)
+    v.append("H1 grid matters (V1 vs V1c): " + (f"{fmt(c)} -> " + ("HOLDS" if h1 else "NOT met") if full(c) else "incomplete data"))
+    for hid, e, lab in (("H2", "V3o", "octree"), ("H3", "V3k", "direction-adaptive")):
+        c = C[(e, "V1c")]
+        if not full(c):
+            v.append(f"{hid} {lab} ({e} vs V1c): incomplete data"); continue
+        if h1:
+            v.append(f"{hid} rescue, {lab} ({e} vs V1c): {fmt(c)} -> " + ("HOLDS" if better(c) else "NOT met"))
+        else:
+            v.append(f"{hid} no-harm check, {lab} ({e} vs V1c): {fmt(c)} -> " + ("no harm" if c[0] >= 1 / 1.10 else "HARM"))
+    c = C[("V3k", "V3o")]
+    if full(c) and cells["V3o"] and cells["V3k"]:
+        q = cells["V3k"] / cells["V3o"]
+        v.append(f"H4 2^d cost: V3k/V3o cells {q:.3f}, V3k vs V3o {fmt(c)} -> "
+                 + ("HOLDS" if q <= 0.75 and c[0] >= 1 / 1.10 else "NOT met"))
+    else:
+        v.append("H4 2^d cost: incomplete data")
+    for e in ("V3o", "V3k"):
+        c = C[(e, "V1")]
+        v.append(f"H5 {e} vs V1 (fine grid): " + (f"{fmt(c)} -> " + ("HOLDS (non-inferior)" if c[0] >= 1 / 1.10 else "NOT met") if full(c) else "incomplete data"))
+    return "\n".join(out + v)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Notebook 29 (professor's review of 7 Dec): abstract claims on 5 seeds extended to 10-15
+NB29_RULES = """# Notebook 29 rules (fixed and committed before any run; ratio > 1 = first-named better)
+Professor's review of 7 Dec: "bring every claim in the abstract and conclusion up to at least 10-15 seeds". Three
+abstract claims rest on 5 seeds. Existing configurations and code paths only (code 0.22.0); 65 new runs.
+Verdicts use the new seeds only; the earlier verdicts stay as recorded; pooled estimates with 95% CIs are reported.
+Q1 area weighting (Burgers; the ablation used seeds 2010-2014, now A_lit on 2000-2009; C3q, C1q exist):
+   Q1a ours vs ours without area weighting: C3q vs A_lit > 1.10 with >= 8/10 (5 seeds: 2.14x, 5/5).
+   Q1b no refinement beats ours without area weighting: C1q vs A_lit > 1.10 with >= 8/10 (5 seeds: 1.43x, 5/5).
+Q2 ours matches the tuned grid on Schrodinger (E1 on 2005-2009; C3q exists): C3q vs E1 >= 1/1.10 on the 5 new seeds
+   (5 seeds: 1.02, 3/5, CI 0.91-1.15); the 10-seed estimate with CI is the reported effect.
+Q3 shifted and stretched starting grids (Burgers; notebook 21 rules GF1-GF5 re-evaluated on the new seeds 2005-2009;
+   the 6x6, 12x12 and 25x25 grids already have these seeds):
+   Q3a (primary; GF3) grid chosen at random: ours vs fixed > 1.10 with >= 4/5 (5 seeds: 1.17x, 5/5).
+   Q3b never worse: ours vs fixed >= 1/1.10 on every one of the 8 grids, 10 seeds pooled (5 seeds: lowest 0.999).
+   GF1, GF2, GF4, GF5 are recomputed on 2005-2009 and on 2000-2009 and reported (no new rule).
+Known before these rules were written (disclosed): the unshifted 6x6, 12x12 and 25x25 grids already have seeds
+2005-2009 for both methods; there ours vs fixed is 1.61, 1.27 and 0.89 (10 seeds: 1.70, 1.28, 0.94 with 4/10 wins).
+So the abstract's "never worse on any grid" no longer holds as stated over 10 seeds and will be rephrased whatever
+Q3b gives; Q3a and Q3b depend on these known values and on the 5 new grids, and only the new grids are unseen.
+Predictions: Q1a, Q1b, Q2, Q3a hold; the Q3a ratio is lower than 1.17 (regression to the mean); Q3b holds (the known
+25x25 value 0.94 is inside the margin); GF2 fails again (ours is not less grid-sensitive)."""
+
+
+def nb29_rules():
+    return NB29_RULES.strip()
+
+
+def nb29_report(runs):
+    import numpy as np
+    out = [nb29_rules()]
+    v = ["", "## Automatic verdicts (rules fixed before run; ratio > 1 = first-named better)"]
+    fmt = lambda c: "-" if c is None else f"{c[0]:.3f} ({c[1]}/{c[2]}) [{c[3]:.2f}, {c[4]:.2f}]"
+    better = lambda c, n: c is not None and c[2] == n and c[0] > 1.10 and c[1] >= _need(n)
+    new1, old1 = list(range(2000, 2010)), list(range(2010, 2015))
+    out += ["", "## Q1 area weighting (Burgers)", "comparison | new 2000-2009 | earlier 2010-2014 | pooled 15"]
+    for a, b, q in (("C3q", "A_lit", "Q1a"), ("C1q", "A_lit", "Q1b")):
+        cn, co, cp = (_ci_ratio(runs, "burgers", a, b, sd) for sd in (new1, old1, new1 + old1))
+        out.append(f"{a} vs {b} | {fmt(cn)} | {fmt(co)} | {fmt(cp)}")
+        v.append(f"{q} {a} vs {b}: {fmt(cn)} -> " + ("HOLDS" if better(cn, 10) else
+                 ("incomplete data" if cn is None or cn[2] < 10 else "NOT met")))
+    new2, old2 = list(range(2005, 2010)), list(range(2000, 2005))
+    cn, co, cp = (_ci_ratio(runs, "schrodinger", "C3q", "E1", sd) for sd in (new2, old2, new2 + old2))
+    out += ["", "## Q2 Schrodinger, ours vs tuned grid", f"C3q vs E1 | new 2005-2009 {fmt(cn)} | earlier {fmt(co)} | pooled 10 {fmt(cp)}"]
+    v.append("Q2 C3q vs E1 (new seeds): " + (f"{fmt(cn)} -> " + ("HOLDS (non-inferior)" if cn[0] >= 1 / 1.10 else "NOT met")
+                                              if cn is not None and cn[2] == 5 else "incomplete data"))
+    out += ["", "## Q3 grid family, new seeds 2005-2009", grid_family_report(runs, seeds=new2).split("## Burgers grid family", 1)[-1]]
+    out += ["", "## Q3 grid family, pooled 2000-2009", grid_family_report(runs, seeds=old2 + new2).split("## Burgers grid family", 1)[-1]]
+    from .experiments import NB21_FAMILY
+    rs = [r for r in runs if r["setting"] == "burgers" and r["seed"] in new2]
+    L = {}
+    for r in rs:
+        if robust(r):
+            L.setdefault(r["exp_id"], {})[r["seed"]] = robust(r)
+    ids = [x for p in NB21_FAMILY.values() for x in p]
+    sd = [k for k in new2 if all(k in L.get(e, {}) for e in ids)]
+    if len(sd) == 5:
+        fixed = [f for f, _ in NB21_FAMILY.values()]; ours = [o for _, o in NB21_FAMILY.values()]
+        lr = np.array([np.mean([np.log(L[f][k]) for f in fixed]) - np.mean([np.log(L[o][k]) for o in ours]) for k in sd])
+        r3, w3 = float(np.exp(lr.mean())), int((lr > 0).sum())
+        v.append(f"Q3a (GF3, new seeds) random grid: ours vs fixed {r3:.3f} ({w3}/5) -> "
+                 + ("HOLDS" if r3 > 1.10 and w3 >= 4 else "NOT met"))
+    else:
+        v.append(f"Q3a: incomplete data ({len(sd)}/5 seeds)")
+    worst, ok, n_ok = None, True, 0
+    for g, (f, o) in NB21_FAMILY.items():
+        c = _ci_ratio(runs, "burgers", o, f, old2 + new2)
+        if c is None or c[2] < 10:
+            ok = False; continue
+        n_ok += 1
+        if worst is None or c[0] < worst[1][0]:
+            worst = (g, c)
+        ok = ok and c[0] >= 1 / 1.10
+    if n_ok == len(NB21_FAMILY):
+        v.append(f"Q3b never worse (10 seeds, every grid): lowest {worst[0]} {fmt(worst[1])} -> " + ("HOLDS" if ok else "NOT met"))
+    else:
+        v.append(f"Q3b: incomplete data ({n_ok}/{len(NB21_FAMILY)} grids with 10 seeds)")
+    return "\n".join(out + v)
