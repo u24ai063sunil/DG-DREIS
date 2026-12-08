@@ -588,6 +588,22 @@ nearly stationary in t after it forms, so adaptive splits halve x only (shock3d_
 holds for V3k, uncertain for V3o; ours costs <= 15% more time per run than fixed DREIS on the fine grid.
 ```
 
+### Outcome (run 2026-12-08, Kaggle T4, code 0.22.0; 12 new runs, pilot only; v2_all 928 → 940)
+
+| candidate | seed 1998 V1 / V1c / ratio | seed 1999 V1 / V1c / ratio | geo-mean | pilot |
+|-----------|----------------------------|----------------------------|----------|-------|
+| shock3d_x | 4.52e-3 / 5.05e-3 / 1.117 | 4.39e-3 / 6.10e-3 / 1.390 | 1.246 | **does not pass** |
+| shock3d_diag | 4.76e-3 / 4.80e-3 / 1.009 | 5.15e-3 / 4.11e-3 / 0.798 | 0.897 | **does not pass** |
+| shock3d_diag_sharp | 1.38e-2 / 1.78e-2 / 1.294 | 1.30e-2 / 1.55e-2 / 1.193 | 1.242 | **does not pass** |
+
+Ratios recomputed locally from results/v2_all (robust L2RE) and identical to the Kaggle report. V1 < 0.1 everywhere;
+no candidate beat V1c by ≥ 1.3× on both seeds. **SELECTED: none; step 2 (H1–H5, 50 runs) not run**, as registered.
+Predictions: "at least one candidate passes" **wrong**; H1–H5 and the time prediction **untested**.
+Paper claim: two pre-specified searches (notebook 27, git; notebook 28, Zenodo) found no grid-limited 3-D problem among six
+candidates; whether ours rescues a coarse grid in 3-D remains **untested**. shock3d_x and diag_sharp (≈1.25×, each
+missing on one seed) are misses and are not followed up under these rules; any new 3-D test needs new rules, registered
+before it runs.
+
 ## Notebook 29 — abstract claims to 10–15 seeds (written 2026-12-07; registered publicly on Zenodo and committed before any run)
 
 Existing configurations only. The earlier runs the report pairs with are shipped as `kaggle/results_prior_nb29.zip`
@@ -616,3 +632,23 @@ Q3b gives; Q3a and Q3b depend on these known values and on the 5 new grids, and 
 Predictions: Q1a, Q1b, Q2, Q3a hold; the Q3a ratio is lower than 1.17 (regression to the mean); Q3b holds (the known
 25x25 value 0.94 is inside the margin); GF2 fails again (ours is not less grid-sensitive).
 ```
+
+### Outcome (run 2026-12-08, Kaggle T4, code 0.22.0; 65 new runs; report recomputed locally and identical; v2_all 940 → 1,005)
+
+| Rule | New seeds | Earlier | Pooled | Verdict |
+|------|-----------|---------|--------|---------|
+| Q1a C3q vs A_lit (Burgers) | 2.773 (10/10) [2.30, 3.35], 2000–2009 | 2.139 (5/5), 2010–2014 | 2.543 (15/15) [2.19, 2.95] | **HOLDS** |
+| Q1b C1q vs A_lit (Burgers) | 1.636 (10/10) [1.41, 1.90] | 1.426 (5/5) | 1.563 (15/15) [1.39, 1.76] | **HOLDS** |
+| Q2 C3q vs E1 (Schrödinger) | 1.181 (4/5) [0.87, 1.61], 2005–2009 | 1.019 (3/5) | 1.097 (7/10) [0.96, 1.26] | **HOLDS** (non-inferior; CI wide) |
+| Q3a GF3 random grid | 1.164 (5/5) [1.10, 1.23], 2005–2009 | 1.166 (5/5) | 1.165 (10/10) [1.14, 1.19] | **HOLDS** |
+| Q3b never worse, 8 grids, 10 seeds | — | — | lowest 25x25 0.942 (4/10) [0.86, 1.03] | **HOLDS** (inside the margin) |
+
+Reported, not new rules (new seeds / 10 seeds): GF1 spread 1.960 / 1.711 (holds); GF2 1.209 / 1.093 (holds on the new
+seeds only); GF4 1.136 (4/5) / 1.113 (8/10) [0.99, 1.25] NOT met; GF5 k = 2 / k = 3 (holds). Shift 6x6: ours shifted vs
+unshifted 0.768 (1/10) over ten seeds (+30% error).
+Labels: Q1a, Q1b, Q2 confirmatory (unseen seeds); Q3a, Q3b exploratory (3 of 8 grids had the new seeds before the rule).
+Predictions: Q1a, Q1b, Q2, Q3a (ratio lower than 1.17: 1.164, right) and Q3b right; "GF2 fails again" **wrong on the new
+seeds** (1.209), right over ten (1.093).
+Post hoc (no rule): with E1 on 2005–2009, the Schrödinger 6x5 grid costs fixed DREIS 1.004 on those seeds (C1q vs E1
+0.877 on 2000–2004 → 0.938 over 10, CI 0.81–1.08); the rescue fit (Fig. rescue) moves from slope 0.94, r = 0.95 to 0.92,
+r = 0.93. Paper: abstract and family section now on 10 seeds; "never worse" → "never more than 10% worse (lowest 0.94)".
