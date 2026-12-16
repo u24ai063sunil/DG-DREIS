@@ -152,6 +152,38 @@ each leaf on demand, which changes the estimator. In two dimensions the bound do
 levels (at most $48^2=2{,}304$ smallest cells) the pool of $2^{17}$ used in the paper gives about 57 points per smallest
 cell, above the floor of 8.
 
+\section{Cost of each component (post hoc)}\label{sec:cost}
+
+No rule was fixed before these measurements. To separate the cost of the grid from the variation between GPU sessions,
+one full Burgers run (seed 2000, 40{,}000 steps) of each method was timed on one machine (CPU, 4 threads), one after
+another, with the unmodified trainer and timers around probing, grid events (re-indexing, rebuild, adjacency), drawing
+the batch and the held-out residual; the training step is the rest of the training clock
+(\texttt{paper\_final/scripts/profile\_costs.py}). The load of the machine varied between runs: the training step does
+the same work in every method yet took 55--85\,ms per step, so the totals below do not rank the methods; the shares
+within each run do.
+
+\begin{center}
+\small
+\input{supplement_costs}
+\end{center}
+
+\noindent Top: one CPU run each (clock in seconds; step, probing and batch draw as percentages of that run's clock;
+grid events and adjacency in seconds over the whole run). Bottom: all Burgers runs on Kaggle Tesla T4 GPUs (training
+clock, mean [min, max] over runs in different sessions, and residual evaluations per run).
+
+Probing is the only real overhead of a regional sampler: 18--19\% of the clock for DREIS on either grid, \ours{} and the
+direction-adaptive variant alike, as it should be since all evaluate $B_P=1500$ probe residuals per step (60M per run,
+against 81.9M training residuals). All grid events of a run (up to 49 rebuilds) took at most 0.6\,s, of which the
+adjacency at most 0.08\,s; drawing the batch from the leaves took about 1\%. Peak memory was 467--483\,MB for every
+method, the pool of 131{,}072 points included. The grid work runs in NumPy on the CPU also on Kaggle, so its absolute
+times carry over; the network costs will differ on a GPU, so the 18--19\% is a CPU figure. On the T4s the spread
+within one method (e.g.\ 680--1250\,s for DREIS $25\times25$) is larger than any difference between methods.
+
+Selecting a run costs no extra residuals: the held-out residual (4{,}096 points every 500 steps, 0.33M per run, 0.2\%
+of the clock) is computed by every method during training. What a grid search costs is the number of runs: one run of
+\ours{} from the coarse grid matches a DREIS search over about 3.4 grids on Burgers (main paper, cost of the search),
+that is about 3.4 times the training time at equal cost per run, which the table supports.
+
 \section{Notebooks 28 and 29 (registered on Zenodo)}\label{sec:nb2829}
 \textbf{Notebook 28: a 3-D problem where the grid limits accuracy.} Burgers shocks in $(x,y,t)$ that form inside the
 domain from a smooth initial condition ($u_t+u\,u_x=\nu\Delta u$ with $u_0=-\sin\pi x$, and the diagonal version

@@ -171,3 +171,4 @@ Labels: C confirmatory (rule before the run, unseen seeds, replicates an earlier
 * **cells** (Tab. dir): D from 6×6 adds 177 vs 344 cells; merging removes 42% / 29% of cells at equal error
 * **points per cell** (Limitations): nb 27 smallest cells hold a median of about 19 pool points; pool for 64 points per smallest cell grows as (s·2^D)^d
 * **adjacency cost** (Limitations): lattice-lookup adjacency 0.07 s vs 13–19 s all-pairs at 7,500–8,800 cells in 4-D (identical output)
+* **component costs** (Cost and implementation): one CPU run per method (Burgers, seed 2000): probing 18–19% of the clock, all grid events ≤ 0.6 s (≤ 0.02%), memory 467–483 MB
