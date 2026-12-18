@@ -53,8 +53,8 @@ width but are never enlarged, and all tables use one font size. `microtype` is l
 
 ## Before submitting
 
-1. **Corresponding author.** This is the person the journal writes to and who answers for the paper. Fill in the name
-   and e-mail in `main.tex` (the `\institute` block) and in `supplement.tex`. Add ORCIDs if the authors have them.
+1. **Corresponding author: Abhinav Joshi** (decided 18 Dec). Fill in his e-mail
+   in `scripts/build_from_ieee.py` (then rerun it) and in `supplement.tex`. Add ORCIDs if the authors have them.
 2. **Funding, author contributions, competing interests.** Replace the red text under Declarations. Check that the
    competing-interests sentence is true for every author.
 3. **Use of AI tools.** JSC's policy, quoted from the guidelines page: use of a large language model "should be properly

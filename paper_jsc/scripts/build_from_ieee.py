@@ -48,7 +48,7 @@ FRONT = r"""% Journal of Scientific Computing (Springer): Springer LaTeX macro p
   Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
   \email{\{u24ai063, u24ai038, u24ai028\}@aid.svnit.ac.in}\\
   % JSC requires a clearly indicated corresponding author with an active e-mail address.
-  Corresponding author: \textcolor{red}{[name and e-mail to be confirmed]}
+  Corresponding author: A. Joshi, \textcolor{red}{[e-mail to be confirmed]}
 }
 
 \date{Received: date / Accepted: date}
