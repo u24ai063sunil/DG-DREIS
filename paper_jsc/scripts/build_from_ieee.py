@@ -1,0 +1,113 @@
+"""Build paper_jsc/main.tex (Springer svjour3, smallextended) from paper_final/main.tex.
+
+The body text is copied verbatim; only the front matter, proof environments, references to the
+supplement (now "Online Resource 1"), the closing statements and the bibliography style change.
+"""
+import sys
+
+src, dst = sys.argv[1], sys.argv[2]
+text = open(src, encoding="utf-8").read()
+
+start = text.index(r"\section{Introduction}")
+end = text.index(r"\section*{Reproducibility}")
+body = text[start:end]
+
+FRONT = r"""% Journal of Scientific Computing (Springer): Springer LaTeX macro package svjour3,
+% formatting option "smallextended", as required by the journal's submission guidelines.
+\RequirePackage{fix-cm}
+\documentclass[smallextended]{svjour3}
+\smartqed
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{microtype}
+\setlength{\emergencystretch}{1.5em}
+
+\newcommand{\ours}{DG-DREIS}
+\newcommand{\Ltwo}{L2RE}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+
+\journalname{Journal of Scientific Computing}
+
+\begin{document}
+
+\title{DG-DREIS: Measure-Consistent Dynamic Grids for Regional Importance Sampling in Physics-Informed Neural Networks}
+\titlerunning{Measure-Consistent Dynamic Grids for Regional Importance Sampling}
+
+\author{Abhinav Joshi \and Sunil Jaat \and Kavya Bhatiya \and Ojas Srivastava \and Tanmoy Hazra \and Anupam Shukla}
+\authorrunning{A. Joshi et al.}
+
+\institute{A. Joshi \and S. Jaat \and K. Bhatiya \and O. Srivastava \and T. Hazra \and A. Shukla \at
+  Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
+  \email{\{u24ai063, u24ai038, u24ai028\}@aid.svnit.ac.in}\\
+  % JSC requires a clearly indicated corresponding author with an active e-mail address.
+  Corresponding author: \textcolor{red}{[name and e-mail to be confirmed]}
+}
+
+\date{Received: date / Accepted: date}
+
+\maketitle
+
+\begin{abstract}
+Physics-informed neural networks are trained on a residual loss at collocation points, whose placement affects accuracy. Dynamic regional energy-based importance sampling (DREIS) concentrates points using an energy field over a fixed grid that must be tuned for each equation. We show that applying its per-region formulas to a refined grid, as its authors propose, multiplies the sampling mass of refined areas by up to four per level. We introduce \ours{}, which weights regions by area, propagates energy with contact-weighted adjacency on a non-conforming quadtree, splits and merges cells from the probed energy, and reduces exactly to DREIS on a uniform grid. In 1,005 paired runs with decision rules committed before each experiment, \ours{} started from a $4\times$ coarser grid reduces the error of fixed DREIS on that grid by $1.63\times$ on Burgers (95\% confidence interval 1.53--1.73, 15 seeds) and $1.17\times$ on Schr\"odinger (1.15--1.19, 10 seeds), matching the hand-tuned grid with 55--70\% of its cells; without area weighting it is $1.56\times$ worse than no refinement. On a sharper shock the gain is smaller and uncertain ($1.18\times$, interval 0.80--1.75, ten fresh seeds). Over eight starting grids it is $1.17\times$ more accurate than DREIS but not clearly less sensitive to the grid, so one run replaces a search over about three grids. All rescues are on two-dimensional $(x,t)$ problems: two pre-specified searches found no three-dimensional $(x,y,t)$ problem where a coarse grid clearly limits accuracy. Where resolution does not limit accuracy \ours{} is neutral, and it does not outperform DREIS on its tuned grid.
+\keywords{Physics-informed neural networks \and Adaptive sampling \and Importance sampling \and Quadtree \and Collocation points}
+\subclass{65M50 \and 65C05 \and 68T07 \and 65M99}
+\end{abstract}
+
+"""
+
+BACK = r"""\begin{acknowledgements}
+\textcolor{red}{[Optional: thank people or institutions here; funding goes under Declarations.]}
+\end{acknowledgements}
+
+\section*{Declarations}
+
+\textbf{Funding.} \textcolor{red}{[To be confirmed by the authors, e.g.\ ``No funding was received for conducting this study.'' or the funder's full name and grant number.]}
+
+\textbf{Competing interests.} The authors have no competing interests to declare that are relevant to the content of this article.
+
+\textbf{Ethics approval and consent.} Not applicable: the study involves no human participants, animals or personal data.
+
+\textbf{Data availability.} Reference solutions are taken from the standard datasets~\cite{raissi2019pinn} or computed by our own solvers, as described in Sect.~\ref{sec:protocol}. Per-run logs and results are available from the corresponding author on reasonable request.
+
+\textbf{Code availability.} Code (155 automated tests), notebooks, per-run logs, the decision rules with their commit history, the rule ledger (Online Resource 1), and scripts that regenerate every figure and table are available from the authors.
+
+\textbf{Author contributions.} \textcolor{red}{[To be completed by the authors, e.g.\ in the CRediT format: Conceptualization; Methodology; Software; Investigation; Writing -- original draft; Writing -- review and editing; Supervision.]}
+
+\textbf{Supplementary information.} Online Resource 1 (ESM\_1.pdf) gives the decision rules and their labels, the full rule ledger, the scaling with dimension, the cost of each component and the two publicly registered experiments.
+
+\bibliographystyle{spmpsci}
+\bibliography{references}
+
+\end{document}
+"""
+
+# Tables: in one column, scale only down (never up) and use one font size.
+assert body.count(r"\resizebox{\columnwidth}{!}{%") == 5
+body = body.replace(r"\resizebox{\columnwidth}{!}{%", r"\adjustbox{max width=\textwidth}{%")
+body = body.replace("\\footnotesize\n\\setlength{\\tabcolsep}", "\\small\n\\setlength{\\tabcolsep}")
+
+# Proofs: IEEEproof -> svjour3 proof with a flush-right qed mark.
+body = body.replace(r"\begin{IEEEproof}", r"\begin{proof}\sloppy")
+body = body.replace("\n\\end{IEEEproof}", " \\qed\n\\end{proof}")
+
+# The supplement is submitted as Online Resource 1 (journal guideline for supplementary files).
+repl = [
+    ("Timed on one CPU (supplement),", "Timed on one CPU (Online Resource 1),"),
+    ("The supplement lists every rule", "Online Resource 1 lists every rule"),
+    ("are listed in the supplement.", "are listed in Online Resource 1."),
+]
+for a, b in repl:
+    assert body.count(a) == 1, a
+    body = body.replace(a, b)
+
+assert "IEEE" not in body, [l for l in body.splitlines() if "IEEE" in l]
+open(dst, "w", encoding="utf-8").write(FRONT + body + BACK)
+print("written", dst)

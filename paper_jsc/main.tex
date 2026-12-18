@@ -1,0 +1,422 @@
+% Journal of Scientific Computing (Springer): Springer LaTeX macro package svjour3,
+% formatting option "smallextended", as required by the journal's submission guidelines.
+\RequirePackage{fix-cm}
+\documentclass[smallextended]{svjour3}
+\smartqed
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{microtype}
+\setlength{\emergencystretch}{1.5em}
+
+\newcommand{\ours}{DG-DREIS}
+\newcommand{\Ltwo}{L2RE}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+
+\journalname{Journal of Scientific Computing}
+
+\begin{document}
+
+\title{DG-DREIS: Measure-Consistent Dynamic Grids for Regional Importance Sampling in Physics-Informed Neural Networks}
+\titlerunning{Measure-Consistent Dynamic Grids for Regional Importance Sampling}
+
+\author{Abhinav Joshi \and Sunil Jaat \and Kavya Bhatiya \and Ojas Srivastava \and Tanmoy Hazra \and Anupam Shukla}
+\authorrunning{A. Joshi et al.}
+
+\institute{A. Joshi \and S. Jaat \and K. Bhatiya \and O. Srivastava \and T. Hazra \and A. Shukla \at
+  Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
+  \email{\{u24ai063, u24ai038, u24ai028\}@aid.svnit.ac.in}\\
+  % JSC requires a clearly indicated corresponding author with an active e-mail address.
+  Corresponding author: \textcolor{red}{[name and e-mail to be confirmed]}
+}
+
+\date{Received: date / Accepted: date}
+
+\maketitle
+
+\begin{abstract}
+Physics-informed neural networks are trained on a residual loss at collocation points, whose placement affects accuracy. Dynamic regional energy-based importance sampling (DREIS) concentrates points using an energy field over a fixed grid that must be tuned for each equation. We show that applying its per-region formulas to a refined grid, as its authors propose, multiplies the sampling mass of refined areas by up to four per level. We introduce \ours{}, which weights regions by area, propagates energy with contact-weighted adjacency on a non-conforming quadtree, splits and merges cells from the probed energy, and reduces exactly to DREIS on a uniform grid. In 1,005 paired runs with decision rules committed before each experiment, \ours{} started from a $4\times$ coarser grid reduces the error of fixed DREIS on that grid by $1.63\times$ on Burgers (95\% confidence interval 1.53--1.73, 15 seeds) and $1.17\times$ on Schr\"odinger (1.15--1.19, 10 seeds), matching the hand-tuned grid with 55--70\% of its cells; without area weighting it is $1.56\times$ worse than no refinement. On a sharper shock the gain is smaller and uncertain ($1.18\times$, interval 0.80--1.75, ten fresh seeds). Over eight starting grids it is $1.17\times$ more accurate than DREIS but not clearly less sensitive to the grid, so one run replaces a search over about three grids. All rescues are on two-dimensional $(x,t)$ problems: two pre-specified searches found no three-dimensional $(x,y,t)$ problem where a coarse grid clearly limits accuracy. Where resolution does not limit accuracy \ours{} is neutral, and it does not outperform DREIS on its tuned grid.
+\keywords{Physics-informed neural networks \and Adaptive sampling \and Importance sampling \and Quadtree \and Collocation points}
+\subclass{65M50 \and 65C05 \and 68T07 \and 65M99}
+\end{abstract}
+
+\section{Introduction}
+Physics-informed neural networks (PINNs) approximate the solution $u$ of a partial differential equation (PDE) by a network $u_\theta$ that is penalised for violating the PDE, the initial and the boundary conditions~\cite{raissi2019pinn}. The PDE term is a residual averaged over collocation points, so these points decide where the network is taught. For thin features such as the Burgers shock, uniform points waste most of the budget on regions already learned, and residual-driven adaptive sampling can reduce the error several-fold~\cite{lu2021deepxde,wu2023rad,daw2023r3,gao2023fipinn}.
+
+DREIS~\cite{yu_dreis} is a recent regional importance sampler for PINNs. It cuts the space-time domain into a fixed grid of rectangles, keeps a difficulty score (energy) per rectangle from a few probe points propagated to unprobed neighbours, samples rectangles by a tempered, smoothed energy, and corrects the bias with importance weights~\cite{katharopoulos2018,yang2023dmis}. The grid is tuned per equation (e.g.\ $25\times25$ for Burgers), and its authors name a grid that refines high-energy regions as future work.
+
+That extension is not a matter of splitting cells: DREIS gives each region one unit of base probability, which equals area weighting only on a uniform grid. Our contributions are:
+\begin{enumerate}
+\item \textbf{Measure consistency.} We show that per-region base weights amplify the mass of refined areas (Proposition~1), and that area weighting with mass-conserving splits removes the effect while reducing exactly to DREIS on a uniform grid (Proposition~2). Without it, a dynamic grid is $2.5\times$ \emph{worse} than the full method (15 seeds) and worse than no refinement.
+\item \textbf{\ours{}}, a dynamic quadtree inside DREIS: split/merge decisions from the probed energy field, contact-weighted neighbour propagation on a non-conforming tree, and a direction-adaptive variant that chooses the split axis per cell at no extra residual cost.
+\item \textbf{A controlled evaluation} (1,005 runs) on the six benchmarks of~\cite{yu_dreis}, a sharper Burgers shock, a 2-D Poisson peak, $(x,y,t)$ fronts and shocks, eight shifted and stretched starting grids and other samplers, with an ablation, fresh-seed confirmations, an inverse problem and a sensitivity sweep, reporting failed rules and wrong predictions.
+\end{enumerate}
+\textbf{What \ours{} buys.} A DREIS user must search for a good grid. \ours{} replaces this search: one run from a coarse grid is as accurate as a DREIS search over about three grids at equal GPU time (Fig.~\ref{fig:budget}), and on no starting grid was it more than 10\% worse than DREIS on the same grid (lowest 0.94, on the tuned grid). It does not make the error independent of the grid (Section~\ref{sec:family}), and against an already tuned grid it is as accurate (Burgers $0.97$) but not more.
+
+\section{Related Work}
+\textbf{Point-wise samplers.} RAR adds high-residual candidates~\cite{lu2021deepxde}, RAD and RAR-D resample from a residual-proportional density~\cite{wu2023rad}, and R3 retains high-residual points while redrawing the rest~\cite{daw2023r3}. Failure-informed sampling~\cite{gao2023fipinn} and DAS~\cite{tang2023das} fit proposals to an error indicator, and loss reweighting~\cite{mcclenny2023sa,wang2024causality} is complementary. Importance sampling with unbiasing weights was introduced for PINNs in~\cite{nabian2021importance} and tempered in DMIS~\cite{yang2023dmis}. None of these keeps a cell partition.
+
+\textbf{Cell-based samplers.} ASM~\cite{mao2023asm} enriches the worst subdomain of a fixed grid, GRAR-PINN~\cite{gao2025grar} adds points around the hottest nodes of a fixed sensor grid, and R-PINN~\cite{lu2026rpinn} uses a recovery-type estimator on a fixed mesh. DREIS~\cite{yu_dreis} adds probing, neighbour propagation and tempered weights, but its grid is fixed. The closest prior work is the $h$-adaptive collocation of Trynda et al.~\cite{trynda2025hadaptive}, which rebuilds a nested finite-element mesh from a coarse one, refining where the residual is high, and places points in it without probing, propagation or importance weights. Residual-driven refinement is therefore not new; our contribution is a measure-consistent dynamic partition \emph{inside} a regional importance sampler.
+
+\textbf{Measure and geometry.} Adaptive Monte Carlo weights cells by volume: VEGAS~\cite{lepage1978vegas} and Foam~\cite{jadach2003foam} assign cell probability proportional to volume times density, and MISER~\cite{press1990miser} bisects the axis that most reduces variance. Path guiding~\cite{muller2017pathguiding} splits and prunes a mass-conserving quadtree. VW-PINNs~\cite{song2025vwpinn} and ASRR-PINN~\cite{zhou2025asrr} weight PINN residuals by the volume a point represents. Quadtrees and block refinement come from mesh generation~\cite{finkel1974quadtree,berger1984amr,burstedde2011p4est}, anisotropic refinement from finite elements~\cite{formaggia2001anisotropic}. We transfer the volume principle to the region probabilities of a dynamic tree (Table~\ref{tab:related}).
+
+\begin{table}[t]
+\centering
+\caption{Collocation samplers by partition. ``Adapts'': the partition changes during training; ``Merge'': cells can coarsen; ``Prop.'': difficulty propagates to neighbours; ``IS'': unbiasing importance weights.}
+\label{tab:related}
+\small
+\setlength{\tabcolsep}{3pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{llcccc}
+\toprule
+Method & cells & adapts & merge & prop. & IS \\
+\midrule
+RAR / RAD / R3~\cite{lu2021deepxde,wu2023rad,daw2023r3} & none (points) & -- & -- & no & no \\
+Nabian et al.~\cite{nabian2021importance} & Voronoi, fixed & no & no & no & yes \\
+DMIS~\cite{yang2023dmis} & Delaunay (interp.) & yes & -- & no & yes \\
+ASM~\cite{mao2023asm}, GRAR~\cite{gao2025grar} & fixed grid & no & no & no & no \\
+$h$-adaptive~\cite{trynda2025hadaptive} & FEM mesh & refine & rebuild & no & no \\
+DREIS~\cite{yu_dreis} & fixed grid & no & no & yes & yes \\
+\textbf{\ours{}} & quadtree & \textbf{yes} & \textbf{yes} & \textbf{yes} & \textbf{yes} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Background: DREIS}
+A PINN minimises $\mathcal{L}(\theta)=\mathcal{L}_{\mathrm{PDE}}+w_{0}\mathcal{L}_{\mathrm{IC}}+w_{b}\mathcal{L}_{\mathrm{BC}}$ with
+$\mathcal{L}_{\mathrm{PDE}}=\mathbb{E}_{z\sim\mu}[\rho(z;\theta)^2]$, where $\rho=\mathcal{N}[u_\theta]$ is the residual, $z=(x,t)$ and $\mu$ is uniform on $\Omega$. The expectation is estimated on a pool $\mathcal{P}=\{z_j\}_{j=1}^{N}$ drawn once. DREIS~\cite{yu_dreis} partitions $\Omega$ into $R$ rectangles $\{\Omega_r\}$ with $n_r$ pool points each and samples from a regional distribution $p\in\Delta^R$, uniform inside each region:
+\begin{equation}
+q_j = p_{r(j)}/n_{r(j)}. \label{eq:q}
+\end{equation}
+Every $K$ steps, $B_R$ regions are selected with probability $\sigma_r\propto(1-\xi)p_r+\xi/R$, receive $B_P$ probes in proportion to $p_r\sqrt{n_r}$, and are scored by $\hat E_r=|\mathcal{S}_r|^{-1}\sum_{j\in\mathcal{S}_r}\log(1+\rho_j^2)$ (plus an optional curvature term). Energies are smoothed in time,
+\begin{equation}
+E_r \leftarrow \beta_E E_r + (1-\beta_E)\,E_r^{\mathrm{tgt}}, \label{eq:E}
+\end{equation}
+where $E_r^{\mathrm{tgt}}=\hat E_r$ if $r$ was probed and otherwise the mean energy of its neighbours, $E_r^{\mathrm{tgt}}=|\mathcal{N}(r)|^{-1}\sum_{r'\in\mathcal{N}(r)}E_{r'}$ (the neighbour fallback).
+With $\tilde p_r\propto(E_r+\varepsilon)^\alpha$ and a neighbourhood softmax smoothing $\bar p_r$ of $\tilde p$ with temperature $\kappa$, the distribution is
+\begin{equation}
+p_r \leftarrow (1-\eta)\big[\beta_p p_r + (1-\beta_p)\big((1-\gamma)\tilde p_r + \gamma\bar p_r\big)\big] + \eta/R. \label{eq:p}
+\end{equation}
+A batch of $B$ points drawn from $q$ enters the loss with tempered weights normalised to batch mean one:
+\begin{equation}
+\hat{\mathcal{L}}_{\mathrm{PDE}}=\frac1B\sum_{b=1}^{B}\bar w_{j_b}\,\rho(z_{j_b};\theta)^2,\qquad w_j=(Nq_j+\varepsilon)^{-\tau}. \label{eq:w}
+\end{equation}
+With $\tau=1$, \eqref{eq:w} is the self-normalised importance-sampling estimate of $\mathcal{L}_{\mathrm{PDE}}$. The grid size, neighbourhood and smoothing weight $\gamma$ are set per equation in~\cite{yu_dreis}.
+
+\section{Method: \ours{}}
+\ours{} keeps \eqref{eq:q}--\eqref{eq:w} and lets the set of regions (the leaves of a quadtree) change during training. Let $a_r=|\Omega_r|/|\Omega|$, so $\sum_r a_r=1$.
+
+\subsection{Measure-consistent region probabilities}
+In \eqref{eq:p} every region carries the same base weight: the floor $\eta/R$, the exploration term $\xi/R$, and the tempering $\tilde p_r\propto(E_r+\varepsilon)^\alpha$ all count regions, not area.
+
+\begin{proposition}[Mass amplification]
+Consider $L$ leaves with equal energy, one of which, of area $a$, is split into $m$ children with the parent's energy. Under per-leaf base weights, the probability of the split area changes from $1/L$ to $m/(L+m-1)$, a factor $mL/(L+m-1)\to m$ as $L\to\infty$. Under area weights it stays $a$.
+\end{proposition}
+\begin{proof}\sloppy
+With equal energies, per-leaf weights give every leaf probability $1/(\text{number of leaves})$. Before the split the region has $1/L$; after it, its $m$ children hold $m/(L+m-1)$. With area weights each leaf has probability $a_\ell$, and the children's areas sum to $a$. \qed
+\end{proof}
+For a $2\times2$ split on a $2\times2$ grid this is $1/4\to4/7$ (Fig.~\ref{fig:measure}); on a fine grid three levels give up to $\sim\!64\times$ oversampling relative to the area. Importance weights do not undo this: with $\tau=1$ they keep the loss estimate unbiased, but the batch is spent where the weights are small. If a fraction $f$ of the samples falls on a fraction $A$ of the domain, the effective sample size $(\sum w)^2/\sum w^2$ is $B/\big(A^2/f+(1-A)^2/(1-f)\big)$. For $f=0.92$ and $A=0.24$, measured without area weighting (Section~\ref{sec:ablation}), it is only 14\% of the batch. We therefore use area-weighted versions of all terms:
+\begin{align}
+\tilde p_r &\propto a_r (E_r+\varepsilon)^\alpha, \qquad \sigma_r \propto (1-\xi)p_r+\xi a_r, \notag\\
+\bar p_r &\propto a_r\frac{\sum_{r'\in\mathcal{N}^+(r)} c_{rr'}e^{-\kappa E_{r'}}\,\tilde p_{r'}/a_{r'}}{\sum_{r'\in\mathcal{N}^+(r)} c_{rr'}e^{-\kappa E_{r'}}}, \label{eq:ours}
+\end{align}
+with floor $\eta a_r$ in \eqref{eq:p}, where $\mathcal{N}^+(r)=\{r\}\cup\mathcal{N}(r)$. The smoothing acts on the density $\tilde p/a$. The factor $e^{\kappa E_r}$ of the softmax in~\cite{yu_dreis} cancels between numerator and denominator, and $c_{rr'}$ is the contact weight of Section~\ref{sec:contact}. A split assigns each child $c$ the parent's energy and probability $p_c=p_r a_c/a_r$, so mass is conserved. The importance weights \eqref{eq:w} are unchanged. Because the pool is uniform, $n_r\approx Na_r$, so $Nq_j\approx p_r/a_r$, the sampling density relative to $\mu$, which is the quantity the estimator must correct for.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_measure.pdf}
+\caption{Splitting one of four equal cells. With one probability unit per region (the formula of~\cite{yu_dreis} applied to a refined grid) the split area rises from 25\% to 57\% of all samples. With area weights it keeps 25\%.}
+\label{fig:measure}
+\end{figure}
+
+\begin{proposition}[Exact reduction]
+On a uniform grid without splitting, \ours{} coincides with DREIS.
+\end{proposition}
+\begin{proof}\sloppy
+All $a_r=1/R$ and all contact weights are equal, so \eqref{eq:ours} and the area-weighted floor and exploration reduce to the terms of \eqref{eq:p}, and the neighbour mean in \eqref{eq:E} is unchanged. The importance weights do not depend on the grid. \qed
+\end{proof}
+Our implementation reproduces DREIS bit for bit in this setting (an automated test).
+
+\subsection{Contact-weighted neighbours}\label{sec:contact}
+On a non-conforming tree, one edge of a large leaf may touch several small leaves. We weight each neighbour pair by $c_{rr'}$, the length of the shared edge relative to the corresponding face of $r$, in the fallback of \eqref{eq:E} (as a weighted mean) and in \eqref{eq:ours}. Under 8-connectivity, neighbours that share only a corner get $c_{rr'}=1$. On a uniform grid every neighbour therefore has $c_{rr'}=1$, which recovers the plain neighbour mean of DREIS.
+
+\subsection{Split and merge}
+Every $K_G=500$ steps after a warm-up of $5000$ steps, the relative energy $S_r=E_r/\sum_s a_sE_s$ is computed. A leaf is split if $S_r>\theta_{\mathrm{split}}=2$ for $P_{\mathrm{split}}=2$ consecutive decisions, its depth is below $D_{\max}$, each child keeps at least $8$ pool points, and the number of leaves stays within a cap $L_{\max}$. Hot leaves are split hottest first, into $2\times2$ by default. A complete sibling family whose members all have $S<\theta_{\mathrm{merge}}=0.5$ for $P_{\mathrm{merge}}=3$ decisions is merged into its parent, which receives the summed probability. The gap between the two thresholds prevents oscillation.
+
+\subsection{Direction-adaptive splitting}
+Between grid events, each probe score $s_j=\log(1+\rho_j^2)$ in leaf $r$ is accumulated in four strips along $x$ and four along $t$, reusing the probes, so no residuals are added. For axis $d$ let $V_d=\sum_i (n_{d,i}/n)(\bar s_{d,i}-\bar s)^2$ be the between-strip variance. The leaf is halved along every axis with $V_d\ge 0.25\max(V_x,V_t)$, as MISER chooses the bisection axis~\cite{press1990miser}. It falls back to $2\times2$ with fewer than 64 probes, and depth is capped per axis. Algorithm~\ref{alg:ours} summarises one training step.
+
+\begin{algorithm}[t]
+\caption{One training step of \ours{}}
+\label{alg:ours}
+\small
+\begin{algorithmic}[1]
+\Require pool $\mathcal{P}$, leaves with areas $a_r$, energies $E_r$, probabilities $p_r$, step $k$
+\If{$k \bmod K = 0$}
+  \State probe $\le B_R$ leaves ($\sigma_r\propto(1-\xi)p_r+\xi a_r$), $B_P$ points $\propto p_r\sqrt{n_r}$
+  \State update $E$ by \eqref{eq:E} with contact-weighted fallback
+  \State update $p$ by \eqref{eq:p} with the area-weighted terms \eqref{eq:ours}
+\EndIf
+\If{$k\ge k_{\mathrm{warm}}$ \textbf{and} $k \bmod K_G = 0$}
+  \State split persistent hot leaves ($S_r>\theta_{\mathrm{split}}$); $p_c=p_r a_c/a_r$, $E_c=E_r$
+  \State merge persistent cold sibling families; $p_{\mathrm{parent}}=\sum p_c$
+\EndIf
+\State draw $B$ points: leaf $r\sim\mathrm{Cat}(p)$, then a pool point uniformly in $\Omega_r$
+\State take one optimiser step on \eqref{eq:w} plus the IC/BC losses
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Cost and implementation.} Timed on one CPU (Online Resource 1), probing ($B_P$ residuals per refresh, as in DREIS) took 18--19\% of each regional run, and grid events, which re-index the pool (stored by leaf, so drawing a point in a leaf is $O(1)$) and rebuild the adjacency, at most 0.6\,s in total ($\le$0.02\%). Every random stream has its own seed, runs resume from checkpoints bit-identically, and 155 automated tests cover mass conservation, Proposition~2, resumption and the split rules.
+
+\section{Experimental Protocol}\label{sec:protocol}
+\textbf{Benchmarks.} The six problems of~\cite{yu_dreis}, standard PINN test cases~\cite{hao2024pinnacle}: Allen--Cahn, Burgers ($\nu=0.01/\pi$), KdV, nonlinear Schr\"odinger, and two variable-coefficient moving-source problems (VCMS-FL, VCMS-SD), with references from the standard datasets~\cite{raissi2019pinn} or our own solvers (VCMS, Allen--Cahn in the form of~\cite{yu_dreis}). Table~\ref{tab:bench} lists the domains and the sampler settings of~\cite{yu_dreis}. Two problems added later (Section~\ref{sec:sharp}) use the Burgers settings: Burgers with $\nu=0.005/\pi$ (shock half as wide; exact Cole--Hopf reference), and $-\Delta u=f$ on $[-1,1]^2$ with the manufactured peak $u=\exp(-r^2/0.005)$ (20k steps).
+
+\begin{table}[t]
+\centering
+\caption{Benchmarks and per-equation settings (grid, neighbourhood, $\gamma$, $\lambda_c$ from~\cite{yu_dreis}).}
+\label{tab:bench}
+\small
+\setlength{\tabcolsep}{3pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{lccccc}
+\toprule
+PDE & domain $(x,t)$ & grid & nbhd & $\gamma$ / $\lambda_c$ & steps \\
+\midrule
+Burgers & $[-1,1]\times[0,1]$ & $25\times25$ & 4 & 0.30 / 0 & 40k \\
+Schr\"odinger & $[-5,5]\times[0,\pi/2]$ & $25\times20$ & 8 & 0.40 / 0.025 & 60k \\
+KdV & $[-1,1]\times[0,1]$ & $36\times30$ & 4 & 0.15 / 0.025 & 100k \\
+Allen--Cahn & $[-1,1]\times[0,1]$ & $40\times40$ & 4 & 0.10 / 0.23 & 60k \\
+VCMS-FL & $[0,1]\times[0,1]$ & $26\times24$ & 8 & 0.05 / 0 & 60k \\
+VCMS-SD & $[0,1]\times[0,1]$ & $36\times28$ & 4 & 0.12 / 0 & 60k \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Training.} All methods share a $4\times128$ tanh network, Adam~\cite{kingma2015adam} with learning rate $10^{-3}$ decaying exponentially to $10^{-5}$, 40k steps (Burgers), 60k (Allen--Cahn, Schr\"odinger, VCMS) or 100k (KdV), a residual batch of 2048 with 512 initial and 512 boundary points, and a uniform pool of $N=2^{17}$ points. Sampler settings follow~\cite{yu_dreis} ($B_R=200$, $B_P=1500$, $\xi=0.3$, $K=1$, per-equation grids). $\alpha=\tau=1$ were selected once on a held-out seed by the residual on held-out points, never by the reference solution.
+
+\textbf{Metric and statistics.} \Ltwo{} is the relative $L^2$ error against the reference, median over the last 20\% of training. Methods are compared on identical seeds; we report the geometric mean of per-seed error ratios (ratio $>1$: first method better), the winning seeds, and a 95\% $t$-interval on log-ratios.
+
+\textbf{Decision rules and labels.} Each experiment's rules and predictions were committed to version control before it ran (a timestamped but private history, not a public registry); the two latest experiments were also registered publicly before running (Zenodo, DOI 10.5281/zenodo.24948177). A result is \emph{confirmatory} if its rule was evaluated only on seeds never used for that comparison, \emph{exploratory} otherwise, and \emph{post hoc} if no rule preceded the data. Most results are exploratory: of 145 rules run, 13 were confirmatory and 9 of those held. Online Resource 1 lists every rule with its effect, CI, label and outcome. The effect and its 95\% CI are the result; \emph{better} (ratio $>1.10$ with at least $4/5$, $8/10$ or $12/15$ wins) only labels it, and narrow misses stay misses. Pairing matters: the seed alone moves the Burgers error by up to $2.8\times$. Five-seed results shrink on fresh seeds: one early finding ($1.19\times$ over DREIS on its own grid, 4/5) fell to $0.99$ and is not claimed, and the sharper-shock rescue fell from $1.87\times$ to $1.18\times$ (Section~\ref{sec:sharp}). Post hoc, the eight headline comparisons (both rescues, area weighting, two direction-adaptive results, the inverse Adam phase on $u$ and $\nu$, DREIS vs.\ uniform) remain significant after a Holm correction (adjusted $p\le0.009$; paired $t$-test on log-ratios). Seeds 2000--2009 were used for main studies, 2010--2024 for the ablation and confirmations; all 1,005 runs used Tesla T4 GPUs except six CPU runs (Section~\ref{sec:hw}).
+
+\section{Results}
+\subsection{Reproducing DREIS}
+On Burgers, DREIS reduces the error of uniform sampling by $3.11\times$ (5/5 seeds; CI 1.61--6.00), close to the $3.59\times$ reported by Yu et al.~\cite{yu_dreis} (Table~\ref{tab:repro}). Elsewhere absolute errors and ratios differ sharply; on KdV, Allen--Cahn and VCMS-FL DREIS is within seed noise of uniform sampling ($0.95$--$1.14\times$, 2--3/5, every CI includes 1). That preprint gives ranges for the network and optimiser and single values without seed counts, so we compare relative rankings only.
+
+\begin{table}[t]
+\centering
+\caption{Uniform sampling vs.\ DREIS on the paper's grids (\Ltwo{}; gain = uniform/DREIS, with seeds won; exploratory).}
+\label{tab:repro}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+PDE & uniform & DREIS & gain (ours) & gain in~\cite{yu_dreis} \\
+\midrule
+Burgers & $1.13\mathrm{e}{-2}$ & $3.58\mathrm{e}{-3}$ & $3.11\times$ (5/5) & $3.59\times$ \\
+Schr\"odinger & $4.18\mathrm{e}{-2}$ & $2.31\mathrm{e}{-2}$ & $1.81\times$ (5/5) & $4.23\times$ \\
+KdV & $2.54\mathrm{e}{-2}$ & $2.23\mathrm{e}{-2}$ & $1.14\times$ (3/5) & $1.01\times$ \\
+VCMS-FL & $1.77\mathrm{e}{-3}$ & $1.86\mathrm{e}{-3}$ & $0.95\times$ (2/5) & $2.70\times$ \\
+VCMS-SD & $1.39\mathrm{e}{-3}$ & $1.32\mathrm{e}{-3}$ & $1.05\times$ (4/5) & $4.18\times$ \\
+Allen--Cahn & $8.97\mathrm{e}{-3}$ & $8.93\mathrm{e}{-3}$ & $1.00\times$ (2/5) & $2.16\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Other samplers} (seeds 2000--2004). Fixed Hammersley points~\cite{wu2023rad} are 8--11$\times$ less accurate than uniform resampling on both Burgers problems (0/5), as in~\cite{wu2023rad}, but match \ours{} on Schr\"odinger ($1.02\times$, 3/5; our rule failed). RAD~\cite{wu2023rad} and $h$-adaptive collocation~\cite{trynda2025hadaptive} (from our $6\times6$ start) lost to uniform sampling in our protocol, as published (6--9$\times$ worse) and with a fresh batch every step ($1.2$--$6.5\times$; at most 1/15 seeds better), so we claim nothing against either.
+
+\subsection{Robustness to the starting grid}
+Fig.~\ref{fig:gridsens} varies the grid from $4\times$ coarser to $4\times$ finer per axis than the paper's. Fixed DREIS on Burgers is grid-sensitive: its $6\times6$ grid is $1.68\times$ worse than the tuned $25\times25$ (ratio $0.60$, CI 0.50--0.71, 1/15). \ours{} stays close to the tuned grid from every start (ratios 0.91--0.97): it matches but does not beat the hand-tuned grid. Our rule fixed before the run, within 10\% of the best fixed grid from every start, missed narrowly at $12\times12$ (0.905 against 0.909). Overly fine fixed grids hurt only mildly (0.86--0.89). On the ten seeds common to all nine configurations, fixed DREIS is on average 28\% worse than on its best grid (worst $1.71\times$), \ours{} 7\% from any of its four starts (worst $1.105\times$).
+
+\textbf{Cost of the search} (Fig.~\ref{fig:budget}a; post hoc). Training takes the same time on every grid, so GPU time is the number of runs. A DREIS user trains on $k$ of the five fixed grids and keeps the run with the lowest held-out residual; a \ours{} user does the same over its four starts. For one run, \ours{} is $1.18\times$ more accurate on Burgers (CI 1.09--1.28, 9/10), narrowing to $1.04\times$ after five (CI 0.78--1.40); on Schr\"odinger it is $1.05$--$1.07\times$ at every budget (4/5, CIs include 1). One run from the coarse grid matches a DREIS search over about 3.4 grids on Burgers and 3.3 on Schr\"odinger. \ours{} from $6\times6$ follows the error curve of the tuned grid during training (Fig.~\ref{fig:budget}b), so the saving is the search, not faster training.
+
+\textbf{Shifted and stretched grids}\label{sec:family}. We fixed five rules before running the eight starting grids of Table~\ref{tab:family} on Burgers (seeds 2000--2004) and re-ran them, registered, on 2005--2009. Over ten seeds three hold. Fixed DREIS is grid-sensitive (worst/best $1.71\times$). On a random grid \ours{} is $1.17\times$ more accurate (10/10, CI 1.14--1.19; $1.16\times$, 5/5 on the new seeds) and within our margin on every grid (lowest 0.94 on the tuned $25\times25$, CI 0.86--1.03, 4/10), and a DREIS search first matches one run of \ours{} at $k=3$ grids. Two fail: \ours{} is not clearly less grid-sensitive (spread $1.57\times$ vs.\ $1.71\times$; rule: DREIS $\ge1.15\times$ ours; 1.09, although 1.21 on the new seeds alone), and on each seed's worst grid it is only $1.11\times$ better (8/10, CI 0.99--1.25; rule $>1.20$). Shifting the $6\times6$ grid raised the error of \ours{} by 30\% (9/10; we predicted $<10\%$). The family supports a shift of the whole error distribution, not a narrowing of it.
+
+\begin{table}[t]
+\caption{Eight starting grids on Burgers (seeds 2000--2009): geometric-mean $L^2$RE ($\times10^{-3}$), ratio fixed/\ours{} (wins), and mean cells of \ours{}. s: lines shifted by half a cell. Exploratory.}
+\label{tab:family}
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+start & DREIS & \ours{} & ratio (wins) & cells \\
+\midrule
+$6\times6$ & 6.33 & 3.74 & 1.69 (10/10) & 335 \\
+$12\times12$ & 5.23 & 4.09 & 1.28 (10/10) & 454 \\
+$25\times25$ & 3.70 & 3.93 & 0.94 (4/10) & 1561 \\
+$6\times6$ s & 5.58 & 4.87 & 1.15 (10/10) & 438 \\
+$12\times12$ s & 3.94 & 3.59 & 1.10 (10/10) & 488 \\
+$25\times25$ s & 4.60 & 4.01 & 1.15 (10/10) & 1656 \\
+$16\times8$ & 4.95 & 4.48 & 1.10 (6/10) & 620 \\
+$8\times16$ & 5.83 & 5.62 & 1.04 (7/10) & 620 \\
+\midrule
+random grid & 4.95 & 4.25 & 1.17 (10/10) & \\
+spread & 1.71 & 1.57 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_budget.pdf}
+\caption{Cost of finding a grid (post hoc). (a) Error of the run picked by held-out residual after $k$ runs, relative to the best fixed grid (Burgers 10 seeds, Schr\"odinger 5; mean over subsets). Solid: DREIS; dashed: \ours{}. (b) Burgers error during training (15 seeds).}
+\label{fig:budget}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_gridsens.pdf}
+\caption{Error vs.\ grid size (geometric mean, 95\% CI over seeds; Burgers 10--15 seeds, Schr\"odinger 5--10).}
+\label{fig:gridsens}
+\end{figure}
+
+From the $4\times$ coarser start (Table~\ref{tab:coarse}), \ours{} reduces the error of fixed DREIS on the same $6\times6$ Burgers grid by $1.63\times$ on all 15 seeds and matches the tuned 625-cell grid (0.97, CI 0.79--1.19) with 344 cells, refined along the shock (Fig.~\ref{fig:grids}). The rescue holds on Schr\"odinger ($1.17\times$, 10/10; $1.18\times$, 5/5 on the five seeds added to test it), although over ten seeds the coarse grid costs fixed DREIS only $1.07\times$ there (CI 0.93--1.23; post hoc) and \ours{} ends $1.10\times$ more accurate than the tuned grid (CI 0.96--1.26), and on a second machine (Section~\ref{sec:hw}). KdV, Allen--Cahn and VCMS are negative controls: on KdV even a 63-cell fixed grid is within seed noise of the 1,080-cell grid (our prediction that KdV would be grid-sensitive was wrong), and Allen--Cahn and VCMS behave the same from a $2\times$ coarser start (0.94--1.01). Across the six PDEs (post hoc) the gain of \ours{} over the fixed coarse grid tracks what the coarse grid costs fixed DREIS (Fig.~\ref{fig:rescue}; log-scale slope 0.92, $r=0.93$): the method recovers what the grid loses, and nothing where it loses nothing. Of the two problems run after this fit (Section~\ref{sec:sharp}), the 2-D peak lies on it and the sharper shock below it (1.37 vs.\ 1.74 predicted; CI 1.01--1.87).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rescue.pdf}
+\caption{Rescue tracks grid sensitivity. One point per PDE (95\% CIs): $x$, error of fixed DREIS on the coarse start relative to the paper grid; $y$, the same relative to \ours{} from that start. Dotted: full rescue ($y=x$). Start $4\times$ coarser per axis (Burgers, Schr\"odinger, KdV) or $2\times$. Open markers: run after the fit, not used in it.}
+\label{fig:rescue}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Paired results from a $4\times$ coarser start (ratio, 95\% CI, wins). ``Grid matters'': paper grid vs.\ fixed coarse grid. Schr\"odinger on 10 seeds, Burgers and sharp Burgers on 15, others on 5; pooled, so exploratory. Fresh seeds alone (confirmatory): Schr\"odinger 1.18 [1.14, 1.21] 5/5 and vs.\ paper grid 1.18 [0.87, 1.61] 4/5, sharp Burgers 1.18 [0.80, 1.75] 8/10. Below the line: Section~\ref{sec:sharp}.}
+\label{tab:coarse}
+\small
+\setlength{\tabcolsep}{2.6pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{lccc}
+\toprule
+PDE (start) & grid matters & ours vs.\ fixed coarse & ours vs.\ paper grid \\
+\midrule
+Burgers ($6\times6$) & 1.68 [1.40, 2.01] & \textbf{1.63} [1.53, 1.73] 15/15 & 0.97 [0.79, 1.19] \\
+Schr\"odinger ($6\times5$) & 1.07 [0.93, 1.23] & \textbf{1.17} [1.15, 1.19] 10/10 & 1.10 [0.96, 1.26] \\
+KdV ($9\times7$) & 1.09 [0.82, 1.43] & 1.00 [0.98, 1.01] 2/5 & -- \\
+\midrule
+Sharp Burgers ($6\times6$) & 1.83 [1.46, 2.30] & \textbf{1.37} [1.01, 1.87] 12/15 & 0.75 [0.54, 1.03] \\
+2-D Poisson ($6\times6$) & 0.85 [0.62, 1.16] & 1.00 [0.93, 1.09] 3/5 & 1.18 [0.90, 1.55] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_grids.pdf}
+\caption{Final grids from the $6\times6$ start (Burgers, seed 2000; colour: energy). The $2\times2$ quadtree refines a band around the shock; direction-adaptive splitting cuts mostly along $x$ and uses 41\% fewer cells.}
+\label{fig:grids}
+\end{figure}
+
+\subsection{A sharper shock, a 2-D peak and 3-D problems}\label{sec:sharp}
+Two problems were added after the main study, with rules and predictions fixed before the run (seeds 2000--2004; Table~\ref{tab:coarse}, below the line). On Burgers with half the viscosity, \ours{} from $6\times6$ reduced the error of the fixed $6\times6$ grid by $1.87\times$ (4/5; CI 1.03--3.38). We repeated this weakest headline on 10 fresh seeds (2015--2024). The grid matters ($1.86\times$, 9/10) and the rescue rule holds (8/10 wins), but the gain is only $1.18\times$ (CI 0.80--1.75; we predicted a CI above 1): \ours{} is $1.7$--$2.7\times$ worse than the fixed grid on two seeds and does not match the paper grid (0.64, 1/10; rule failed). Over all 15 seeds the rescue is $1.37\times$ (12/15), about half of what the grid loses, with 400 instead of 625 cells. On the 2-D Poisson peak a $6\times6$ grid is at least as good as $25\times25$ (0.85, 2/5), so there is nothing to rescue (against our prediction); \ours{} does no harm (1.00). Regional sampling itself matters there (post hoc): uniform sampling missed the peak on 2 of 5 seeds, every regional variant on none.
+
+\textbf{Three dimensions.} We extended the grid to boxes in $d$ dimensions, split as an octree ($2^d$ children) or direction-adaptively. A pilot (seed 1999) was to select, among 2-D Burgers fronts ($R=400$, $1000$) and a heat peak moving on a circle, a problem where a $12^3$ grid beats a $3^3$ grid by $\ge1.3\times$. None did (0.98--1.00, against our prediction); on Burgers every sampler, uniform included, reaches $5\times10^{-4}$. On $R=1000$ (seeds 2000--2004; $12^3$ vs.\ $3^3$ 1.03, 4/5) both split rules from $3^3$ do no harm (0.97 octree, 0.99 direction-adaptive) and stay within our margin of the $12^3$ grid (0.95, 0/5; 0.97, 1/5). Direction-adaptive splits use 53\% of the octree's cells (639 vs.\ 1,207), at the run time of fixed DREIS. A second pilot, registered on Zenodo (seeds 1998--1999), with Burgers shocks forming inside the domain (axis-aligned or oblique, two viscosities) and a $4\times$ larger pool also failed: $16^3$ beat $4^3$ by 1.25, 0.90 and 1.24, never $1.3\times$ on both seeds, so no rescue test was run. Whether \ours{} rescues a coarse grid in 3-D remains untested.
+
+\subsection{Ablation}\label{sec:ablation}
+Fig.~\ref{fig:ablation} changes one component at a time on 5 fresh seeds. With the paper's formulas transplanted to the tree (per-leaf base weights, plain neighbour means) the error rises $2.1\times$ (ratio 0.47, CI 0.37--0.59), worse than not refining; a registered repeat on ten other seeds confirmed both ($2.8\times$ and $1.64\times$, 10/10). Plain neighbour means alone have no effect (0.97), so the failure comes from the weighting: 92\% of samples fall on 24\% of the domain. Splitting only along $t$ loses the whole benefit (0.65), while splitting only along $x$ matches the quadtree with $4.7\times$ fewer cells: the split \emph{direction}, not the number of children, matters. Less or later refinement keeps about 80\% of the benefit; eight other choices (e.g.\ contact weights, a $3\times3$ split) have no measurable effect. All four predictions fixed in advance held.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_ablation.pdf}
+\caption{Ablation on Burgers from $6\times6$ (seeds 2010--2014): paired error ratio of each variant to the full method. Shaded: $\pm10\%$.}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{Direction-adaptive splitting and merging}
+From the paper grid both split rules fill the same cell cap, so there the direction-adaptive variant is compared at equal cell count (Table~\ref{tab:dir}): it is $9.5\%$ more accurate on all 15 seeds (CI 1.075--1.116). On the first ten seeds this narrowly missed our $1.10$ threshold (1.094, 10/10), so we fixed a confirmation rule ($>1.05$, 4/5 wins; chosen after seeing that result) and ran five fresh seeds; it passed (1.098, 5/5). From $6\times6$ it adds half as many cells (177 vs.\ 344) and is $7.9\%$ more accurate over 15 seeds, but on the fresh seeds alone (1.045) it missed the same rule. It is neutral on Schr\"odinger and, against our prediction, on the sharper shock (1.03, 3/5), with 44\% fewer cells. Merging from a $2\times$ finer start removes 42\% (Burgers) and 29\% (Schr\"odinger) of the cells at equal error; from a coarse start it never fires, because refined cells stay hard. Its adoption rule failed (from the paper grid it could not save cells), so $2\times2$ stays the default.
+
+\begin{table}[t]
+\centering
+\caption{Direction-adaptive splitting (D) and merging (Burgers unless stated; ratio, 95\% CI, wins). $^\dagger$Confirmatory; other rows exploratory.}
+\label{tab:dir}
+\small
+\setlength{\tabcolsep}{3pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{lccc}
+\toprule
+comparison & ratio [95\% CI] & wins & cells \\
+\midrule
+D vs.\ $2\times2$, paper grid & \textbf{1.095} [1.08, 1.12] & 15/15 & 1543 / 1561 \\
+\quad fresh seeds only$^\dagger$ & 1.098 [1.06, 1.14] & 5/5 & \\
+D vs.\ $2\times2$, $6\times6$ start & 1.079 [1.04, 1.11] & 15/15 & 177 / 344 \\
+D vs.\ $2\times2$, Schr\"odinger & 1.01 [0.99, 1.03] & 4/5 & 209 / 352 \\
+merging vs.\ none (fine start) & 1.00 [0.98, 1.03] & 5/10 & 1958 / 3380 \\
+D + merging vs.\ merging & 1.095 [1.05, 1.14] & 5/5 & 1786 / 1975 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Refining the split rule and the sampling signal}\label{sec:refine}
+Four refinements were tested after the main study, with rules fixed in advance (Table~\ref{tab:refine} for the first two). \emph{Heterogeneity gate.} On KdV, 99\% of splits give children of nearly equal energy, diluting the probe budget. We split a leaf only if its strip means along some axis differ by at least $1.2\times$ and three standard errors, and merge back families whose energies stay within 10\%. On KdV this keeps the accuracy on fresh seeds (1.003, CI 0.998--1.008) with $0.35\times$ the cells; on Burgers and Schr\"odinger the rules almost never act and the error is unchanged. The cooldown halved split/merge cycling (98 to 43 merges per run) but missed our target of $0.25\times$.
+
+\emph{Other energies.} A learning-progress energy (level mixed with its recent decrease) and the loss-gradient norm at the probes, the variance-optimal signal for SGD~\cite{katharopoulos2018}, were both worse on Burgers (0.79 and 0.76, 1/5, CIs include 1), against our predictions of no harm: both moved samples off the shock. For the gradient norm the cause (post hoc) was our normalisation, $\log(1+G/\bar G)$, which compressed its $108\times$ contrast at the shock to $13\times$.
+
+\emph{Which cell to split.} Hottest-first is a proxy for the split that most reduces the variance of the loss estimate, $B_c=A_c\sqrt{\overline{f^2}_c}-\sum_{c'} A_{c'}\sqrt{\overline{f^2}_{c'}}$ over the children $c'$, with $f=\rho^2$~\cite{press1990miser}. On frozen Burgers networks (post hoc) the hottest 10\% of cells capture 62--79\% of the best benefit by step 10k, when most splits happen, but 16\% at the end (random 14\%). In training, at equal cell count, splitting by estimated benefit changed the error by $0.98$--$1.06\times$ (rule $>1.10$ held on no PDE). \emph{Unprobed cells.} Probing cells unprobed for 10 steps first changed the error by only $0.96$--$1.03\times$ on five fine-grid pairs (no rule met, no harm).
+
+\begin{table}[t]
+\centering
+\caption{Heterogeneity gate with similarity merge and cooldown (G), learning-progress energy (LP) and gradient-norm energy (GN), each vs.\ \ours{} from the coarse start (ratio, 95\% CI, wins, cells). G on KdV and Burgers: fresh seeds 2005--2009 (confirmatory, $^\dagger$); other rows exploratory.}
+\label{tab:refine}
+\small
+\setlength{\tabcolsep}{3pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{llccc}
+\toprule
+variant & PDE & ratio [95\% CI] & wins & cells \\
+\midrule
+G$^\dagger$ & KdV & 1.003 [1.00, 1.01] & 4/5 & \textbf{108} / 305 \\
+G$^\dagger$ & Burgers & 1.00 [0.97, 1.03] & 2/5 & 343 / 341 \\
+G (no cooldown) & Schr\"odinger & 1.004 [1.00, 1.01] & 4/5 & 349 / 352 \\
+LP & Burgers & 0.79 [0.50, 1.26] & 1/5 & 349 / 329 \\
+LP & Schr\"odinger & 0.88 [0.75, 1.05] & 1/5 & 356 / 352 \\
+GN & Burgers & 0.76 [0.49, 1.19] & 1/5 & 334 / 329 \\
+GN & Schr\"odinger & 1.00 [0.88, 1.14] & 3/5 & 369 / 352 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Inverse problem}
+We learn the Burgers viscosity ($\log\nu$, initialised $16\times$ too large) together with $u$ from 2,000 observations with 1\% noise; the samplers choose only the residual points. After 40k Adam steps the forward ordering holds: DREIS beats uniform sampling ($1.65\times$ on $u$, CI 1.44--1.89; $1.80\times$ on $\nu$), and \ours{} rescues the $6\times6$ grid ($1.37\times$ and $1.44\times$, 5/5), matching the paper grid (1.02), although no method has yet identified $\nu$ (errors 42--79\%). After the standard L-BFGS finish~\cite{liu1989lbfgs} on 10,000 points from each run's final distribution, every sampler recovers $\nu$ to 0.35--0.63\% and the sampler no longer matters (DREIS vs.\ uniform 0.89, CI 0.74--1.06; prior work reports benefits of adaptive collocation for inverse problems~\cite{liu2024fipinn3,lau2024pinnacle}). We claim an Adam-phase benefit only.
+
+\subsection{Sensitivity and reproducibility}\label{sec:hw}
+We moved each untuned setting to a lower and a higher value (Burgers, $6\times6$ start, seeds 2010--2014). For the sampler's own settings ($\kappa\in\{0.5,2\}$, $\eta\in\{0.02,0.1\}$, $\beta_E,\beta_p\in\{0.8,0.95\}$) the error ratios to the default are 0.88--1.22 and all 95\% CIs include 1; three variants passed our ``better'' rule and need fresh seeds before any default changes.
+Two settings shared by all methods matter: a batch of 4096 instead of 2048 reduces the error $1.52\times$ (CI 1.26--1.84), and initial/boundary weights of 0.3 instead of 1 double it. Our comparisons use identical values for all methods, but absolute errors could be lower. Repeated runs on the same GPU type were bit-identical; on a laptop CPU they drifted (median 6.4\%), but the paired rescue held ($1.71\times$, 3/3; $1.77\times$ on the GPU for the same seeds).
+
+\section{Discussion and Limitations}
+A regional importance sampler with a dynamic grid must be measure-consistent. Once it is, where resolution limits accuracy (in our $(x,t)$ problems), one run is as good as about three DREIS runs on different grids, and elsewhere the method is harmless. Thin, localised features (the Burgers shocks, the Schr\"odinger peak) benefit, while difficulty spread over the domain (KdV, Allen--Cahn, VCMS) does not; this cannot always be read from the problem, since a $6\times6$ grid already resolves the localised 2-D Poisson peak and a $3^3$ or $4^3$ grid the $(x,y,t)$ fronts and shocks. We suggest a coarse start, direction-adaptive splits for axis-aligned features, merging for over-fine starts and the gate for spread-out difficulty.
+
+\textbf{Limitations.} \ours{} does not outperform DREIS on its tuned grid (0.97) and does not reduce the spread of the error over starting grids. The rescue is shown only on 2-D $(x,t)$ problems: on the sharper shock it is partial and unstable across seeds, and the 2-D Poisson and 3-D problems show harmlessness, not rescue. The reproduction, 2-D, 3-D, baseline and inverse results rest on five seeds. The direction-adaptive gain is confirmed on one equation and did not carry over to the sharper shock. The inverse experiment covers one equation, noise level and data size. No comparison with RAD or $h$-adaptive collocation is claimed; comparisons under their own protocols (exact constraints, L-BFGS, a stopping tolerance) remain open. In higher dimensions octree splits create $2^d$ children, which direction-adaptive splits avoid only for axis-aligned features (22\%, 3.4\%, 0.5\% of the octree's cells for $d=2,3,4$ on a front; equal if oblique), and the fixed pool must fill the smallest cells: 64 points per cell after two levels from $6^d$ need 37k points for $d=2$, 0.9M for $d=3$ and 21M for $d=4$, so beyond three dimensions points must be drawn per cell. The neighbour search is no longer a limit (lattice lookup: 0.07\,s for 7,500 4-D cells, 13\,s all-pairs). Failed ideas include feeding the highest-residual probe points into the batch ($0.15$--$0.33\times$) and a global increase of $\alpha$ instead of refinement ($0.59\times$).
+
+\section{Conclusion}
+Applying DREIS's per-region formulas to a refined grid inflates the sampling mass of refined areas; area weighting with mass-conserving splits fixes this and keeps DREIS as an exact special case. On 2-D $(x,t)$ problems, \ours{} recovers the accuracy lost to a $4\times$ coarser start on Burgers, improves on it by $1.17\times$ on Schr\"odinger and recovers part of it on a sharper shock, so one run replaces a search over about three grids. It does not make the error independent of the starting grid, does not beat a tuned grid, and is neutral where the grid does not limit accuracy. Most results are exploratory; the confirmatory tests and every failed rule are listed in Online Resource 1. Whether it carries over to three or more dimensions is untested: in six 3-D candidates, three in a publicly registered pilot, a fine grid never clearly beat a $4\times$ coarser one (at most $1.25\times$). Finding a grid-limited 3-D problem, and moving features, where merging should matter, are next.
+
+\begin{acknowledgements}
+\textcolor{red}{[Optional: thank people or institutions here; funding goes under Declarations.]}
+\end{acknowledgements}
+
+\section*{Declarations}
+
+\textbf{Funding.} \textcolor{red}{[To be confirmed by the authors, e.g.\ ``No funding was received for conducting this study.'' or the funder's full name and grant number.]}
+
+\textbf{Competing interests.} The authors have no competing interests to declare that are relevant to the content of this article.
+
+\textbf{Ethics approval and consent.} Not applicable: the study involves no human participants, animals or personal data.
+
+\textbf{Data availability.} Reference solutions are taken from the standard datasets~\cite{raissi2019pinn} or computed by our own solvers, as described in Sect.~\ref{sec:protocol}. Per-run logs and results are available from the corresponding author on reasonable request.
+
+\textbf{Code availability.} Code (155 automated tests), notebooks, per-run logs, the decision rules with their commit history, the rule ledger (Online Resource 1), and scripts that regenerate every figure and table are available from the authors.
+
+\textbf{Author contributions.} \textcolor{red}{[To be completed by the authors, e.g.\ in the CRediT format: Conceptualization; Methodology; Software; Investigation; Writing -- original draft; Writing -- review and editing; Supervision.]}
+
+\textbf{Supplementary information.} Online Resource 1 (ESM\_1.pdf) gives the decision rules and their labels, the full rule ledger, the scaling with dimension, the cost of each component and the two publicly registered experiments.
+
+\bibliographystyle{spmpsci}
+\bibliography{references}
+
+\end{document}

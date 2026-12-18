@@ -1,0 +1,248 @@
+\documentclass[10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{pdflscape}
+\usepackage{url}
+\input{supplement_counts}
+
+\newcommand{\ours}{DG-DREIS}
+\usepackage{xcolor}
+\title{Online Resource 1 for\\ ``DG-DREIS: Measure-Consistent Dynamic Grids for Regional Importance Sampling in Physics-Informed Neural Networks''\\[4pt]
+\normalsize Journal of Scientific Computing}
+\author{Abhinav Joshi, Sunil Jaat, Kavya Bhatiya, Ojas Srivastava, Tanmoy Hazra, Anupam Shukla\\[2pt]
+\small Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
+\small Corresponding author: \textcolor{red}{[name and e-mail to be confirmed]}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Decision rules, registration and labels}\label{sec:rules}
+
+\textbf{What ``rules fixed in advance'' means.} Before each notebook ran, its hypotheses, comparisons, seeds, thresholds,
+win counts and predictions were written into the notebook's report code and committed to the project's git repository.
+The commit history is timestamped but private and editable in principle; it is \emph{not} a public registry.
+Notebooks 02--27 followed this protocol only (notebooks 26 and 27, for example, in commit \texttt{e4b91bc}).
+Notebooks 28 and 29 were in addition registered publicly before any run: the rule texts were deposited on Zenodo
+(DOI \texttt{10.5281/zenodo.24948177}) and are byte-identical to \texttt{docs/osf/nb28\_registration.md} and
+\texttt{nb29\_registration.md} in the repository. Notebook 18 was registered but never run.
+
+\textbf{Labels.} Every row of the ledger (Section~\ref{sec:ledger}) carries one label:
+\begin{description}
+\item[C, confirmatory:] the rule was committed before the run \emph{and} was evaluated only on seeds never used before
+for this comparison, testing an effect seen in earlier data (a replication).
+\item[E, exploratory:] the rule was committed before the run, but it was the first test of the idea, or it was evaluated
+on seeds that had already been seen for this comparison (pooled results).
+\item[P, post hoc:] no rule was committed before the data were seen (reanalyses, descriptive numbers, comparisons that no
+rule named).
+\end{description}
+Under this definition most of the study is exploratory: of the \ledgerRows{} rules that were run, \ledgerConf{} are
+confirmatory and \ledgerExpl{} exploratory, and \ledgerPost{} further numbers quoted in the paper are post hoc.
+
+\textbf{Statistics.} All comparisons are paired by seed (shared pool, initialisation, batches and probes). The effect is
+the geometric mean over seeds of the error ratio, oriented so that a value above 1 means the first-named method is more
+accurate; the 95\% interval is a $t$-interval on the per-seed log-ratios; wins counts the seeds on which the first-named
+method is better. The error is the relative $L^2$ error, median over the last 20\% of training. Thresholds such as
+``$>1.10$ with $\ge 4/5$ wins'' only label results; the effect and interval are the primary report, and a narrow miss is
+recorded as a miss. Intervals from five seeds are wide; several rules met their threshold with an interval that
+includes 1, and the ledger says so.
+
+\section{Summary of the confirmatory tests}\label{sec:conf}
+Thirteen confirmatory tests have been run; nine met their bar.
+\begin{itemize}
+\item \textbf{Met.} Direction-adaptive splitting at equal cell count, fresh seeds 2010--2014 (1.098, CI 1.06--1.14, 5/5;
+the 9.5\% of the paper). Schr\"odinger rescue on fresh seeds 2005--2009 (1.176, CI 1.14--1.21, 5/5). Heterogeneity gate on
+KdV and Burgers, fresh seeds 2005--2009 (1.003 with $0.35\times$ the cells; 1.001). Sharp Burgers on ten fresh seeds
+2015--2024: resolution matters (1.857, CI 1.52--2.26, 9/10) and the rescue rule (1.180, 8/10) -- but its interval
+(0.80--1.75) includes 1. Notebook 29 (registered on Zenodo): area weighting on ten new seeds, \ours{} vs.\ the
+same method with per-leaf weights (2.773, CI 2.30--3.35, 10/10) and the fixed coarse grid vs.\ per-leaf weights (1.636, CI
+1.41--1.90, 10/10); \ours{} from $6\times5$ vs.\ the tuned grid on Schr\"odinger, five new seeds (1.181, CI 0.87--1.61,
+4/5; non-inferiority holds on the point estimate, but the interval is wide).
+\item \textbf{Not met.} \ours{} from $6\times6$ beating DREIS on its own grid, seen on seeds 2000--2004 (1.19), fell to 0.82
+on fresh seeds (claim retracted). Full probe coverage (0.86). Direction-adaptive splitting from $6\times6$ on fresh seeds
+(1.045 against $>1.05$; a narrow miss that stays a miss). \ours{} matching the paper grid on the sharp shock (0.635, 1/10).
+\end{itemize}
+The two headline rescues are exploratory by this definition. On Burgers the 15-seed result (1.63, CI 1.53--1.73, 15/15)
+pools the first five seeds, on which the rule was set, with two later blocks of five fresh seeds that no rule named
+(1.61 and 1.50, each 5/5; label P). On Schr\"odinger the ten-seed result pools five seen and five fresh seeds; the fresh
+block alone is confirmatory (above). Notebook 29's random-grid test is exploratory: three of the eight grids already had
+the new seeds before the rule was written (disclosed in the registration).
+
+\section{Rule ledger}\label{sec:ledger}
+Every decision rule fixed before a run, in notebook order, followed by the post hoc analyses quoted in the paper. The
+table is generated from the per-run results by \texttt{paper\_final/scripts/rule\_ledger.py}; where the notebook report
+printed a ratio, the script checks the recomputed value against it. The outcome column is the report's verdict, never
+re-evaluated. Notation: E0 uniform sampling; E1 DREIS on the paper grid; C1/C1q DREIS on a $2\times$/$4\times$ coarser
+fixed grid per axis; E4, F1 $2\times$, $4\times$ finer fixed grids; C3/C3q \ours{} from those coarse starts; E3 \ours{}
+from the paper grid; F3 from a $2\times$ finer grid; suffix m with merging; D, D3, D3q direction-adaptive splitting;
+A\_* ablation variants; H\_* sensitivity variants; I* inverse problem (L: after L-BFGS); G3q/G4q heterogeneity gate
+(G4q with cooldown); L3q/N3q learning-progress and gradient-norm energies; C3b benefit-ranked splits; suffix s
+probe-staleness bonus; BQ Hammersley points, BR/BRs RAD, BH/BHs $h$-adaptive collocation; T* the $(x,y,t)$ problem
+(T1 $12^3$, T1c $3^3$ fixed, T3o octree, T3k direction-adaptive from $3^3$).
+
+\begin{landscape}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}p{0.5cm}p{0.9cm}p{0.3cm}p{8.6cm}p{2.5cm}p{0.8cm}p{3.4cm}p{4.2cm}@{}}
+\toprule
+nb & rule & lab. & what (comparison; setting, seeds) & effect [95\% CI] & wins & bar & outcome (report verdict) \\
+\midrule
+\endfirsthead
+\toprule
+nb & rule & lab. & what (comparison; setting, seeds) & effect [95\% CI] & wins & bar & outcome (report verdict) \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\input{supplement_ledger}
+\end{longtable}
+\end{landscape}
+
+\section{Scaling with dimension}\label{sec:dim}
+
+\textbf{Neighbour search.} The $d$-dimensional grid code (used for the $(x,y,t)$ problems; the 2-D runs use the
+quadtree code) stores leaves as half-open boxes. The adjacency used for the
+neighbour fallback and the smoothing was first built by testing all pairs of leaves, $O(L^2)$. It is now built by
+writing every corner as an integer on the finest lattice and, for each axis and each size class of neighbour, looking the
+candidate corners up in a sorted table of packed keys, $O(L\log L)$ per size class. The result is identical to the
+all-pairs build (an automated test after random octree and $k$-d splits and merges in 2--4 dimensions). Measured on a laptop CPU:
+
+\begin{center}
+\small
+\begin{tabular}{ccrrr}
+\toprule
+$d$ & levels & cells & lattice lookup (s) & all pairs (s) \\
+\midrule
+3 & 3 & 617 & 0.005 & 0.043 \\
+3 & 4 & 2{,}535 & 0.013 & 0.88 \\
+3 & 5 & 10{,}480 & 0.056 & 16.2 \\
+4 & 3 & 7{,}471 & 0.064 & 13.0 \\
+4 & 4 & 52{,}786 & 0.67 & out of memory \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Cells.} Refining a front without training, direction-adaptive splits need 22\%, 3.4\% and 0.5\% of the octree's
+cells for $d=2,3,4$ when the front is aligned with an axis, and the same number when it is oblique. An octree split
+creates $2^d$ children, so without direction-adaptive splits the cell count, and the probe budget per cell, degrade
+geometrically with $d$.
+
+\textbf{Pool size and points per cell.} A cell is sampled by drawing pool points inside it, so its smallest leaves need
+enough pool points to represent them. Starting from $s^d$ cells and refining $D$ levels by octree splits gives up to
+$(s\,2^D)^d$ cells of the smallest size, so the pool needed for a fixed number of points per smallest cell grows the same
+way. For 64 points per smallest cell:
+
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+start, depth & $d=2$ & $d=3$ & $d=4$ & $d=5$ \\
+\midrule
+$6^d$, 2 levels & 36{,}864 & 884{,}736 & 21.2\,M & 510\,M \\
+$4^d$, 2 levels & 16{,}384 & 262{,}144 & 4.2\,M & 67\,M \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In the $(x,y,t)$ experiment (notebook 27; pool $2^{18}$, $3^3$ start, depth 3) the smallest leaves held a median of 19
+pool points (both split rules, all seeds) and never fewer than 8, the floor that blocks a split. Notebook 28 used a pool of
+$2^{20}$ with a $4^3$ start and depth 2, i.e.\ 256 points per smallest cell (only its fixed-grid pilot ran). In four or more dimensions a fixed pool is no longer practical: it would have to be redrawn, or points generated inside
+each leaf on demand, which changes the estimator. In two dimensions the bound does not bind: from $6\times6$ with three
+levels (at most $48^2=2{,}304$ smallest cells) the pool of $2^{17}$ used in the paper gives about 57 points per smallest
+cell, above the floor of 8.
+
+\section{Cost of each component (post hoc)}\label{sec:cost}
+
+No rule was fixed before these measurements. To separate the cost of the grid from the variation between GPU sessions,
+one full Burgers run (seed 2000, 40{,}000 steps) of each method was timed on one machine (CPU, 4 threads), one after
+another, with the unmodified trainer and timers around probing, grid events (re-indexing, rebuild, adjacency), drawing
+the batch and the held-out residual; the training step is the rest of the training clock
+(\texttt{paper\_final/scripts/profile\_costs.py}). The load of the machine varied between runs: the training step does
+the same work in every method yet took 55--85\,ms per step, so the totals below do not rank the methods; the shares
+within each run do.
+
+\begin{center}
+\small
+\input{supplement_costs}
+\end{center}
+
+\noindent Top: one CPU run each (clock in seconds; step, probing and batch draw as percentages of that run's clock;
+grid events and adjacency in seconds over the whole run). Bottom: all Burgers runs on Kaggle Tesla T4 GPUs (training
+clock, mean [min, max] over runs in different sessions, and residual evaluations per run).
+
+Probing is the only real overhead of a regional sampler: 18--19\% of the clock for DREIS on either grid, \ours{} and the
+direction-adaptive variant alike, as it should be since all evaluate $B_P=1500$ probe residuals per step (60M per run,
+against 81.9M training residuals). All grid events of a run (up to 49 rebuilds) took at most 0.6\,s, of which the
+adjacency at most 0.08\,s; drawing the batch from the leaves took about 1\%. Peak memory was 467--483\,MB for every
+method, the pool of 131{,}072 points included. The grid work runs in NumPy on the CPU also on Kaggle, so its absolute
+times carry over; the network costs will differ on a GPU, so the 18--19\% is a CPU figure. On the T4s the spread
+within one method (e.g.\ 680--1250\,s for DREIS $25\times25$) is larger than any difference between methods.
+
+Selecting a run costs no extra residuals: the held-out residual (4{,}096 points every 500 steps, 0.33M per run, 0.2\%
+of the clock) is computed by every method during training. What a grid search costs is the number of runs: one run of
+\ours{} from the coarse grid matches a DREIS search over about 3.4 grids on Burgers (main article, Sect.~6.2, cost of the search),
+that is about 3.4 times the training time at equal cost per run, which the table supports.
+
+\section{Notebooks 28 and 29 (registered on Zenodo)}\label{sec:nb2829}
+\textbf{Notebook 28: a 3-D problem where the grid limits accuracy.} Burgers shocks in $(x,y,t)$ that form inside the
+domain from a smooth initial condition ($u_t+u\,u_x=\nu\Delta u$ with $u_0=-\sin\pi x$, and the diagonal version
+$u_t+u(u_x+u_y)=2\nu\Delta u$), exact Cole--Hopf reference. A pilot on seeds 1998--1999 selects the candidate on which a
+fixed $16^3$ grid beats a fixed $4^3$ grid by at least $1.3\times$ on both seeds; only then are the comparisons run on
+ten seeds 2000--2009 (rescue from $4^3$ with octree and direction-adaptive splits, and the match with $16^3$).
+
+\emph{Result: no candidate passed, so the comparisons on seeds 2000--2009 were not run} (12 runs, all on Tesla T4).
+The fine grid reached $L^2$RE $<0.1$ everywhere, but beat the coarse grid by $1.3\times$ on both seeds for no candidate:
+
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+candidate & seed & $16^3$ (fine) & $4^3$ (coarse) & coarse/fine \\
+\midrule
+axis-aligned shock, $\nu=0.01/\pi$ & 1998 & $4.52\times10^{-3}$ & $5.05\times10^{-3}$ & 1.117 \\
+ & 1999 & $4.39\times10^{-3}$ & $6.10\times10^{-3}$ & 1.390 \\
+oblique shock, $\nu=0.01/\pi$ & 1998 & $4.76\times10^{-3}$ & $4.80\times10^{-3}$ & 1.009 \\
+ & 1999 & $5.15\times10^{-3}$ & $4.11\times10^{-3}$ & 0.798 \\
+oblique shock, $\nu=0.005/\pi$ & 1998 & $1.38\times10^{-2}$ & $1.78\times10^{-2}$ & 1.294 \\
+ & 1999 & $1.30\times10^{-2}$ & $1.55\times10^{-2}$ & 1.193 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Geometric means 1.246, 0.897 and 1.242. We predicted that at least one candidate would pass (the 2-D Burgers
+analogue, $25\times25$ vs.\ $6\times6$, gives $1.68\times$); the prediction was wrong. The two closest candidates missed on
+one seed each (1.117 and 1.193), and two seeds cannot show whether their $\approx1.25\times$ is real. Under the registered
+rule they are misses and are not followed up as if they had passed. Together with notebook 27 (three candidates, $12^3$ vs.\
+$3^3$, 0.98--1.00), six 3-D candidates have been tried and none was clearly grid-limited, so whether \ours{} rescues a
+coarse grid in three dimensions remains untested. A new problem would need its own rules, fixed and registered before it runs.
+
+\textbf{Notebook 29: abstract claims to ten or more seeds.} Area weighting (\ours{} vs.\ the paper formulas on the tree)
+on ten seeds 2000--2009; \ours{} from $6\times6$ against DREIS on its tuned grid and the coarse fixed grid on Schr\"odinger
+seeds 2005--2009; the eight starting grids of notebook 21 on seeds 2005--2009. The values already seen for three of those
+grids are disclosed in the registration.
+
+\emph{Result} (65 runs, all on Tesla T4; recomputed from the raw runs, identical to the notebook's report). All five rules
+held. Q1a and Q1b (confirmatory): see Section~\ref{sec:conf}; pooled with the ablation seeds (15 seeds) the dynamic grid
+without area weighting is $2.54\times$ worse than \ours{} (CI 2.19--2.95) and $1.56\times$ worse than the fixed coarse grid
+(CI 1.39--1.76), 15/15 each. Q2 (confirmatory) holds; over ten seeds \ours{} vs.\ the tuned Schr\"odinger grid is 1.097
+(CI 0.96--1.26, 7/10). Q3a (exploratory): random grid 1.164 (CI 1.10--1.23, 5/5) on the new seeds, 1.165 (CI 1.14--1.19,
+10/10) over ten. Q3b (exploratory): lowest ratio over the eight grids 0.942 on the tuned $25\times25$ grid (CI 0.86--1.03,
+4/10), inside the margin; \ours{} is not better there, so ``never worse'' is replaced in the paper by ``never more than
+10\% worse''. Predictions: Q1a, Q1b, Q2, Q3a and Q3b right; the Q3a ratio did shrink, only slightly (1.164 vs.\ 1.17);
+``GF2 fails again'' was \emph{wrong on the new seeds} (spread ratio 1.209 $\ge$ 1.15) but right over ten seeds (1.093).
+
+Notebook 21's other rules, recomputed as the registration said (reported, not new rules; new seeds / ten seeds): GF1
+fixed spread 1.96 / 1.71 (holds); GF2 1.209 / 1.093 (holds on the new seeds only); GF4 worst grid 1.136 (4/5) / 1.113
+(8/10, CI 0.99--1.25), not met; GF5 a DREIS search first matches one run of \ours{} at $k=2$ / $k=3$ (holds). Shifting
+the $6\times6$ grid by half a cell raised the error of \ours{} by 30\% over ten seeds (shifted vs.\ unshifted 0.768, 1/10).
+
+\emph{Post hoc} (no rule): with E1 now on seeds 2005--2009, the coarse $6\times5$ Schr\"odinger grid costs fixed DREIS only
+$1.00\times$ on those seeds ($1.14\times$ on 2000--2004; $1.07\times$, CI 0.93--1.23, over ten). The rescue
+($1.17\times$, 10/10) is therefore larger than the loss it was meant to recover, and the six-PDE fit in the paper's rescue figure
+changes from slope 0.94, $r=0.95$ to slope 0.92, $r=0.93$.
+
+\end{document}

@@ -1,0 +1,206 @@
+\begin{thebibliography}{10}
+\providecommand{\url}[1]{{#1}}
+\providecommand{\urlprefix}{URL }
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{DOI~\discretionary{}{}{}#1}\else
+  \providecommand{\doi}{DOI~\discretionary{}{}{}\begingroup
+  \urlstyle{rm}\Url}\fi
+
+\bibitem{berger1984amr}
+Berger, M.J., Oliger, J.: Adaptive mesh refinement for hyperbolic partial
+  differential equations.
+\newblock Journal of Computational Physics \textbf{53}(3), 484--512 (1984).
+\newblock \doi{10.1016/0021-9991(84)90073-1}
+
+\bibitem{burstedde2011p4est}
+Burstedde, C., Wilcox, L.C., Ghattas, O.: p4est: Scalable algorithms for
+  parallel adaptive mesh refinement on forests of octrees.
+\newblock SIAM Journal on Scientific Computing \textbf{33}(3), 1103--1133
+  (2011).
+\newblock \doi{10.1137/100791634}
+
+\bibitem{daw2023r3}
+Daw, A., Bu, J., Wang, S., Perdikaris, P., Karpatne, A.: Mitigating propagation
+  failures in physics-informed neural networks using retain-resample-release
+  ({R3}) sampling.
+\newblock In: Proc. 40th Int. Conf. Machine Learning (ICML), \emph{PMLR}, vol.
+  202, pp. 7264--7302 (2023)
+
+\bibitem{finkel1974quadtree}
+Finkel, R.A., Bentley, J.L.: Quad trees: A data structure for retrieval on
+  composite keys.
+\newblock Acta Informatica \textbf{4}(1), 1--9 (1974).
+\newblock \doi{10.1007/BF00288933}
+
+\bibitem{formaggia2001anisotropic}
+Formaggia, L., Perotto, S.: New anisotropic a priori error estimates.
+\newblock Numerische Mathematik \textbf{89}(4), 641--667 (2001).
+\newblock \doi{10.1007/s002110100273}
+
+\bibitem{gao2025grar}
+Gao, L., Zhang, D., Chen, Y., Tu, Y., Zhang, X., Li, X.: Grid residual adaptive
+  resampling for physics-informed neural networks to solve incompressible
+  {Navier--Stokes} equations.
+\newblock Journal of Applied Physics \textbf{137}(15), 154702 (2025).
+\newblock \doi{10.1063/5.0253222}
+
+\bibitem{gao2023fipinn}
+Gao, Z., Yan, L., Zhou, T.: Failure-informed adaptive sampling for {PINNs}.
+\newblock SIAM Journal on Scientific Computing \textbf{45}(4), A1971--A1994
+  (2023).
+\newblock \doi{10.1137/22M1527763}
+
+\bibitem{hao2024pinnacle}
+Hao, Z., Yao, J., Su, C., Su, H., Wang, Z., Lu, F., Xia, Z., Zhang, Y., Liu,
+  S., Lu, L., Zhu, J.: {PINNacle}: A comprehensive benchmark of
+  physics-informed neural networks for solving {PDEs}.
+\newblock In: Advances in Neural Information Processing Systems, vol.~37, pp.
+  76721--76774 (2024).
+\newblock \doi{10.52202/079017-2442}
+
+\bibitem{jadach2003foam}
+Jadach, S.: Foam: A general-purpose cellular {Monte Carlo} event generator.
+\newblock Computer Physics Communications \textbf{152}(1), 55--100 (2003).
+\newblock \doi{10.1016/S0010-4655(02)00755-5}
+
+\bibitem{katharopoulos2018}
+Katharopoulos, A., Fleuret, F.: Not all samples are created equal: Deep
+  learning with importance sampling.
+\newblock In: Proc. 35th Int. Conf. Machine Learning (ICML), \emph{PMLR},
+  vol.~80, pp. 2525--2534 (2018)
+
+\bibitem{kingma2015adam}
+Kingma, D.P., Ba, J.: Adam: A method for stochastic optimization.
+\newblock In: Proc. Int. Conf. Learning Representations (ICLR) (2015)
+
+\bibitem{lau2024pinnacle}
+Lau, G.K.R., Hemachandra, A., Ng, S.K., Low, B.K.H.: {PINNACLE}: {PINN}
+  adaptive collocation and experimental points selection.
+\newblock In: Proc. Int. Conf. Learning Representations (ICLR) (2024)
+
+\bibitem{lepage1978vegas}
+Lepage, G.P.: A new algorithm for adaptive multidimensional integration.
+\newblock Journal of Computational Physics \textbf{27}(2), 192--203 (1978).
+\newblock \doi{10.1016/0021-9991(78)90004-9}
+
+\bibitem{liu1989lbfgs}
+Liu, D.C., Nocedal, J.: On the limited memory {BFGS} method for large scale
+  optimization.
+\newblock Mathematical Programming \textbf{45}(1--3), 503--528 (1989).
+\newblock \doi{10.1007/BF01589116}
+
+\bibitem{liu2024fipinn3}
+Liu, W., Yan, L., Zhou, T., Zhou, Y.: Failure-informed adaptive sampling for
+  {PINNs}, part {III}: Applications to inverse problems.
+\newblock CSIAM Transactions on Applied Mathematics \textbf{5}(3), 636--670
+  (2024).
+\newblock \doi{10.4208/csiam-am.so-2023-0059}
+
+\bibitem{lu2021deepxde}
+Lu, L., Meng, X., Mao, Z., Karniadakis, G.E.: {DeepXDE}: A deep learning
+  library for solving differential equations.
+\newblock SIAM Review \textbf{63}(1), 208--228 (2021).
+\newblock \doi{10.1137/19M1274067}
+
+\bibitem{lu2026rpinn}
+Lu, R., Jia, J., Lee, Y.J., Lu, Z., Zhang, C.S.: {R-PINN}: Recovery-type
+  a-posteriori estimator enhanced adaptive {PINN}.
+\newblock Journal of Computational Physics \textbf{551}, 114684 (2026).
+\newblock \doi{10.1016/j.jcp.2026.114684}
+
+\bibitem{mao2023asm}
+Mao, Z., Meng, X.: Physics-informed neural networks with
+  residual/gradient-based adaptive sampling methods for solving partial
+  differential equations with sharp solutions.
+\newblock Applied Mathematics and Mechanics \textbf{44}(7), 1069--1084 (2023).
+\newblock \doi{10.1007/s10483-023-2994-7}
+
+\bibitem{mcclenny2023sa}
+McClenny, L.D., Braga-Neto, U.M.: Self-adaptive physics-informed neural
+  networks.
+\newblock Journal of Computational Physics \textbf{474}, 111722 (2023).
+\newblock \doi{10.1016/j.jcp.2022.111722}
+
+\bibitem{muller2017pathguiding}
+M{\"u}ller, T., Gross, M., Nov{\'a}k, J.: Practical path guiding for efficient
+  light-transport simulation.
+\newblock Computer Graphics Forum \textbf{36}(4), 91--100 (2017).
+\newblock \doi{10.1111/cgf.13227}
+
+\bibitem{nabian2021importance}
+Nabian, M.A., Gladstone, R.J., Meidani, H.: Efficient training of
+  physics-informed neural networks via importance sampling.
+\newblock Computer-Aided Civil and Infrastructure Engineering \textbf{36}(8),
+  962--977 (2021).
+\newblock \doi{10.1111/mice.12685}
+
+\bibitem{press1990miser}
+Press, W.H., Farrar, G.R.: Recursive stratified sampling for multidimensional
+  {Monte Carlo} integration.
+\newblock Computers in Physics \textbf{4}(2), 190--195 (1990).
+\newblock \doi{10.1063/1.4822899}
+
+\bibitem{raissi2019pinn}
+Raissi, M., Perdikaris, P., Karniadakis, G.E.: Physics-informed neural
+  networks: A deep learning framework for solving forward and inverse problems
+  involving nonlinear partial differential equations.
+\newblock Journal of Computational Physics \textbf{378}, 686--707 (2019).
+\newblock \doi{10.1016/j.jcp.2018.10.045}
+
+\bibitem{song2025vwpinn}
+Song, J., Cao, W., Liao, F., Zhang, W.: {VW-PINNs}: A volume weighting method
+  for {PDE} residuals in physics-informed neural networks.
+\newblock Acta Mechanica Sinica \textbf{41}(3), 324140 (2025).
+\newblock \doi{10.1007/s10409-024-24140-x}
+
+\bibitem{tang2023das}
+Tang, K., Wan, X., Yang, C.: {DAS-PINNs}: A deep adaptive sampling method for
+  solving high-dimensional partial differential equations.
+\newblock Journal of Computational Physics \textbf{476}, 111868 (2023).
+\newblock \doi{10.1016/j.jcp.2022.111868}
+
+\bibitem{trynda2025hadaptive}
+Trynda, J., Maczuga, P., Oliver-Serra, A., Garc{\'i}a-Castillo, L.E., Schaefer,
+  R., Wo{\'z}niak, M.: An h-adaptive collocation method for physics-informed
+  neural networks.
+\newblock Journal of Computational Science \textbf{91}, 102684 (2025).
+\newblock \doi{10.1016/j.jocs.2025.102684}
+
+\bibitem{wang2024causality}
+Wang, S., Sankaran, S., Perdikaris, P.: Respecting causality for training
+  physics-informed neural networks.
+\newblock Computer Methods in Applied Mechanics and Engineering \textbf{421},
+  116813 (2024).
+\newblock \doi{10.1016/j.cma.2024.116813}
+
+\bibitem{wu2023rad}
+Wu, C., Zhu, M., Tan, Q., Kartha, Y., Lu, L.: A comprehensive study of
+  non-adaptive and residual-based adaptive sampling for physics-informed neural
+  networks.
+\newblock Computer Methods in Applied Mechanics and Engineering \textbf{403},
+  115671 (2023).
+\newblock \doi{10.1016/j.cma.2022.115671}
+
+\bibitem{yang2023dmis}
+Yang, Z., Qiu, Z., Fu, D.: {DMIS}: Dynamic mesh-based importance sampling for
+  training physics-informed neural networks.
+\newblock In: Proc. AAAI Conf. Artificial Intelligence, vol.~37, pp. 5375--5383
+  (2023).
+\newblock \doi{10.1609/aaai.v37i4.25669}
+
+\bibitem{yu_dreis}
+Yu, J., Hou, M.Z., He, Z., Zhou, J., Feng, W., Lv, J.: {DREIS-PINN}: Dynamic
+  regional energy-based importance sampling for physics-informed neural
+  networks.
+\newblock SSRN preprint (2026).
+\newblock
+  \urlprefix\url{https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7014098}
+
+\bibitem{zhou2025asrr}
+Zhou, Z., Tang, M., Chen, L.: {ASRR-PINN}: Adaptive sub-regional random
+  resampling-based {PINN} for thermal analysis of {3D-ICs}.
+\newblock In: Proc. 62nd ACM/IEEE Design Automation Conf. (DAC), pp. 1--7
+  (2025).
+\newblock \doi{10.1109/dac63849.2025.11133325}
+
+\end{thebibliography}
