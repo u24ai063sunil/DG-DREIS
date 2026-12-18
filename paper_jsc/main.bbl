@@ -193,8 +193,7 @@ Yu, J., Hou, M.Z., He, Z., Zhou, J., Feng, W., Lv, J.: {DREIS-PINN}: Dynamic
   regional energy-based importance sampling for physics-informed neural
   networks.
 \newblock SSRN preprint (2026).
-\newblock
-  \urlprefix\url{https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7014098}
+\newblock \doi{10.2139/ssrn.7014098}
 
 \bibitem{zhou2025asrr}
 Zhou, Z., Tang, M., Chen, L.: {ASRR-PINN}: Adaptive sub-regional random
