@@ -31,7 +31,9 @@ pooled with seen seeds), P post hoc (no rule before the data). Notebooks 28 and 
   * If it is under 7, the supplementary material in `../paper/` has more detail.
 * **DREIS reference:** the DREIS paper had no public DOI or arXiv record when checked. Update `yu_dreis` in
   `references.bib` if it has been published since.
-* **Reproducibility statement:** if the repository is made public, replace "available from the authors" with the URL.
+* **Reproducibility statement:** now gives the repository URL, https://github.com/u24ai063sunil/DG-DREIS (22 Dec). The
+  Overleaf zip has the updated `main.tex`. `DG-DREIS_paper.pdf` is still the 8 Dec compile: recompile on Overleaf to refresh it
+  (a local test compile stayed at 8 pages).
 
 ## Where the numbers come from
 * `scripts/rule_ledger.py` recomputes the effect, 95% CI and wins of every decision rule (checked against the ratio each

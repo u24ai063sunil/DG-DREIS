@@ -1,6 +1,6 @@
 # DG-DREIS: Project Summary
 
-*Status on 21 October 2026. All questions from both of the professor's reviews are answered with experiments. Repository: github.com/u24ai063sunil/DG-DREIS (private).*
+*Status on 21 October 2026. All questions from both of the professor's reviews are answered with experiments. Repository: github.com/u24ai063sunil/DG-DREIS.*
 
 ## 1. What the project is
 

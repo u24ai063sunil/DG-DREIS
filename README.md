@@ -1,36 +1,63 @@
-# DG-DREIS: DREIS-PINN with a Measure-Consistent Dynamic Grid
+# DG-DREIS: Measure-Consistent Dynamic Grids for Regional Importance Sampling in PINNs
 
-Reproduction of **DREIS-PINN** (Dynamic Regional Energy-based Importance Sampling for physics-informed neural networks,
-Yu, Hou, He, Zhou, Feng, Lv) and our extension **DG-DREIS**. It replaces DREIS's fixed, hand-tuned grid of sampling
-regions with a grid that refines hard cells (and coarsens easy ones) during training.
+Code, experiments and papers for **DG-DREIS**, our extension of **DREIS-PINN** (Dynamic Regional Energy-based
+Importance Sampling for physics-informed neural networks; Yu, Hou, He, Zhou, Feng, Lv, SSRN preprint 2026,
+[doi:10.2139/ssrn.7014098](https://doi.org/10.2139/ssrn.7014098)).
 
-## Main findings (494 training runs on Tesla T4 GPUs, every rule fixed before the runs)
+DREIS samples collocation points from a fixed, hand-tuned grid of regions. DG-DREIS lets that grid refine hard cells
+and coarsen easy ones during training. It weights regions by area, so the sampling stays measure-consistent, and it
+reduces exactly to DREIS on a uniform grid.
 
-- **Robust to a badly chosen grid:** starting from a 4× coarser grid, ours is 1.63× more accurate than fixed DREIS on
-  that grid (Burgers, 15/15 seeds) and matches the paper's tuned grid with about half the cells. On Schrödinger the gain is 1.16× (5/5).
-  It is neutral on PDEs where grid size hardly matters (KdV, Allen–Cahn, VCMS).
-- **Area weighting is essential:** transplanting the paper's per-region formula onto a refined grid is 0.47× (worse than
-  a fixed coarse grid). Region probabilities must be area-weighted.
-- **Direction-adaptive splitting:** each hot cell cuts along x, t or both. On Burgers it is about 10% more accurate
-  than the 2×2 quadtree at the same number of cells, confirmed on fresh seeds (15/15).
-- **Merging:** from a too-fine start it gives the same accuracy with 29–42% fewer cells.
-- **Inverse Burgers (unknown viscosity):** adaptive sampling speeds up the Adam phase. After L-BFGS polishing,
-  every sampler recovers ν to about 0.5%, with no final advantage.
+**Authors:** Abhinav Joshi, Sunil Jaat, Kavya Bhatiya, Ojas Srivastava, Tanmoy Hazra, Anupam Shukla. Department of
+Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology (SVNIT), Surat, India.
 
-Full details: `DREIS_Project_Report.docx` (project report), `report_implementation_DREIS_OUR_solution.docx` (10-page
-summary), `explaination_full.docx` (every concept in simple terms), `docs/PROFESSOR_QA_OCT14.md` (review questions).
+## Papers
+
+| folder | version | status |
+|---|---|---|
+| [`paper_jsc/`](paper_jsc/) | **Journal of Scientific Computing** (Springer, svjour3 `smallextended`): `main.pdf`, supplement `ESM_1.pdf`, Overleaf zip | being prepared for submission; see [`paper_jsc/README.md`](paper_jsc/README.md) |
+| [`paper_final/`](paper_final/) | IEEE conference format (8 pages) with the rule-ledger supplement | complete |
+
+Both versions have the same results and the same text; only the format and front matter differ.
+
+## Main findings (1,005 paired training runs; decision rules committed before each experiment)
+
+- **Area weighting is essential.** Applying DREIS's per-region formulas to a refined grid multiplies the sampling mass
+  of refined areas by up to four per level. Without area weighting, the dynamic grid is 2.5× worse than DG-DREIS and
+  1.56× worse than not refining at all (15 seeds).
+- **Rescue of a coarse grid.** Starting from a 4× coarser grid, DG-DREIS beats fixed DREIS on that same grid by:
+  - 1.63× on Burgers (95% CI 1.53–1.73, 15/15 seeds);
+  - 1.17× on Schrödinger (CI 1.15–1.19, 10/10 seeds).
+
+  It matches the hand-tuned grid with 55–70% of its cells.
+- **One run replaces a grid search.** One DG-DREIS run from a coarse grid is as accurate as a DREIS search over about
+  three grids. Over eight starting grids it is 1.17× more accurate than DREIS, but not clearly less sensitive to the
+  starting grid.
+- **Direction-adaptive splitting** cuts each hot cell along x, t or both. It is 9.5% more accurate than the 2×2
+  quadtree at equal cell count (15/15 seeds; confirmed on fresh seeds).
+- **Limits.**
+  - On a sharper shock the gain is smaller and uncertain (1.18×, CI 0.80–1.75).
+  - DG-DREIS does not beat DREIS on its own tuned grid.
+  - It is neutral where resolution does not limit accuracy (KdV, Allen–Cahn, VCMS).
+  - No three-dimensional (x, y, t) problem tried so far was limited by the grid, so 3-D rescue is untested.
+
+Every decision rule, with its effect, confidence interval, label (confirmatory, exploratory or post hoc) and outcome, is
+listed in the rule ledger: [`docs/RULE_LEDGER.md`](docs/RULE_LEDGER.md) and Online Resource 1 of the journal version.
+Notebooks 28 and 29 were also registered publicly on Zenodo before they ran
+([doi:10.5281/zenodo.24948177](https://doi.org/10.5281/zenodo.24948177)).
 
 ## Repository layout
 
-| Path | Contents |
+| path | contents |
 |---|---|
-| `dreis_lab/` | Python package: PDEs, samplers (uniform, DREIS, dynamic grid), grid, trainer, L-BFGS polishing, experiment registry, analysis |
-| `tests/` | pytest suite (85 tests, CPU) |
-| `notebooks/` | Kaggle driver notebooks 00–16, generated by `scripts/build_notebooks.py` |
-| `scripts/` | notebook builder, Kaggle bundle builder, calibration helper |
-| `data/` | reference solutions for the six benchmark PDEs |
-| `docs/` | architecture, Kaggle workflow, related work, answers to review questions |
-| `report_build/` | scripts that build the Word reports and figures from the results |
+| `dreis_lab/` | Python package: PDEs, samplers (uniform, DREIS, DG-DREIS), quadtree and d-dimensional grids, trainer, L-BFGS polishing, experiment registry, analysis |
+| `tests/` | pytest suite (CPU): mass conservation, exact reduction to DREIS, bit-identical resumption, split and merge rules |
+| `notebooks/` | Kaggle driver notebooks 00–29 (one per experiment), generated by `scripts/build_notebooks.py` |
+| `scripts/` | notebook and bundle builders, cost and pool-size benchmarks, result merging |
+| `data/` | reference solutions for the benchmark PDEs |
+| `docs/` | rule ledger and registry, Zenodo registrations (`docs/osf/`), costs, architecture, Kaggle workflow, related work, replies to reviews |
+| `paper_jsc/`, `paper_final/` | the papers, with scripts that recompute every number, figure and table (`paper_final/scripts/`) |
+| `report_build/` | scripts that build the Word project reports |
 
 Training results (`results/`, about 1 GB) are not in the repository. They are produced by the notebooks.
 
@@ -39,20 +66,25 @@ Training results (`results/`, about 1 GB) are not in the repository. They are pr
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e . pytest
-pytest -q                                   # 85 tests on CPU
+pytest -q
 ```
 
 ```python
 from dreis_lab.experiments import get_config
 from dreis_lab.trainer import train
-cfg = get_config("C3q", "burgers", seed=2000, data_dir="data", out_dir="results/v2")   # ours from a 6x6 grid
+cfg = get_config("C3q", "burgers", seed=2000, data_dir="data", out_dir="results/v2")   # DG-DREIS from a 6x6 grid
 print(train(cfg)["final"])
 ```
 
-Running the experiments on Kaggle GPUs is described in `docs/KAGGLE.md`. To rebuild the reports:
-`python report_build/compute.py && python report_build/figs.py && (cd report_build && npm install && node build_report.js)`.
+Running the experiments on Kaggle GPUs is described in [`docs/KAGGLE.md`](docs/KAGGLE.md). The paper statistics,
+the rule ledger and the figures are regenerated with `.venv/bin/python paper_final/scripts/<name>.py`, run from the
+project root. These scripts need the local `results/v2_all` archive.
 
-## Reference
+## Citation
 
-The original method: Yu, Hou, He, Zhou, Feng, Lv, *DREIS-PINN: Dynamic Regional Energy-Based Importance Sampling for
-Physics-Informed Neural Networks*. The paper itself is not included in this repository.
+If you use this code, please cite the paper (journal version under preparation):
+
+> A. Joshi, S. Jaat, K. Bhatiya, O. Srivastava, T. Hazra, A. Shukla. *DG-DREIS: Measure-Consistent Dynamic Grids for
+> Regional Importance Sampling in Physics-Informed Neural Networks.* Code: https://github.com/u24ai063sunil/DG-DREIS
+
+The DREIS-PINN paper itself is not included in this repository.

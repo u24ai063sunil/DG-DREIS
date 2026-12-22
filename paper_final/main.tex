@@ -384,7 +384,7 @@ A regional importance sampler with a dynamic grid must be measure-consistent. On
 Applying DREIS's per-region formulas to a refined grid inflates the sampling mass of refined areas; area weighting with mass-conserving splits fixes this and keeps DREIS as an exact special case. On 2-D $(x,t)$ problems, \ours{} recovers the accuracy lost to a $4\times$ coarser start on Burgers, improves on it by $1.17\times$ on Schr\"odinger and recovers part of it on a sharper shock, so one run replaces a search over about three grids. It does not make the error independent of the starting grid, does not beat a tuned grid, and is neutral where the grid does not limit accuracy. Most results are exploratory; the confirmatory tests and every failed rule are listed in the supplement. Whether it carries over to three or more dimensions is untested: in six 3-D candidates, three in a publicly registered pilot, a fine grid never clearly beat a $4\times$ coarser one (at most $1.25\times$). Finding a grid-limited 3-D problem, and moving features, where merging should matter, are next.
 
 \section*{Reproducibility}
-Code (155 automated tests), notebooks, per-run logs, the decision rules with their commit history, the rule ledger (supplement), and scripts that regenerate every figure and table are available from the authors.
+Code (155 automated tests), notebooks, per-run logs, the decision rules with their commit history, the rule ledger (supplement), and scripts that regenerate every figure and table are available at \url{https://github.com/u24ai063sunil/DG-DREIS}.
 
 % Optional: balance the two reference columns on the last page. Uncomment and set the number to the
 % reference that should start the second column of the last page.

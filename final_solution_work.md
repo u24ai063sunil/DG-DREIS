@@ -4,7 +4,7 @@
 
 *Project: reproduction and extension of "DREIS-PINN: Dynamic Regional Energy-Based Importance Sampling for
 Physics-Informed Neural Networks" (Yu, Hou, He, Zhou, Feng, Lv). Date: 22 October 2026. Code and documents:
-github.com/u24ai063sunil/DG-DREIS (private). All numbers come from 570 training runs in `results/v2_all`: 564 on
+github.com/u24ai063sunil/DG-DREIS. All numbers come from 570 training runs in `results/v2_all`: 564 on
 Tesla T4 GPUs and 6 on a laptop CPU.*
 
 ---
