@@ -62,6 +62,5 @@ that contains `exp/setting/seed*/final.json`), copying only runs whose `final.js
 4. Import `notebooks/20_seed_hygiene.ipynb` → attach prior Schrödinger runs if available (~2.5 h).
 5. Merge outputs: `python scripts/merge_into_v2_all.py results/<nb>_kaggle/results/v2`
 
-**Word reports:** `report_build/compute.py` needs the full historical `results/v2_all` (~494 runs) plus `results/P3*`.
-With only the nb15/nb16 merge on a fresh clone, keep the committed `report_build/metrics.json` and existing `.docx`
-files; rebuild after restoring the full archive locally.
+**Paper numbers:** the scripts in `paper_final/scripts/` recompute every statistic, figure and table from the full
+`results/v2_all` archive (1,005 runs), which is kept locally and not in the repository.

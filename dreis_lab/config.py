@@ -1,4 +1,4 @@
-"""Run configuration. Every value is tagged [PAPER], [ASSUMPTION] or [OURS] as in complete_solution.docx."""
+"""Run configuration. Every value is tagged [PAPER], [ASSUMPTION] or [OURS] as in the design notes (v2.0)."""
 from __future__ import annotations
 
 import dataclasses

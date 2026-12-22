@@ -57,7 +57,6 @@ Notebooks 28 and 29 were also registered publicly on Zenodo before they ran
 | `data/` | reference solutions for the benchmark PDEs |
 | `docs/` | rule ledger and registry, Zenodo registrations (`docs/osf/`), costs, architecture, Kaggle workflow, related work, replies to reviews |
 | `paper_jsc/`, `paper_final/` | the papers, with scripts that recompute every number, figure and table (`paper_final/scripts/`) |
-| `report_build/` | scripts that build the Word project reports |
 
 Training results (`results/`, about 1 GB) are not in the repository. They are produced by the notebooks.
 

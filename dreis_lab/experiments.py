@@ -1,4 +1,4 @@
-"""Experiment registry E0-E12 (complete_solution.docx Sec. 11). Single source of truth for what each ID means."""
+"""Experiment registry E0-E12 (design notes v2.0, Sec. 11). Single source of truth for what each ID means."""
 from __future__ import annotations
 
 import math

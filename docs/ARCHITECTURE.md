@@ -1,6 +1,6 @@
 # DG-DREIS — Solution Architecture
 
-Companion to `complete_solution.docx` (v2.0). Equation tags (C1, S3, …) refer to that document.
+Overview of the code in `dreis_lab/`. Equation tags (C1, S3, …) refer to the original design notes (v2.0); the method as published is described in `paper_jsc/main.tex`.
 
 ## 1. The method in one picture
 

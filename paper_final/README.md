@@ -28,7 +28,6 @@ pooled with seen seeds), P post hoc (no rule before the data). Notebooks 28 and 
   (6,043 → 6,044 words, same floats). Recompiled on Overleaf 4 Dec 17:09: still exactly 8 pages, page 8 full. Then Table `tab:repro` Schrödinger moved from one seed to five (1.81×, 5/5; same length). On 5 Dec notebook 25 put KdV, Allen–Cahn and VCMS-FL on five seeds too (1.14×, 1.00×, 0.95×; one clause added to "Reproducing DREIS", equal cut, 6,044 → 6,045 words, test count 138): recompiled on Overleaf 5 Dec 14:16: still exactly 8 pages. Then the run count in the abstract and Protocol was corrected from 849 to 867 (same length).
   * If it still exceeds 8 pages, drop `fig:inverse` next (the text gives both phases), then shorten the captions.
   * The last page is balanced with `\IEEEtriggeratref{16}` (reference 16 starts the second column; 6 Dec: 49 vs 50 lines). Adjust the number if the references move.
-  * If it is under 7, the supplementary material in `../paper/` has more detail.
 * **DREIS reference:** the DREIS paper had no public DOI or arXiv record when checked. Update `yu_dreis` in
   `references.bib` if it has been published since.
 * **Reproducibility statement:** now gives the repository URL, https://github.com/u24ai063sunil/DG-DREIS (22 Dec). The

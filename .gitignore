@@ -8,8 +8,6 @@ __pycache__/
 dist/
 build/
 
-# Node (report builder dependencies; reinstall with `npm install` in report_build/)
-report_build/node_modules/
 
 # Training outputs: large, kept locally and in the Kaggle notebook outputs
 results/
@@ -33,3 +31,37 @@ Ojas-Study/
 
 # Papers saved for transcription (nb 24: Trynda et al. 2025); not redistributed
 docs/paper/*.pdf
+
+# Kept locally, not part of the public repository (removed from tracking 22 Dec 2026; still in git history)
+/*.docx
+/*.zip
+/*.bak
+/*.tmp
+/SIMILARITY_REPORT*
+/summary.md
+/final_solution_work.md
+/paper/
+/first_draft/
+/report_build/
+/scripts_tmp/
+/paper_final/REVIEW_OF_paper_DRAFT.md
+/docs/archives/
+/docs/CRITIQUE_RESPONSE_*.md
+/docs/NEXT_STEPS_PLAN.md
+/docs/PAPER_DRAFT.md
+/docs/PROFESSOR_QA_*.md
+/docs/PROF_*.md
+/docs/QnA_*.md
+/docs/TEAMMATE_REPLY.md
+
+# Local working folders (Kaggle uploads may hold credentials; logs are local output)
+/kaggle/
+/logs/
+/scripts/finish_nb19_download.py
+
+# LaTeX build files
+*.aux
+*.blg
+*.log
+*.out
+*.synctex.gz

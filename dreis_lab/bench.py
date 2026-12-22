@@ -41,7 +41,7 @@ def bench_concurrency(n_list=(1, 2, 3, 4), setting="burgers", steps=300, data_di
     return res
 
 
-# Run counts per phase (complete_solution.docx Sec. 11; P0-plan in chat).
+# Run counts per phase (design notes v2.0, Sec. 11).
 PHASE_PLAN = {
     "P3 baseline (E0,E1,E12a x 6 settings, seed 2000) + ~12 tuning runs": dict(exps=["E0", "E1", "E12a"], settings=MAIN_SETTINGS, seeds=1, extra_runs=12),
     "P4 main (E2,E3,E4,E5,E6 x vcms_sd,burgers)": dict(exps=["E2", "E3", "E4", "E5", "E6"], settings=["vcms_sd", "burgers"], seeds=1),
