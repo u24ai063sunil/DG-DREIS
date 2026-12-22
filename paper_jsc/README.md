@@ -78,5 +78,7 @@ Done:
 3. **DREIS reference.** Check again whether it has been published, and update `yu_dreis` in `references.bib` if so.
 4. **Figures.** JSC prefers EPS for vector art, but it accepts PDFs in a LaTeX submission. Check that the figure lettering
    is legible at the final width of 119 mm.
-5. Submit through Editorial Manager (https://www.editorialmanager.com/jomp/) with `main.pdf`, `ESM_1.pdf` and the
+5. **Top-level copies.** After any rebuild, copy `main.pdf` to `../DG-DREIS_paper.pdf` and `ESM_1.pdf` to
+   `../DG-DREIS_supplement.pdf`. These are the copies linked from the repository README.
+6. Submit through Editorial Manager (https://www.editorialmanager.com/jomp/) with `main.pdf`, `ESM_1.pdf` and the
    source files (or the Overleaf zip).

@@ -13,6 +13,9 @@ Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology (SV
 
 ## Papers
 
+**Final paper:** [`DG-DREIS_paper.pdf`](DG-DREIS_paper.pdf), the Journal of Scientific Computing version, with
+[`DG-DREIS_supplement.pdf`](DG-DREIS_supplement.pdf) (Online Resource 1).
+
 | folder | version | status |
 |---|---|---|
 | [`paper_jsc/`](paper_jsc/) | **Journal of Scientific Computing** (Springer, svjour3 `smallextended`): `main.pdf`, supplement `ESM_1.pdf`, Overleaf zip | being prepared for submission; see [`paper_jsc/README.md`](paper_jsc/README.md) |

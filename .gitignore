@@ -65,3 +65,7 @@ docs/paper/*.pdf
 *.log
 *.out
 *.synctex.gz
+
+# The final paper and supplement at the top level are part of the repository
+!/DG-DREIS_paper.pdf
+!/DG-DREIS_supplement.pdf
