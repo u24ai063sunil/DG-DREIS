@@ -91,12 +91,12 @@ Physics-informed neural networks are trained on a residual loss at collocation p
 """
 
 BACK = r"""\begin{acknowledgements}
-\textcolor{red}{[Optional: thank people or institutions here; funding goes under Declarations.]}
+The authors thank Sardar Vallabhbhai National Institute of Technology, Surat, for its support, the Head of the Department of Artificial Intelligence and the Director of the Institute for their guidance and encouragement, and the faculty of the Department of Artificial Intelligence for their helpful discussions and support.
 \end{acknowledgements}
 
 \section*{Declarations}
 
-\textbf{Funding.} \textcolor{red}{[To be confirmed by the authors, e.g.\ ``No funding was received for conducting this study.'' or the funder's full name and grant number.]}
+\textbf{Funding.} No funding was received for conducting this study.
 
 \textbf{Competing interests.} The authors have no competing interests to declare that are relevant to the content of this article.
 
@@ -106,7 +106,7 @@ BACK = r"""\begin{acknowledgements}
 
 \textbf{Code availability.} Code (155 automated tests), notebooks, per-run logs, the decision rules with their commit history, the rule ledger (Online Resource 1), and scripts that regenerate every figure and table are available from the authors.
 
-\textbf{Author contributions.} \textcolor{red}{[To be completed by the authors, e.g.\ in the CRediT format: Conceptualization; Methodology; Software; Investigation; Writing -- original draft; Writing -- review and editing; Supervision.]}
+\textbf{Author contributions.} Abhinav Joshi, Sunil Jaat, Kavya Bhatiya and Ojas Srivastava contributed equally to this work, including conceptualization, methodology, software, investigation, formal analysis and writing of the original draft. Tanmoy Hazra and Anupam Shukla supervised the work and reviewed and edited the manuscript. All authors read and approved the final manuscript.
 
 \textbf{Supplementary information.} Online Resource 1 (ESM\_1.pdf) gives the decision rules and their labels, the full rule ledger, the scaling with dimension, the cost of each component and the two publicly registered experiments.
 
