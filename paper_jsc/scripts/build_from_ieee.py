@@ -104,7 +104,7 @@ The authors thank Sardar Vallabhbhai National Institute of Technology, Surat, fo
 
 \textbf{Data availability.} Reference solutions are taken from the standard datasets~\cite{raissi2019pinn} or computed by our own solvers, as described in Sect.~\ref{sec:protocol}. Per-run logs and results are available from the corresponding author on reasonable request.
 
-\textbf{Code availability.} Code (155 automated tests), notebooks, per-run logs, the decision rules with their commit history, the rule ledger (Online Resource 1), and scripts that regenerate every figure and table are available from the authors.
+\textbf{Code availability.} Code (155 automated tests), notebooks, per-run logs, the decision rules with their commit history, the rule ledger (Online Resource 1), and scripts that regenerate every figure and table are available at \url{https://github.com/u24ai063sunil/DG-DREIS}.
 
 \textbf{Author contributions.} Abhinav Joshi, Sunil Jaat, Kavya Bhatiya and Ojas Srivastava contributed equally to this work, including conceptualization, methodology, software, investigation, formal analysis and writing of the original draft. Tanmoy Hazra and Anupam Shukla supervised the work and reviewed and edited the manuscript. All authors read and approved the final manuscript.
 
