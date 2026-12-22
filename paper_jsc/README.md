@@ -48,6 +48,16 @@ Source: https://link.springer.com/journal/10915/submission-guidelines (read 18 D
 | "Declarations" section before the references: funding, competing interests, ethics, data and code availability, author contributions | added and filled in |
 | Acknowledgements | SVNIT, Head of Department, Director, department faculty |
 
+Checked again on 22 Dec 2026 against every item of the guidelines, and fixed:
+* **Abbreviations** are defined at first mention in the text, not only in the abstract: DREIS, CI, SGD and KdV.
+* **Figures** are numbered in the order they are first cited (Fig. 1 is the grid-search cost), and the files are named
+  `Fig1.pdf`–`Fig6.pdf`.
+* **Figure captions** have no full stop at the end.
+* **The exponential e** is set upright.
+* **DOIs** are printed as full `https://doi.org/...` links.
+* **Rules' history.** The sentence on the decision rules no longer calls the git history "private", since the
+  repository is public.
+
 Formatting-only changes: the IEEE proof environment became svjour3's `proof` with a qed mark. Tables shrink to the text
 width but are never enlarged, and all tables use one font size. `microtype` is loaded for line breaking.
 

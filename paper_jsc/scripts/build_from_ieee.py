@@ -36,6 +36,9 @@ FRONT = r"""% Journal of Scientific Computing (Springer): Springer LaTeX macro p
 
 \journalname{Journal of Scientific Computing}
 
+% Reference list: DOIs as full links (JSC guidelines).
+\newcommand{\doi}[1]{\url{https://doi.org/#1}}
+
 \begin{document}
 
 \title{DG-DREIS: Measure-Consistent Dynamic Grids for Regional Importance Sampling in Physics-Informed Neural Networks}
@@ -134,6 +137,61 @@ repl = [
 for a, b in repl:
     assert body.count(a) == 1, a
     body = body.replace(a, b)
+
+# ---- JSC style requirements (audit of 22 Dec 2026) ----
+import re
+
+# Abbreviations defined at first mention in the text.
+jsc_text = [
+    ("DREIS~\\cite{yu_dreis} is a recent regional importance sampler",
+     "Dynamic regional energy-based importance sampling (DREIS)~\\cite{yu_dreis} is a recent regional importance sampler"),
+    ("the winning seeds, and a 95\\% $t$-interval on log-ratios.",
+     "the winning seeds, and a 95\\% confidence interval (CI), a $t$-interval on log-ratios."),
+    ("the variance-optimal signal for SGD~\\cite{katharopoulos2018}",
+     "the variance-optimal signal for stochastic gradient descent (SGD)~\\cite{katharopoulos2018}"),
+    ("Allen--Cahn, Burgers ($\\nu=0.01/\\pi$), KdV, nonlinear",
+     "Allen--Cahn, Burgers ($\\nu=0.01/\\pi$), Korteweg--de Vries (KdV), nonlinear"),
+    # The repository is public: the rules' history is timestamped but not a registry.
+    ("(a timestamped but private history, not a public registry)",
+     "(a timestamped git history, not a public registry)"),
+]
+for a, b in jsc_text:
+    assert body.count(a) == 1, a
+    body = body.replace(a, b)
+
+# Roman (upright) e for the exponential.
+assert body.count("e^{") == 3
+body = body.replace("e^{", "\\mathrm{e}^{")
+
+# Figures numbered in the order they are first cited: move fig:budget before fig:measure,
+# and fig:grids before fig:rescue.
+def take_float(label):
+    global body
+    m = re.search(r"\\begin\{figure\}\[t\]((?:(?!\\begin\{figure\}).)*?)\\label\{%s\}\s*\\end\{figure\}\n" % label, body, re.S)
+    assert m, label
+    block = m.group(0)
+    body = body.replace(block, "", 1)
+    return block
+budget = take_float("fig:budget")
+i = body.index("\\begin{figure}[t]\n\\centering\n\\includegraphics[width=\\columnwidth]{figures/fig_measure.pdf}")
+body = body[:i] + budget + "\n" + body[i:]
+grids = take_float("fig:grids")
+i = body.index("\\begin{figure}[t]\n\\centering\n\\includegraphics[width=\\columnwidth]{figures/fig_rescue.pdf}")
+body = body[:i] + grids + "\n" + body[i:]
+
+# Figure files named Fig<number>, in final numbering.
+for n, name in enumerate(["budget", "measure", "gridsens", "grids", "rescue", "ablation"], 1):
+    a = "figures/fig_%s.pdf" % name
+    assert body.count(a) == 1, a
+    body = body.replace(a, "figures/Fig%d.pdf" % n)
+
+# No punctuation at the end of figure captions.
+def strip_caption_period(m):
+    cap = m.group(1)
+    if cap.endswith("."):
+        cap = cap[:-1]
+    return "\\caption{" + cap + "}\n\\label{fig:"
+body = re.sub(r"\\caption\{((?:[^{}]|\{[^{}]*\}|\{(?:[^{}]|\{[^{}]*\})*\})*)\}\n\\label\{fig:", strip_caption_period, body)
 
 assert "IEEE" not in body, [l for l in body.splitlines() if "IEEE" in l]
 open(dst, "w", encoding="utf-8").write(FRONT + body + BACK)
