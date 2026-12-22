@@ -44,11 +44,26 @@ FRONT = r"""% Journal of Scientific Computing (Springer): Springer LaTeX macro p
 \author{Abhinav Joshi \and Sunil Jaat \and Kavya Bhatiya \and Ojas Srivastava \and Tanmoy Hazra \and Anupam Shukla}
 \authorrunning{A. Joshi et al.}
 
-\institute{A. Joshi \and S. Jaat \and K. Bhatiya \and O. Srivastava \at
+\institute{% JSC requires a clearly indicated corresponding author with an active e-mail address.
+  A. Joshi (corresponding author) \at
   Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
-  \email{\{u24ai063, u24ai038, u24ai028\}@aid.svnit.ac.in}\\
-  % JSC requires a clearly indicated corresponding author with an active e-mail address.
-  Corresponding author: A. Joshi, \textcolor{red}{[e-mail to be confirmed]}
+  \email{\textcolor{red}{[e-mail to be added]}}\\
+  ORCID: \textcolor{red}{[to be added]}
+  \and
+  S. Jaat \at
+  Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
+  \email{u24ai063@aid.svnit.ac.in}\\
+  ORCID: 0009-0000-5854-9774
+  \and
+  K. Bhatiya \at
+  Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
+  \email{u24ai038@aid.svnit.ac.in}\\
+  ORCID: 0009-0005-6152-5374
+  \and
+  O. Srivastava \at
+  Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
+  \email{u24ai028@aid.svnit.ac.in}\\
+  ORCID: 0009-0000-0349-4390
   \and
   T. Hazra \at
   Department of Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology, Surat, Gujarat, India\\
@@ -60,6 +75,7 @@ FRONT = r"""% Journal of Scientific Computing (Springer): Springer LaTeX macro p
   \email{dranupamshukla@gmail.com}\\
   ORCID: 0000-0003-2559-2068
 }
+
 
 
 \date{Received: date / Accepted: date}
