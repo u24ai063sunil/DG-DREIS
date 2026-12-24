@@ -44,7 +44,10 @@ first run of Experiment 20 (50 runs). In that first run the sharper shock had a 
 trained well (geometric-mean errors 0.15--0.27) and \ours{} was less accurate than DREIS on the fixed $6\times6$ grid (0.73, 1/5).
 The viscosity was changed to half the Burgers value after these runs had finished, the reference solution was recomputed
 with a more accurate quadrature, and the experiment was run again with the same rules and seeds. The 2-D Poisson
-part was the same in both runs and gave the same ratios. Section~\ref{sec:ledger} lists the results of both experiments.
+part was the same in both runs and gave identical errors. Section~\ref{sec:ledger} lists the results of both experiments, and
+\texttt{data/runs\_18nov.csv} in the repository has one row for each of the 85 runs. Some other runs (the Schr\"odinger runs of
+Experiment 21 and the settings of Experiment 14) were also carried out twice with the same seeds. The errors were
+identical, so the repeats are not counted.
 
 \textbf{Labels.} Every row of the ledger (Section~\ref{sec:ledger}) carries one label:
 \begin{description}

@@ -188,7 +188,7 @@ POST_NEW = [("fine fixed grids", T + " from the coarse start vs.\\ DREIS on fine
             ("VCMS-SD", "vs.\\ DREIS on the paper grid, seeds 2000--2004: $2\\times$ finer grid 1.067 [1.01, 1.13], 4/5; original formulas on the tree 0.977 [0.93, 1.03], 2/5"),
             ("waiting time between probes", "expected steps between two probes of a cell, from the grids saved at step 20,000 (Burgers, seeds 2000--2004), median: "
              + T + " from $6\\times6$ 1.6, $25\\times25$ 4.0, $50\\times50$ 18.7, $100\\times100$ 76.4; share of samples in cells that wait more than 10 steps: 0, 0, 42\\%, 75\\%"),
-            ("original formulas on the tuned grid", "Burgers, seeds 2000--2004, vs.\\ DREIS: error near the shock 1.089 [0.94, 1.26], 4/5; away from it 1.085 [1.06, 1.11], 5/5; "
+            ("original formulas on the tuned grid", "Burgers, seeds 2000--2004, vs.\\ DREIS: root mean square error near the shock ($|x|\\le0.05$) 1.089 [0.94, 1.26], 4/5; away from it 1.085 [1.06, 1.11], 5/5; "
              "share of samples in refined cells on seed 2000: 81\\%, with area weighting 48\\%; DREIS with $\\alpha=3.9$ vs.\\ DREIS 0.634 [0.43, 0.93], 0/5")]
 
 # notebook -> rows that the generated ledger leaves out: (label, what, effect, wins, rule, outcome)

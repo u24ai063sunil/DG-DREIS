@@ -19,4 +19,11 @@ this table: pair two `exp_id`s on the same `setting` and `seed`, divide their `l
 | `device`, `gpu`, `code_version` | where and with which code version the run was made |
 | `leaf_count` ... `mass_refined` | final grid: cells, depth, splits, merges, refined fraction of the domain, sampling probability on refined cells |
 
+The errors near and away from the shock (Section 6.8) and the probe waiting times (Section 6.3) are not in this table: they need
+the saved predictions and grids (`region_metrics` in `dreis_lab/analysis.py`, `scripts/probe_staleness.py`).
+
+`runs_18nov.csv` has the same columns for the 85 runs of 18 November 2026 that are not in the 1,005 (Experiment 19 and the first
+run of Experiment 20 in Online Resource 1). There, `burgers_quarter_nu` is Burgers with a quarter of the viscosity. Export and
+recomputation of its ratios: `paper_journal/scripts/export_18nov.py`.
+
 Regenerate from `results/v2_all` with `.venv/bin/python paper_final/scripts/export_runs.py`.

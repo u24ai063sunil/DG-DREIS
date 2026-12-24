@@ -44,8 +44,8 @@ Most results are exploratory: of 154 rules, 18 were confirmatory and 11 of those
 - **One run replaces a grid search.** One Tree-DREIS run from a coarse grid is as accurate as a DREIS search over about
   three grids. Over eight starting grids it is 1.17× more accurate than DREIS, but not clearly less sensitive to the
   starting grid.
-- **A fine fixed grid is a simple alternative in 2-D.** Tree-DREIS is only 6–15% more accurate than DREIS on a finer fixed
-  grid.
+- **A fine fixed grid is a simple alternative in 2-D.** Tree-DREIS is about as accurate as DREIS on a finer fixed
+  grid (6–15% more accurate; the intervals include 1).
 - **Direction-adaptive splitting** cuts each hot cell along x, t or both. It is 9.5% more accurate than the 2×2
   quadtree at equal cell count (15/15 seeds; confirmed on fresh seeds).
 - **Limits.**
