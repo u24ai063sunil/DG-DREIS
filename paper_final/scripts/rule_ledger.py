@@ -76,7 +76,7 @@ R("05", "-", "E", "ours from the paper grid vs DREIS", "E3", "E1", "vcms_sd", O,
 R("06", "R1", "E", "coarse grid hurts fixed DREIS", "E1", "C1", B, O, "> 1/0.90, ≥ 4/5", "holds")
 R("06", "R2", "E", "ours rescues the 2× coarser start", "C3", "C1", B, O, "> 1.10, ≥ 4/5; vs E1 ≥ 0.90; cells ≤ 625", "holds (vs E1 0.94, 454 cells)")
 R("06", "R1", "E", "coarse grid hurts fixed DREIS", "E1", "C1", "vcms_sd", O, "> 1/0.90, ≥ 4/5", "not met (resolution irrelevant)")
-R("06", "R3", "E", "E5's gain is concentration (α = 2 control)", "E6", "E5", B, O, "within [0.90, 1.10]", "not met")
+R("06", "R3", "E", "E5's gain is concentration (α = 3.9 control)", "E6", "E5", B, O, "within [0.90, 1.10]", "not met")
 # ---- notebook 07: coarse start on the other PDEs and the 4x coarser Burgers start ----
 R("07", "R1", "E", "2× coarser grid hurts (Allen–Cahn)", "E1", "C1", "allen_cahn", range(2000, 2003), "> 1/0.90, all 3 wins", "not met", 0.94)
 R("07", "R1", "E", "2× coarser grid hurts (Schrödinger)", "E1", "C1", S, O, "> 1/0.90, ≥ 4/5", "not met", 1.06)
