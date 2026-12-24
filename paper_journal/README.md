@@ -9,7 +9,7 @@ DG-DREIS until 24 Dec 2026. The IEEE conference version stays in `../paper_final
 
 | file | what it is |
 |---|---|
-| `main.tex`, `main.pdf` | the manuscript (20 pages) |
+| `main.tex`, `main.pdf` | the manuscript (21 pages) |
 | `supplement.tex`, `ESM_1.pdf` | Online Resource 1: decision rules, full list of rules, scaling with dimension, cost of each component, the two registered experiments |
 | `scripts/plain_ledger.py` | rewrites the rule ledger of `../paper_final/` in plain words for Online Resource 1 |
 | `svjour3.cls`, `svglov3.clo`, `spmpsci.bst` | Springer's LaTeX package |
