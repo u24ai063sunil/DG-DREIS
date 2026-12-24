@@ -87,6 +87,10 @@ by each notebook **before** training.
 **Hygiene:** past defaults stay unchanged even if A1 passes (do not rewrite paired history).
 Implementation: `register_improved(confirmed)` in `dreis_lab/experiments.py`.
 
+**Outcome (run 2026-11-18, Kaggle T4, code 0.15.0, 35 runs; recorded here on 2026-12-24):** A1 not confirmed for any setting
+(batch 4096 1.167, 3/5; β_E 0.95 1.153, 3/5; β_p 0.8 0.851, 2/5), so C3q+ is the default C3q. A2 holds: 1.746 (5/5).
+A3 non-inferior: 1.019 (3/5). A4: 1.000. These runs were not merged, and other documents wrongly call the notebook "not run".
+
 ---
 
 ## Notebook 19 — sharp / localised PDEs (frozen 2026-11-18)
@@ -98,6 +102,11 @@ Implementation: `register_improved(confirmed)` in `dreis_lab/experiments.py`.
 condition not fitted); at ν/2, E1 reached 0.061 and was still falling. The pilot checked trainability only (no
 method comparison). Rules B1–B5 and the seeds are unchanged; B3 still compares with standard Burgers' 1.63×. The
 ν/4 reference was also inaccurate (Gauss–Hermite quadrature, 0.39% L2) and has been replaced (code 0.15.1).
+
+**Correction 2026-12-24:** "before any notebook-19 run" is wrong. All 50 runs had already been done at ν/4 on 18 Nov (code 0.15.0)
+and were not merged. Sharp Burgers at ν/4: E1 vs C1q 1.139 (3/5), C3q vs C1q **0.728 (1/5, harms)**, D3q vs C3q 0.855 (1/5),
+C3q vs E1 0.640 (2/5). Poisson gave the same ratios as the later run. The article now reports this.
+
 **Seeds:** 2000–2004. **Runs per PDE:** E0, E1 (25×25), C1q (6×6), C3q, D3q (5 seeds each).
 **2D narrative:** prefer direction-adaptive (D3q) so children stay binary when one axis dominates;
 isotropic peak may still yield 2×2 (then D3q ≈ C3q).

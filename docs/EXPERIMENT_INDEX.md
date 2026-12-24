@@ -24,7 +24,7 @@ each one. The rules with the original codes are in [RULE_LEDGER.md](RULE_LEDGER.
 | 16 | Splitting only uneven cells; recent-progress energy | 17 |
 | 17 | Waiting time after a merge | 17b |
 | 18 | Gradient-norm energy | 17c |
-| 19 | Repeat of the better settings (not run) | 18 |
+| 19 | Repeat of the better settings | 18 |
 | 20 | Sharper shock and 2-D Poisson peak | 19 |
 | 21 | Schrödinger with ten seeds | 20 |
 | 22 | Eight shifted and stretched grids | 21 |

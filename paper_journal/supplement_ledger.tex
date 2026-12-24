@@ -93,15 +93,15 @@ E & $\nu$ identified to $\le5\%$ by DREIS and by \ours{} (Burgers, 2000--2004) &
 \midrule
 \multicolumn{6}{@{}l}{\textbf{Experiment 14. Sensitivity to the settings}}\\*
 E & $\kappa=0.5$ instead of 1 (Burgers, 2010--2014) & 1.060 [0.94, 1.19] & 4/5 & within [1/1.10, 1.10] & insensitive \\
-E & $\kappa=2$ instead of 1 (Burgers, 2010--2014) & 1.132 [0.98, 1.31] & 4/5 & $>$ 1.10, $\ge$ 4/5 (needs fresh seeds) & BETTER (not confirmed; the repeat was not run) \\
+E & $\kappa=2$ instead of 1 (Burgers, 2010--2014) & 1.132 [0.98, 1.31] & 4/5 & $>$ 1.10, $\ge$ 4/5 (needs fresh seeds) & BETTER (not confirmed: not repeated) \\
 E & $\beta_E=0.8$ instead of 0.9 (Burgers, 2010--2014) & 0.884 [0.63, 1.25] & 3/5 & outside 10\%, inconsistent & unclear \\
-E & $\beta_E=0.95$ instead of 0.9 (Burgers, 2010--2014) & 1.220 [0.94, 1.58] & 4/5 & $>$ 1.10, $\ge$ 4/5 (needs fresh seeds) & BETTER (not confirmed; the repeat was not run) \\
-E & $\beta_p=0.8$ instead of 0.9 (Burgers, 2010--2014) & 1.126 [0.91, 1.40] & 4/5 & $>$ 1.10, $\ge$ 4/5 (needs fresh seeds) & BETTER (not confirmed; the repeat was not run) \\
+E & $\beta_E=0.95$ instead of 0.9 (Burgers, 2010--2014) & 1.220 [0.94, 1.58] & 4/5 & $>$ 1.10, $\ge$ 4/5 (needs fresh seeds) & BETTER (not confirmed in Experiment 19) \\
+E & $\beta_p=0.8$ instead of 0.9 (Burgers, 2010--2014) & 1.126 [0.91, 1.40] & 4/5 & $>$ 1.10, $\ge$ 4/5 (needs fresh seeds) & BETTER (not confirmed in Experiment 19) \\
 E & $\beta_p=0.95$ instead of 0.9 (Burgers, 2010--2014) & 0.925 [0.73, 1.17] & 1/5 & within [1/1.10, 1.10] & insensitive \\
 E & $\eta=0.02$ instead of 0.05 (Burgers, 2010--2014) & 1.016 [0.70, 1.48] & 2/5 & within [1/1.10, 1.10] & insensitive \\
 E & $\eta=0.1$ instead of 0.05 (Burgers, 2010--2014) & 0.996 [0.68, 1.45] & 3/5 & within [1/1.10, 1.10] & insensitive \\
 E & batch of 1024 instead of 2048 (Burgers, 2010--2014) & 0.815 [0.44, 1.50] & 1/5 & $<$ 1/1.10, $\ge$ 4/5 losses & MATTERS \\
-E & batch of 4096 instead of 2048 (Burgers, 2010--2014) & 1.523 [1.26, 1.84] & 5/5 & $>$ 1.10, $\ge$ 4/5 (needs fresh seeds) & BETTER (not confirmed; the repeat was not run) \\
+E & batch of 4096 instead of 2048 (Burgers, 2010--2014) & 1.523 [1.26, 1.84] & 5/5 & $>$ 1.10, $\ge$ 4/5 (needs fresh seeds) & BETTER (not confirmed in Experiment 19) \\
 E & initial/boundary weights 0.3 instead of 1 (Burgers, 2010--2014) & 0.520 [0.37, 0.74] & 0/5 & $<$ 1/1.10, $\ge$ 4/5 losses & MATTERS \\
 E & initial/boundary weights 3 instead of 1 (Burgers, 2010--2014) & 1.629 [0.72, 3.66] & 3/5 & outside 10\%, inconsistent & unclear \\
 \midrule
@@ -126,10 +126,18 @@ C & splitting only uneven cells, with waiting time, vs.\ \ours{}, fresh seeds (B
 E & gradient-norm energy vs.\ \ours{} (Burgers, 2000--2004) & 0.763 [0.49, 1.19] & 1/5 & $\ge$ 1/1.10 & WORSE (prediction wrong) \\
 E & gradient-norm energy vs.\ \ours{} (Schr\"odinger, 2000--2004) & 1.004 [0.88, 1.14] & 3/5 & $\ge$ 1/1.10 & no harm \\
 \midrule
-\multicolumn{6}{@{}l}{\textbf{Experiment 19. Repeat of the better settings (not run)}}\\*
-- & repeat of the four settings labelled better in Experiment 14 on seeds 2015--2019 &  &  & $>$ 1.05, $\ge$ 4/5 & registered, not run; defaults unchanged \\
+\multicolumn{6}{@{}l}{\textbf{Experiment 19. Repeat of the better settings}}\\*
+C & batch of 4096 instead of 2048, fresh seeds (Burgers, 2015--2019) & 1.167 [0.73, 1.87] & 3/5 & $>$ 1.05, $\ge$ 4/5 & NOT confirmed \\
+C & $\beta_E=0.95$ instead of 0.9, fresh seeds (Burgers, 2015--2019) & 1.153 [0.80, 1.66] & 3/5 & $>$ 1.05, $\ge$ 4/5 & NOT confirmed \\
+C & $\beta_p=0.8$ instead of 0.9, fresh seeds (Burgers, 2015--2019) & 0.851 [0.43, 1.69] & 2/5 & $>$ 1.05, $\ge$ 4/5 & NOT confirmed \\
+C & \ours{} from $6\times6$ vs.\ DREIS on that grid, fresh seeds (Burgers, 2015--2019) & 1.746 [1.46, 2.10] & 5/5 & $>$ 1.10, $\ge$ 4/5 & holds (default settings, since no new setting passed) \\
+C & direction-adaptive vs.\ $2\times2$ splits, from $6\times6$, fresh seeds (Burgers, 2015--2019) & 1.019 [0.94, 1.10] & 3/5 & $\ge$ 1/1.10 & holds \\
 \midrule
 \multicolumn{6}{@{}l}{\textbf{Experiment 20. Sharper shock and 2-D Poisson peak}}\\*
+E & first run: DREIS, $25\times25$ vs.\ $6\times6$ grid (Burgers with a quarter of the viscosity, 2000--2004) & 1.139 [0.58, 2.24] & 3/5 & $>$ 1.10, $\ge$ 4/5 & NOT met \\
+E & first run: \ours{} from $6\times6$ vs.\ DREIS on that grid (Burgers with a quarter of the viscosity, 2000--2004) & 0.728 [0.49, 1.09] & 1/5 & $\ge$ 1/1.10 & NOT met (worse) \\
+E & first run: direction-adaptive vs.\ $2\times2$ splits (Burgers with a quarter of the viscosity, 2000--2004) & 0.855 [0.69, 1.06] & 1/5 & $>$ 1.05, $\ge$ 4/5 & NOT met \\
+E & first run: \ours{} from $6\times6$ vs.\ DREIS on $25\times25$ (Burgers with a quarter of the viscosity, 2000--2004) & 0.640 [0.25, 1.61] & 2/5 & report only & 0.64, 619 vs.\ 625 cells \\
 E & DREIS: $25\times25$ vs.\ $6\times6$ grid (sharp Burgers, 2000--2004) & 1.789 [0.81, 3.98] & 4/5 & $>$ 1.10, $\ge$ 4/5 & holds \\
 E & \ours{} from $6\times6$ vs.\ DREIS on that grid (sharp Burgers, 2000--2004) & 1.865 [1.03, 3.38] & 4/5 & $>$ 1.10, $\ge$ 4/5 & holds \\
 E & the gain is larger than on Burgers (1.63) & 1.865 $>$ 1.63 &  & point estimate & holds (CI includes 1.63) \\

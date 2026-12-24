@@ -30,19 +30,29 @@
 DG-DREIS. It is the same method as \ours{}.
 
 \textbf{What ``rules fixed in advance'' means.} Before each experiment ran, its hypotheses, comparisons, seeds, thresholds,
-win counts and predictions were written into the code that evaluates it and committed to the project's git repository.
-The commit history is timestamped but editable in principle; it is \emph{not} a public registry. The last two experiments
+win counts and predictions were written into the code that evaluates it. The public git history shows this order for
+Experiments 14--23 and 26--31, whose rules were committed before their results. It does not show it for Experiments 1--13, which
+were finished before the repository was created on 18 October 2026, or for Experiments 24 and 25, whose rules and results were
+committed together; for these the order rests on our own records. Four of the \ledgerConf{} confirmatory tests (Experiments 4, 5 and 10)
+belong to this group, and one of them held. The commit history is editable in principle; it is \emph{not} a public registry. The last two experiments
 (30 and 31 in Section~\ref{sec:ledger}) were in addition registered publicly before any run: the rule texts were deposited on
 Zenodo (DOI \texttt{10.5281/zenodo.24948177}) and are identical to the files in \texttt{docs/osf/} of the repository.
-Experiment 19 was registered but never run.
+
+\textbf{Runs outside the main count.} The 1,005 runs of the article leave out 85 runs of 18 November 2026, which were not
+merged into the main set of results. Their rules were committed before they started. They are Experiment 19 (35 runs) and a
+first run of Experiment 20 (50 runs). In that first run the sharper shock had a quarter of the Burgers viscosity. No method
+trained well (geometric-mean errors 0.15--0.27) and \ours{} was less accurate than DREIS on the fixed $6\times6$ grid (0.73, 1/5).
+The viscosity was changed to half the Burgers value after these runs had finished, the reference solution was recomputed
+with a more accurate quadrature, and the experiment was run again with the same rules and seeds. The 2-D Poisson
+part was the same in both runs and gave the same ratios. Section~\ref{sec:ledger} lists the results of both experiments.
 
 \textbf{Labels.} Every row of the ledger (Section~\ref{sec:ledger}) carries one label:
 \begin{description}
-\item[C, confirmatory:] the rule was committed before the run \emph{and} was evaluated only on seeds never used before
+\item[C, confirmatory:] the rule was written before the run \emph{and} was evaluated only on seeds never used before
 for this comparison, testing an effect seen in earlier data (a replication).
-\item[E, exploratory:] the rule was committed before the run, but it was the first test of the idea, or it was evaluated
+\item[E, exploratory:] the rule was written before the run, but it was the first test of the idea, or it was evaluated
 on seeds that had already been seen for this comparison (pooled results).
-\item[P, post hoc:] no rule was committed before the data were seen (reanalyses, descriptive numbers, comparisons that no
+\item[P, post hoc:] no rule was written before the data were seen (reanalyses, descriptive numbers, comparisons that no
 rule named).
 \end{description}
 Under this definition most of the study is exploratory: of the \ledgerRows{} rules that were run, \ledgerConf{} are

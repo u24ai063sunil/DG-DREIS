@@ -28,9 +28,9 @@ Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology (SV
 Both versions report the same experiments. The journal version was revised on 24 Dec 2026 (new name, new sections on fine
 fixed grids and on the original formulas, simpler wording); where they differ, the journal version is the current one.
 
-## Main findings (1,005 paired training runs; decision rules committed before each experiment)
+## Main findings (1,005 paired training runs; decision rules written before each experiment)
 
-Most results are exploratory: of 145 rules, 13 were confirmatory and 9 of those held.
+Most results are exploratory: of 154 rules, 18 were confirmatory and 11 of those held.
 
 - **Area weighting is essential from a coarse start.** Applying DREIS's per-region formulas to a refined grid multiplies
   the sampling of refined areas by up to four per level. From a coarse start this is 2.5× worse than Tree-DREIS and

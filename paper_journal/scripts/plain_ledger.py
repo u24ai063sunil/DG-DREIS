@@ -6,6 +6,7 @@ Output: paper_journal/supplement_ledger.tex  - same rows, numbers, labels and ou
                                            notebooks by experiment numbers;
         paper_journal/supplement_counts.tex  - row counts;
         docs/EXPERIMENT_INDEX.md         - experiment number -> notebook.
+The rows in EXTRA (runs of 18 November 2026 that the generated ledger leaves out) are typed from their logs.
 No number is computed here, and the script fails if a code is left in the text.
 """
 import re
@@ -22,7 +23,7 @@ EXPS = [("05", "First comparison on five seeds"), ("06", r"$2\times$ coarser sta
         ("13b", r"KdV from a $4\times$ coarser start"), ("14", "Inverse problem, Adam phase"),
         ("14b", "Inverse problem, after L-BFGS"), ("15", "Sensitivity to the settings"), ("16", "Hardware check"),
         ("17", "Splitting only uneven cells; recent-progress energy"), ("17b", "Waiting time after a merge"),
-        ("17c", "Gradient-norm energy"), ("18", "Repeat of the better settings (not run)"),
+        ("17c", "Gradient-norm energy"), ("18", "Repeat of the better settings"),
         ("19", "Sharper shock and 2-D Poisson peak"), ("20", r"Schr\"odinger with ten seeds"),
         ("21", "Eight shifted and stretched grids"), ("22", "Fixed low-discrepancy points"),
         ("22b", "RAD in our training protocol"), ("23", "Splitting by estimated benefit; probing old cells first"),
@@ -166,7 +167,7 @@ CELL = [("vs E1 $\\ge$ 0.90", "vs.\\ paper grid $\\ge$ 0.90"), ("(vs E1 0.94, 45
         ("share of C3q gain", "share of the gain of " + T), ("holds; R2 cells $\\le$ 0.60$\\times$ NOT met (0.98$\\times$)",
         "holds; second rule, cells $\\le0.60\\times$, NOT met ($0.98\\times$)"),
         ("holds; R2 NOT met (1.00$\\times$)", "holds; second rule, cells, NOT met ($1.00\\times$)"),
-        ("BETTER (not confirmed: nb 18 not run)", "BETTER (not confirmed; the repeat was not run)"),
+        ("BETTER (not confirmed: nb 18 not run)", "BETTER (not confirmed in Experiment 19)"),
         ("NOT met: RB1/RB2 not claimed", "NOT met: not a valid baseline, no comparison made"),
         ("NOT met: BH1/BH2 not evaluated", "NOT met: not a valid baseline, no comparison made"),
         ("(no harm, BB2)", "(no harm)"), ("(no harm, ST2)", "(no harm)"), (", V1 < 0.1", ", fine-grid error < 0.1"),
@@ -189,6 +190,21 @@ POST_NEW = [("fine fixed grids", T + " from the coarse start vs.\\ DREIS on fine
              + T + " from $6\\times6$ 1.6, $25\\times25$ 4.0, $50\\times50$ 18.7, $100\\times100$ 76.4; share of samples in cells that wait more than 10 steps: 0, 0, 42\\%, 75\\%"),
             ("original formulas on the tuned grid", "Burgers, seeds 2000--2004, vs.\\ DREIS: error near the shock 1.089 [0.94, 1.26], 4/5; away from it 1.085 [1.06, 1.11], 5/5; "
              "share of samples in refined cells on seed 2000: 81\\%, with area weighting 48\\%; DREIS with $\\alpha=3.9$ vs.\\ DREIS 0.634 [0.43, 0.93], 0/5")]
+
+# notebook -> rows that the generated ledger leaves out: (label, what, effect, wins, rule, outcome)
+F18 = " (Burgers, 2015--2019)"
+F19 = " (Burgers with a quarter of the viscosity, 2000--2004)"
+EXTRA = {"18": [
+    ("C", "batch of 4096 instead of 2048, fresh seeds" + F18, "1.167 [0.73, 1.87]", "3/5", "$>$ 1.05, $\\ge$ 4/5", "NOT confirmed"),
+    ("C", "$\\beta_E=0.95$ instead of 0.9, fresh seeds" + F18, "1.153 [0.80, 1.66]", "3/5", "$>$ 1.05, $\\ge$ 4/5", "NOT confirmed"),
+    ("C", "$\\beta_p=0.8$ instead of 0.9, fresh seeds" + F18, "0.851 [0.43, 1.69]", "2/5", "$>$ 1.05, $\\ge$ 4/5", "NOT confirmed"),
+    ("C", T + " from $6\\times6$ vs.\\ DREIS on that grid, fresh seeds" + F18, "1.746 [1.46, 2.10]", "5/5", "$>$ 1.10, $\\ge$ 4/5", "holds (default settings, since no new setting passed)"),
+    ("C", "direction-adaptive vs.\\ $2\\times2$ splits, from $6\\times6$, fresh seeds" + F18, "1.019 [0.94, 1.10]", "3/5", "$\\ge$ 1/1.10", "holds")],
+  "19": [
+    ("E", "first run: DREIS, $25\\times25$ vs.\\ $6\\times6$ grid" + F19, "1.139 [0.58, 2.24]", "3/5", "$>$ 1.10, $\\ge$ 4/5", "NOT met"),
+    ("E", "first run: " + T + " from $6\\times6$ vs.\\ DREIS on that grid" + F19, "0.728 [0.49, 1.09]", "1/5", "$\\ge$ 1/1.10", "NOT met (worse)"),
+    ("E", "first run: direction-adaptive vs.\\ $2\\times2$ splits" + F19, "0.855 [0.69, 1.06]", "1/5", "$>$ 1.05, $\\ge$ 4/5", "NOT met"),
+    ("E", "first run: " + T + " from $6\\times6$ vs.\\ DREIS on $25\\times25$" + F19, "0.640 [0.25, 1.61]", "2/5", "report only", "0.64, 619 vs.\\ 625 cells")]}
 
 
 def generic(s):
@@ -224,6 +240,11 @@ for line in src:
     if nb != last:                                   # the inverse-problem rows alternate between two notebooks
         rows += [r"\midrule", rf"\multicolumn{{6}}{{@{{}}l}}{{\textbf{{Experiment {NUM[nb]}. {dict(EXPS)[nb]}}}}}\\*"]
         last = nb
+        for r in EXTRA.get(nb, []):
+            rows.append(" & ".join(r) + r" \\")
+            n[r[0]] += 1
+    if nb == "18":                                   # the generated row says "registered, not run"
+        continue
     hit = [t for b, k, t in WHAT if b == nb and what.startswith(k)]
     assert hit, (nb, what)
     tail = re.search(r"\(([^()]*?)\)$", what)
@@ -233,6 +254,8 @@ for line in src:
         pde = next((v for k, v in PDE.items() if re.search(rf"\b{k}\b", t)), "")
         seeds = re.search(r"\d{4}--\d{4}", t)
         where = ", ".join(x for x in (pde, seeds.group(0) if seeds else "") if x)
+    if "kap2" in what.replace("\\_", "_"):              # the only one of the four that Experiment 19 did not repeat
+        out = out.replace("nb 18 not run", "not repeated")
     new = hit[0] + (f" ({where})" if where else "")
     rows.append(" & ".join([lab, new, generic(eff), wins, generic(bar), generic(out)]) + r" \\")
     if lab in n:
@@ -247,7 +270,8 @@ assert not bad, bad
 open(OUT, "w", encoding="utf-8").write("% generated by paper_journal/scripts/plain_ledger.py -- do not edit by hand\n" + body)
 old = open("paper_final/supplement_counts.tex", encoding="utf-8").read()
 get = lambda k: int(re.search(r"\\%s\}\{(\d+)\}" % k, old).group(1))
-assert (n["C"], n["E"], n["P"] - len(POST_NEW)) == (get("ledgerConf"), get("ledgerExpl"), get("ledgerPost")), n
+extra = [r[0] for rs in EXTRA.values() for r in rs]
+assert (n["C"] - extra.count("C"), n["E"] - extra.count("E"), n["P"] - len(POST_NEW)) == (get("ledgerConf"), get("ledgerExpl"), get("ledgerPost")), n
 open("paper_journal/supplement_counts.tex", "w", encoding="utf-8").write(
     "% generated by paper_journal/scripts/plain_ledger.py\n"
     + "".join(rf"\newcommand{{\{k}}}{{{v}}}" + "\n" for k, v in

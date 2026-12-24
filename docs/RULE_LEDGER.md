@@ -3,6 +3,8 @@
 Ratio > 1 = first-named better; [95% t-interval on log-ratios]; outcome = the notebook report's verdict.
 Labels: C confirmatory (rule before the run, unseen seeds, replicates an earlier effect); E exploratory (rule before the run, first test or seen seeds); P post hoc (no rule before the data); - registered, not run.
 
+**Correction 2026-12-24:** this ledger leaves out 85 runs of 18 Nov 2026 and calls notebook 18 "not run", which is wrong. The outcomes of notebook 18 and of the first notebook-19 run (ν/4) are in [RULE_REGISTRY.md](RULE_REGISTRY.md) and in the article's Online Resource 1.
+
 | nb | rule | label | what (comparison; setting, seeds) | effect [95% CI] | wins | bar | outcome |
 |---|---|---|---|---|---|---|---|
 | 05 | - | E | ours from the paper grid vs DREIS (E3 vs E1; burgers, 2000–2004) | 0.999 [0.97, 1.03] | 2/5 | > 1.10, ≥ 4/5 | not better |
