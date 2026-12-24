@@ -69,3 +69,6 @@ docs/paper/*.pdf
 # The final paper and supplement at the top level are part of the repository
 !/Tree-DREIS_paper.pdf
 !/Tree-DREIS_supplement.pdf
+
+# Material sent to the supervisor (replies, PDFs); kept locally, not part of the public repository
+/to_prof/
