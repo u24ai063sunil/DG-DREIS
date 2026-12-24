@@ -10,7 +10,7 @@ because running it would overwrite the revision below.
 
 | comment | what changed |
 |---|---|
-| corresponding author's e-mail and ORCID | still missing: red placeholders on the title page and in the supplement |
+| corresponding author's e-mail and ORCID | added on the title page and in the supplement |
 | why the original formulas slightly beat DREIS on the tuned grid | new Section 6.8, "The original formulas on the tuned grid" |
 | why not a fine fixed grid | new Section 6.3, "Is a fine fixed grid enough?" |
 | weak RAD and h-adaptive comparisons | removed from the results; one paragraph in the limitations says why |
@@ -46,7 +46,7 @@ Source: https://link.springer.com/journal/10915/submission-guidelines (read 18 D
 | JSC requirement | in this version |
 |---|---|
 | Springer LaTeX package, option `smallextended` | `\documentclass[smallextended]{svjour3}` |
-| Title page: names, affiliation (institution, department, city, country), corresponding author with active e-mail, ORCID if available | full institute name and department, one entry per author with e-mail and ORCID; A. Joshi's still to be added |
+| Title page: names, affiliation (institution, department, city, country), corresponding author with active e-mail, ORCID if available | full institute name and department, one entry per author with e-mail and ORCID |
 | Abstract of 150–250 words, no undefined abbreviations | the abstract is just under 250 words; DREIS and the confidence interval are spelled out |
 | 4–6 keywords | 5 keywords |
 | MSC codes | 65M50 (mesh refinement), 65C05 (Monte Carlo), 68T07 (neural networks), 65M99 |
@@ -74,7 +74,7 @@ width but are never enlarged, and all tables use one font size. `microtype` is l
 
 Done:
 * **Authors and contact.** Abhinav Joshi is the corresponding author. Each author has their own e-mail and ORCID iD on
-  the title page, except A. Joshi. A. Shukla (Director) is listed at institute level.
+  the title page. A. Shukla (Director) is listed at institute level.
 * **Declarations.**
   * Funding: none.
   * Competing interests: none (confirmed).
@@ -89,13 +89,11 @@ Done:
 
 ## Before submitting
 
-1. **A. Joshi's e-mail and ORCID iD.** These are the last red placeholders. Put them in `main.tex` (the `\institute`
-   block) and the e-mail in `supplement.tex` (the corresponding-author line), then recompile both.
-2. **Repository public.** Check that the link above opens without logging in.
-3. **DREIS reference.** Check again whether it has been published, and update `yu_dreis` in `references.bib` if so.
-4. **Figures.** JSC prefers EPS for vector art, but it accepts PDFs in a LaTeX submission. Check that the figure lettering
+1. **Repository public.** Check that the link above opens without logging in.
+2. **DREIS reference.** Check again whether it has been published, and update `yu_dreis` in `references.bib` if so.
+3. **Figures.** JSC prefers EPS for vector art, but it accepts PDFs in a LaTeX submission. Check that the figure lettering
    is legible at the final width of 119 mm.
-5. **Top-level copies.** After any rebuild, copy `main.pdf` to `../Tree-DREIS_paper.pdf` and `ESM_1.pdf` to
+4. **Top-level copies.** After any rebuild, copy `main.pdf` to `../Tree-DREIS_paper.pdf` and `ESM_1.pdf` to
    `../Tree-DREIS_supplement.pdf`. These are the copies linked from the repository README.
-6. Submit through Editorial Manager (https://www.editorialmanager.com/jomp/) with `main.pdf`, `ESM_1.pdf` and the
+5. Submit through Editorial Manager (https://www.editorialmanager.com/jomp/) with `main.pdf`, `ESM_1.pdf` and the
    source files (or the Overleaf zip).
