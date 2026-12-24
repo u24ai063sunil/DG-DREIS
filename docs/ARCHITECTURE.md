@@ -1,6 +1,6 @@
 # DG-DREIS — Solution Architecture
 
-Overview of the code in `dreis_lab/`. Equation tags (C1, S3, …) refer to the original design notes (v2.0); the method as published is described in `paper_jsc/main.tex`.
+Overview of the code in `dreis_lab/`. Equation tags (C1, S3, …) refer to the original design notes (v2.0); the method as published is described in `paper_journal/main.tex`.
 
 ## 1. The method in one picture
 

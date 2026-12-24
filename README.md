@@ -17,12 +17,12 @@ Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology (SV
 
 ## Papers
 
-**Final paper:** [`Tree-DREIS_paper.pdf`](Tree-DREIS_paper.pdf), the Journal of Scientific Computing version, with
+**Final paper:** [`Tree-DREIS_paper.pdf`](Tree-DREIS_paper.pdf), the journal version, with
 [`Tree-DREIS_supplement.pdf`](Tree-DREIS_supplement.pdf) (Online Resource 1).
 
 | folder | version | status |
 |---|---|---|
-| [`paper_jsc/`](paper_jsc/) | **Journal of Scientific Computing** (Springer, svjour3 `smallextended`): `main.pdf`, supplement `ESM_1.pdf`, Overleaf zip | being prepared for submission; see [`paper_jsc/README.md`](paper_jsc/README.md) |
+| [`paper_journal/`](paper_journal/) | **Computational and Applied Mathematics** (Springer, svjour3 `smallextended`): `main.pdf`, supplement `ESM_1.pdf`, Overleaf zip | being prepared for submission; see [`paper_journal/README.md`](paper_journal/README.md) |
 | [`paper_final/`](paper_final/) | IEEE conference format (8 pages), earlier version under the name DG-DREIS | archived |
 
 Both versions report the same experiments. The journal version was revised on 24 Dec 2026 (new name, new sections on fine
@@ -70,7 +70,7 @@ numbers of the article to the notebooks. Notebooks 28 and 29 were also registere
 | `scripts/` | notebook and bundle builders, cost and pool-size benchmarks, result merging |
 | `data/` | reference solutions for the benchmark PDEs |
 | `docs/` | rule ledger and registry, Zenodo registrations (`docs/osf/`), costs, architecture, Kaggle workflow, related work, replies to reviews |
-| `paper_jsc/`, `paper_final/` | the papers, with scripts that recompute every number, figure and table (`paper_final/scripts/`) |
+| `paper_journal/`, `paper_final/` | the papers, with scripts that recompute every number, figure and table (`paper_final/scripts/`) |
 
 The raw training logs (`results/`, about 1 GB) are not in the repository; they are available from the corresponding author on
 request and can be reproduced with the notebooks. The summary statistics are in `paper_final/scripts/paper_stats.json` and in
