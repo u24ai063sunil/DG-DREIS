@@ -1,0 +1,32 @@
+{
+ "exp": "F1",
+ "setting": "burgers",
+ "seed": 2000,
+ "iterations": 5000,
+ "device": "cpu",
+ "torch_threads": 4,
+ "cpu": "x86_64",
+ "l2re": 0.3896145770288316,
+ "leaves": 10000,
+ "seconds": {
+  "training_clock": 913.0257431063656,
+  "process_total": 946.662223959007,
+  "training_step": 738.6232084512303,
+  "probing": 167.08898342470638,
+  "probe_residuals": 145.04667419816542,
+  "probing_bookkeeping": 22.042309226540965,
+  "grid_events": 0.012684388479101472,
+  "grid_rebuild": 29.473775005011703,
+  "adjacency": 29.455982780011254,
+  "batch_sampling": 7.300866841949755,
+  "held_out_residual": 2.0050797120202333
+ },
+ "residual_evaluations": {
+  "training": 10240000,
+  "probes": 7500000,
+  "held_out": 40960,
+  "probe_counted": 7500000
+ },
+ "rebuilds": 1,
+ "peak_memory_mb": 560.91015625
+}

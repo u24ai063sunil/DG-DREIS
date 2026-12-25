@@ -8,6 +8,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{adjustbox}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
@@ -72,7 +73,7 @@
 \maketitle
 
 \begin{abstract}
-Physics-informed neural networks are trained on a residual loss at collocation points, and the placement of these points affects accuracy. Dynamic regional energy-based importance sampling (DREIS) samples more points where a regional error score is high, using a fixed grid that must be tuned for each equation. Its authors propose to refine this grid during training. We show that applying the original per-region formulas to a refined grid multiplies the sampling of refined areas by up to four per level. \ours{} weights regions by area instead, splits and merges the cells of a quadtree according to the score, and reduces exactly to DREIS on a uniform grid. We tested it in 1,005 runs with decision rules written before each experiment. Started from a grid four times coarser per axis, \ours{} reduced the error of fixed DREIS on that grid by $1.63\times$ on Burgers (95\% confidence interval 1.53--1.73, 15 seeds; exploratory) and by $1.17\times$ on Schr\"odinger (1.15--1.19, 10 seeds; confirmed on fresh seeds). It matched the tuned grid with 55--70\% of its cells. Without area weighting, refinement from this start was $1.56\times$ worse than none. On a sharper shock the gain was uncertain ($1.18\times$, 0.80--1.75). One run was as accurate as a DREIS search over about three grids. \ours{} does not beat a tuned grid and is about as accurate as a fine fixed grid in two dimensions. We found no three-dimensional problem on which a coarse grid clearly limits accuracy, so its benefit there is untested.
+Physics-informed neural networks are trained on a residual loss at collocation points, and the placement of these points affects accuracy. Dynamic regional energy-based importance sampling (DREIS) samples more points where a regional error score is high, using a fixed grid that must be tuned for each equation. Its authors propose to refine this grid during training. We show that the original per-region formulas, applied to a refined grid, multiply the sampling density of refined areas by four per level. \ours{} weights regions by area instead, so that the density depends only on the error score; it splits and merges the cells of a quadtree and reduces exactly to DREIS on a uniform grid. We tested it in 1,005 runs with decision rules written before each experiment. Started from a grid four times coarser per axis, \ours{} reduced the error of fixed DREIS on that grid by $1.63\times$ on Burgers (95\% confidence interval 1.53--1.73, 15 seeds; exploratory) and by $1.17\times$ on Schr\"odinger (1.15--1.19, 10 seeds; confirmed on fresh seeds). It matched the tuned grid with 55--70\% of its cells. Without area weighting, refinement from this start was $1.56\times$ worse than none. On a sharper shock the gain was uncertain ($1.18\times$, 0.80--1.75). One run matched a DREIS search over about three grids. \ours{} does not beat a tuned grid and is about as accurate as a fine fixed grid in two dimensions. We found no three-dimensional problem on which a coarse grid clearly limits accuracy, so its benefit there is untested.
 \keywords{Physics-informed neural networks \and Adaptive sampling \and Importance sampling \and Quadtree \and Collocation points}
 \subclass{65M50 \and 65C05 \and 68T07 \and 65M99}
 \end{abstract}
@@ -84,11 +85,11 @@ Dynamic regional energy-based importance sampling (DREIS)~\cite{yu_dreis} is a r
 
 That extension needs more than splitting cells. DREIS gives every region the same base probability, which equals weighting by area only if all regions have the same size. Our contributions are:
 \begin{enumerate}
-\item \textbf{Measure consistency.} We show that equal base weights per region inflate the sampling of refined areas (Proposition~1). Weighting by area and conserving probability in each split removes this effect and still reduces exactly to DREIS on a uniform grid (Proposition~2). From a coarse start, a dynamic grid without area weighting is $2.5\times$ \emph{worse} than the full method (15 seeds) and worse than no refinement.
+\item \textbf{Measure consistency.} We show that equal base weights per region inflate the sampling of refined areas (Proposition~\ref{prop:amp}). Weighting by area and conserving probability in each split removes this effect: the sampling density then depends only on the error score, not on how often a cell was split (Proposition~\ref{prop:density}), and the method still reduces exactly to DREIS on a uniform grid (Proposition~\ref{prop:reduction}). From a coarse start, a dynamic grid without area weighting is $2.5\times$ \emph{worse} than the full method (15 seeds) and worse than no refinement.
 \item \textbf{\ours{}}, DREIS on a dynamic tree of cells. Cells are split and merged according to their energy, and a direction-adaptive variant chooses the split axis of each cell without extra residual evaluations.
 \item \textbf{A controlled evaluation} (1,005 runs) on the six benchmarks of~\cite{yu_dreis}, a sharper Burgers shock, a 2-D Poisson peak, $(x,y,t)$ fronts and shocks, and eight shifted and stretched starting grids, with an ablation, tests on fresh seeds, an inverse problem and a sensitivity study. We report failed rules and wrong predictions as well.
 \end{enumerate}
-\textbf{What \ours{} offers.} A DREIS user must search for a good grid. \ours{} largely replaces this search: on Burgers and Schr\"odinger, one run from a coarse grid is as accurate as a DREIS search over about three grids at equal GPU time (Fig.~\ref{fig:budget}). On none of eight starting grids was it more than 10\% worse than DREIS on the same grid (lowest ratio 0.94, on the tuned grid). It does not make the error independent of the grid (Section~\ref{sec:family}), and it matches but does not beat a tuned grid (Burgers $0.97$). A fine fixed grid is a simple alternative in two dimensions; Section~\ref{sec:fine} compares the two. Most of our results, including the main Burgers result, are exploratory in the sense of Section~\ref{sec:protocol}.
+\textbf{What \ours{} offers.} A DREIS user must search for a good grid. \ours{} largely replaces this search: on Burgers and Schr\"odinger, one run from a coarse grid is as accurate as a DREIS search over about three grids at equal GPU time (Fig.~\ref{fig:budget}). On none of eight starting grids was it more than 10\% worse than DREIS on the same grid (lowest ratio 0.94, on the tuned grid). It does not make the error independent of the grid (Section~\ref{sec:family}), and it matches but does not beat a tuned grid (Burgers $0.97$). A fine fixed grid is a simple alternative in two dimensions; Section~\ref{sec:fine} compares the two. Most of our results, including the main Burgers result, are exploratory in the sense of Section~\ref{sec:protocol}; Table~\ref{tab:claims} separates them from the confirmed ones.
 
 \section{Related Work}
 \textbf{Point-wise samplers.} RAR adds high-residual candidates~\cite{lu2021deepxde}, RAD and RAR-D resample from a residual-proportional density~\cite{wu2023rad}, and R3 retains high-residual points while redrawing the rest~\cite{daw2023r3}. Failure-informed sampling~\cite{gao2023fipinn} and DAS~\cite{tang2023das} fit proposals to an error indicator, and loss reweighting~\cite{mcclenny2023sa,wang2024causality} is complementary. Importance sampling with unbiasing weights was introduced for PINNs in~\cite{nabian2021importance} and tempered in DMIS~\cite{yang2023dmis}. None of these keeps a cell partition.
@@ -99,7 +100,7 @@ That extension needs more than splitting cells. DREIS gives every region the sam
 
 \begin{table}[t]
 \centering
-\caption{Collocation samplers by partition. ``Adapts'': the partition changes during training; ``Merge'': cells can coarsen; ``Prop.'': difficulty propagates to neighbours; ``IS'': unbiasing importance weights.}
+\caption{Collocation samplers by partition. ``Adapts'': the partition changes during training; ``Merge'': cells can coarsen; ``Prop.'': difficulty propagates to neighbours; ``IS'': unbiasing importance weights. The table compares design features, not accuracy; we make no accuracy comparison with RAD or $h$-adaptive collocation (Section~\ref{sec:discussion}).}
 \label{tab:related}
 \small
 \setlength{\tabcolsep}{3pt}
@@ -114,7 +115,7 @@ DMIS~\cite{yang2023dmis} & Delaunay (interp.) & yes & -- & no & yes \\
 ASM~\cite{mao2023asm}, GRAR~\cite{gao2025grar} & fixed grid & no & no & no & no \\
 $h$-adaptive~\cite{trynda2025hadaptive} & FEM mesh & refine & rebuild & no & no \\
 DREIS~\cite{yu_dreis} & fixed grid & no & no & yes & yes \\
-\textbf{\ours{}} & quadtree & \textbf{yes} & \textbf{yes} & \textbf{yes} & \textbf{yes} \\
+\ours{} & quadtree & yes & yes & yes & yes \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -146,7 +147,7 @@ With $\tau=1$, \eqref{eq:w} is the self-normalised importance-sampling estimate 
 \subsection{Measure-consistent region probabilities}
 In \eqref{eq:p} every region has the same base weight, whatever its size: the floor $\eta/R$, the exploration term $\xi/R$ and the tempering $\tilde p_r\propto(E_r+\varepsilon)^\alpha$ all count regions, not area.
 
-\begin{proposition}[Mass amplification]
+\begin{proposition}[Mass amplification]\label{prop:amp}
 Consider $L$ leaves with equal energy, one of which, of area $a$, is split into $m$ children with the parent's energy. Under per-leaf base weights, the probability of the split area changes from $1/L$ to $m/(L+m-1)$, a factor $mL/(L+m-1)\to m$ as $L\to\infty$. Under area weights it stays $a$.
 \end{proposition}
 \begin{proof}\sloppy
@@ -158,6 +159,20 @@ For a $2\times2$ split on a $2\times2$ grid this is $1/4\to4/7$ (Fig.~\ref{fig:m
 \bar p_r &\propto a_r\frac{\sum_{r'\in\mathcal{N}^+(r)} c_{rr'}\mathrm{e}^{-\kappa E_{r'}}\,\tilde p_{r'}/a_{r'}}{\sum_{r'\in\mathcal{N}^+(r)} c_{rr'}\mathrm{e}^{-\kappa E_{r'}}}, \label{eq:ours}
 \end{align}
 with floor $\eta a_r$ in \eqref{eq:p}, where $\mathcal{N}^+(r)=\{r\}\cup\mathcal{N}(r)$. The smoothing acts on the density $\tilde p/a$. The factor $\mathrm{e}^{\kappa E_r}$ of the softmax in~\cite{yu_dreis} cancels between numerator and denominator, and $c_{rr'}$ is the contact weight of Section~\ref{sec:contact}. A split gives each child $c$ the parent's energy and the probability $p_c=p_r a_c/a_r$, so the total probability is conserved. The importance weights \eqref{eq:w} are unchanged. Because the pool is uniform, $n_r\approx Na_r$, so $Nq_j\approx p_r/a_r$. This is the sampling density relative to $\mu$, which is the quantity the estimator must correct for.
+
+\textbf{Why area weighting matters.} The purpose of DREIS is a sampling density that follows the error score: high where the energy is high. The next proposition shows that with area weights the density is a function of the energy alone, while with per-leaf weights it also depends on how often a cell was split.
+
+\begin{proposition}[Density follows the energy]\label{prop:density}
+Let the smoothing weight be $\gamma=0$ and the energies $E_r$ constant in time, and let $d_r=p_r/a_r$ be the sampling density of leaf $r$ at the fixed point of \eqref{eq:p}. Then
+\begin{enumerate}
+\item[(a)] with area weights, $d_r=c_1(E_r+\varepsilon)^\alpha+c_0$, where $c_0,c_1>0$ are the same for all leaves and do not change when a leaf is split into children with its energy;
+\item[(b)] with per-leaf weights, $d_r=\big(c_1'(E_r+\varepsilon)^\alpha+c_0'\big)/a_r$, with constants $c_0',c_1'>0$ that are the same for all leaves.
+\end{enumerate}
+\end{proposition}
+\begin{proof}\sloppy
+At the fixed point of \eqref{eq:p} with $\gamma=0$, $p_r=(1-\eta)\beta_p p_r+(1-\eta)(1-\beta_p)\tilde p_r+f_r$, where $f_r$ is the floor, so $p_r=\big((1-\eta)(1-\beta_p)\tilde p_r+f_r\big)/D$ with $D=1-(1-\eta)\beta_p$. (a) With $\tilde p_r=a_r(E_r+\varepsilon)^\alpha/Z$, $Z=\sum_{r'}a_{r'}(E_{r'}+\varepsilon)^\alpha$, and $f_r=\eta a_r$, dividing by $a_r$ gives $c_1=(1-\eta)(1-\beta_p)/(DZ)$ and $c_0=\eta/D$. A split into children with the parent's energy leaves every term of $Z$ unchanged, because the children's areas sum to the parent's. (b) With $\tilde p_r=(E_r+\varepsilon)^\alpha/Z'$, $Z'=\sum_{r'}(E_{r'}+\varepsilon)^\alpha$, and $f_r=\eta/R$, dividing by $a_r$ gives the stated form with $c_1'=(1-\eta)(1-\beta_p)/(DZ')$ and $c_0'=\eta/(DR)$. \qed
+\end{proof}
+Under per-leaf weights a leaf at depth $\ell$ of a quadtree therefore receives $4^\ell$ times the density of an unsplit leaf with the same energy: $4$, $16$ and $64$ for one, two and three levels. The grid then does two things at once. It sets the resolution at which the energy is measured, and, through the factor $1/a_r$, it adds samples to every cell that was split, whether or not its energy is still high. How strong this second effect is depends on the starting grid and the depth limit, not on the error. Under area weights the grid only sets the resolution, and three properties follow. (i)~On a uniform grid nothing changes, so DREIS is a special case (Proposition~\ref{prop:reduction}). (ii)~A split by itself does not move samples; it changes the sampling only after the children's energies have been measured. (iii)~The target density is the same whatever the starting grid and the number of splits, so a coarse start and a fine start aim at the same sampling. With $\gamma>0$ the smoothing in \eqref{eq:ours} acts on the density $\tilde p/a$, so (a) holds up to the smoothing, while the per-leaf smoothing of \eqref{eq:p} keeps the factor $1/a_r$. The experiments agree: from a $6\times6$ start, where three levels of refinement occur, per-leaf weights raise the error $2.5\times$ over 15 seeds and do worse than no refinement (Section~\ref{sec:ablation}); from the tuned grid, with at most two levels, the effect is mild (Section~\ref{sec:literal}).
 
 \begin{figure}[t]
 \centering
@@ -173,7 +188,7 @@ with floor $\eta a_r$ in \eqref{eq:p}, where $\mathcal{N}^+(r)=\{r\}\cup\mathcal
 \label{fig:measure}
 \end{figure}
 
-\begin{proposition}[Exact reduction]
+\begin{proposition}[Exact reduction]\label{prop:reduction}
 On a uniform grid without splitting, \ours{} coincides with DREIS.
 \end{proposition}
 \begin{proof}\sloppy
@@ -210,7 +225,7 @@ Between grid events, each probe score $s_j=\log(1+\rho_j^2)$ in leaf $r$ is accu
 \end{algorithmic}
 \end{algorithm}
 
-\textbf{Cost and implementation.} Timed on one CPU (Online Resource 1), probing took 18--19\% of the training time of each regional run; DREIS needs the same number of probes. Changing the grid took at most 0.6\,s per run ($\le$0.02\%). The pool is stored by leaf, so drawing a point in a leaf costs $O(1)$. Every random stream has its own seed, runs resume from checkpoints bit-identically, and 155 automated tests cover the conservation of probability, Proposition~2, resumption and the split rules.
+\textbf{Cost and implementation.} Timed on one CPU (Online Resource 1), probing took 18--19\% of the training time of each regional run; DREIS needs the same number of probes. Changing the grid took at most 0.6\,s per run ($\le$0.02\%). The pool is stored by leaf, so drawing a point in a leaf costs $O(1)$. Every random stream has its own seed, runs resume from checkpoints bit-identically, and 155 automated tests cover the conservation of probability, the exact reduction of Proposition~\ref{prop:reduction}, resumption and the split rules.
 
 \section{Experimental Protocol}\label{sec:protocol}
 \textbf{Benchmarks.} The six problems of~\cite{yu_dreis}, standard PINN test cases~\cite{hao2024pinnacle}: Allen--Cahn, Burgers ($\nu=0.01/\pi$), Korteweg--de Vries (KdV), nonlinear Schr\"odinger, and two variable-coefficient moving-source problems (VCMS-FL, VCMS-SD), with references from the standard datasets~\cite{raissi2019pinn} or our own solvers (VCMS, Allen--Cahn in the form of~\cite{yu_dreis}). Table~\ref{tab:bench} lists the domains and the sampler settings of~\cite{yu_dreis}. Two problems added later (Section~\ref{sec:sharp}) use the Burgers settings: Burgers with $\nu=0.005/\pi$ (shock half as wide; exact Cole--Hopf reference), and $-\Delta u=f$ on $[-1,1]^2$ with the manufactured peak $u=\exp(-r^2/0.005)$ (20k steps).
@@ -280,10 +295,43 @@ Fig.~\ref{fig:gridsens} varies the grid from $4\times$ coarser to $4\times$ fine
 \subsection{Is a fine fixed grid enough?}\label{sec:fine}
 A simple alternative to a dynamic grid is a fixed grid that is fine everywhere. In two dimensions this is a reasonable choice, and safer than a coarse grid. On Burgers, DREIS on a $50\times50$ grid has a 16\% higher error than on the tuned $25\times25$ grid (ratio 0.86, CI 0.67--1.10, 3/10) and on a $100\times100$ grid a 13\% higher error (0.89, CI 0.69--1.15, 3/10). On Schr\"odinger a $2\times$ finer grid costs 4\% (0.96, CI 0.80--1.15, 1/5), and on VCMS-SD it is 7\% \emph{more} accurate (1.07, CI 1.01--1.13, 4/5). The first three intervals include 1, so too fine a grid costs much less than too coarse a grid.
 
-On the same seeds, \ours{} from the coarse start is $1.15\times$ (CI 0.95--1.40, 6/10) and $1.12\times$ (CI 0.78--1.61, 7/10) more accurate than the $50\times50$ and $100\times100$ grids on Burgers and $1.06\times$ (CI 0.99--1.14, 4/5) more accurate than the $2\times$ finer grid on Schr\"odinger (post hoc). It uses 335 cells on Burgers instead of 2,500 or 10,000. These gains are modest, and all three intervals include 1. On the sharper shock of Section~\ref{sec:sharp}, \ours{} from $6\times6$ is less accurate than the fixed $25\times25$ grid (0.64, CI 0.41--0.98, 1/10 on the fresh seeds; 0.75, CI 0.54--1.03, 3/15 over all seeds). We therefore do not claim a large gain in accuracy over a fine fixed grid in two dimensions. The reasons to prefer a dynamic grid are the following.
+Table~\ref{tab:fine} compares \ours{} from the coarse start with DREIS on the tuned grid and on finer fixed grids in accuracy, cost and sampling, on the seeds on which all of them ran (post hoc).
+
+\begin{table}[t]
+\caption{\ours{} from the coarse start vs.\ DREIS on fixed grids (post hoc). Ratio: error of the fixed grid over that of \ours{} on the same seed ($>1$: \ours{} more accurate), 95\% CI, wins of \ours{}. GPU time: median training time on the shared Kaggle T4 GPUs, only indicative. Sampling columns from the grids saved at step 20,000: share of the samples on the shock strip $|x|\le0.05$ (5\% of the domain); median expected wait of a cell between two probes; share of the samples in cells that wait more than 10 steps. All methods evaluate the same residuals: $81.9$M in the batches and $60$M at the probes on Burgers, $122.9$M and $90$M on Schr\"odinger}
+\label{tab:fine}
+\small
+\setlength{\tabcolsep}{3pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{lrrlrrrr}
+\toprule
+ & cells & pool points & ratio & GPU & samples & wait & samples in \\
+ & & per cell & & time (s) & on shock & (steps) & cells waiting $>10$ \\
+\midrule
+\multicolumn{8}{l}{\emph{Burgers, seeds 2000--2009}}\\
+\ours{} from $6\times6$ & 333 & 394 & -- & 1195 & 40\% & 1.6 & 0\% \\
+DREIS $25\times25$ (tuned) & 625 & 210 & 0.99 [0.73, 1.34] 6/10 & 1119 & 35\% & 4.0 & 0\% \\
+DREIS $50\times50$ & 2,500 & 52 & 1.15 [0.95, 1.40] 6/10 & 1267 & 30\% & 18.6 & 42\% \\
+DREIS $100\times100$ & 10,000 & 13 & 1.12 [0.77, 1.61] 7/10 & 1198 & 35\% & 75.9 & 77\% \\
+\midrule
+\multicolumn{8}{l}{\emph{Schr\"odinger, seeds 2000--2004}}\\
+\ours{} from $6\times5$ & 351 & 373 & -- & 3318 & -- & 1.8 & 0\% \\
+DREIS $25\times20$ (paper) & 500 & 262 & 1.02 [0.91, 1.15] 3/5 & 3110 & -- & 3.3 & 0\% \\
+DREIS $50\times40$ & 2,000 & 66 & 1.06 [0.99, 1.14] 4/5 & 3089 & -- & 15.0 & 33\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Accuracy.} \ours{} is about as accurate as a fine fixed grid. It is $1.15\times$ and $1.12\times$ more accurate than the $50\times50$ and $100\times100$ grids on Burgers and $1.06\times$ more accurate than the $2\times$ finer grid on Schr\"odinger, but all three intervals include 1. On the sharper shock of Section~\ref{sec:sharp}, \ours{} from $6\times6$ is less accurate than the fixed $25\times25$ grid (0.64, CI 0.41--0.98, 1/10 on the fresh seeds; 0.75, CI 0.54--1.03, 3/15 over all seeds).
+
+\textbf{Cost.} Every method evaluates the same residuals, so the cost of a step hardly depends on the grid. The network accounts for about 80\% of the training time and the probes for 18\% (Online Resource 1). Timed on one CPU (Burgers, seed 2000, 5,000 steps per grid; post hoc), the sampler's own bookkeeping (energy update and smoothing) takes 1.5\% of the training time on $25\times25$, 1.7\% on $50\times50$ and 2.4\% on $100\times100$, drawing the batch less than 1\%, and the peak memory rises from 473 to 561\,MB. For \ours{} the bookkeeping is 1.5\%, and all grid changes together take 0.5\,s per run. The GPU times in Table~\ref{tab:fine} differ by less than the variation between runs on the shared machines. In two dimensions a fine fixed grid is therefore not more expensive to train. \ours{} needs $6$--$30\times$ fewer cells than the finer grids, but in two dimensions the cells are cheap.
+
+\textbf{Sampling.} The importance weights are equally efficient on all grids: the effective sample size $(\sum w)^2/\sum w^2$ of the weights with $\tau=1$ is 50--55\% of the batch in every row of Table~\ref{tab:fine}. Where the samples go differs. On Burgers, \ours{} puts 40\% of the samples on the 5\% of the domain around the shock, against 35\% for the tuned grid and 30--35\% for the finer grids. A finer fixed grid does not concentrate more samples on the shock, although its cells there are smaller, and its probes are spread thin (point 2 below).
+
+We therefore do not claim a large gain in accuracy, or any saving in training cost, over a fine fixed grid in two dimensions. The reasons to prefer a dynamic grid are the following.
 \begin{enumerate}
 \item \emph{The right resolution is not known in advance.} By the point estimates above, a finer grid is less accurate on Burgers and Schr\"odinger and more accurate on VCMS-SD, and only a trial run tells which case applies.
-\item \emph{Probes are spread thin on a fine grid.} DREIS probes at most 200 cells per step. From saved grids at step 20,000 (Burgers, five seeds; post hoc), the expected waiting time of a cell between two probes has a median of 1.6 steps for \ours{}, 4 for $25\times25$, 19 for $50\times50$ and 76 for $100\times100$. On the $100\times100$ grid, 75\% of the samples fall in cells with an expected wait above 10 steps, so their energies come mostly from neighbours. We could not show that this causes the higher error: probing such cells first did not help (Section~\ref{sec:refine}).
+\item \emph{Probes are spread thin on a fine grid.} DREIS probes at most 200 cells per step. On a $100\times100$ grid a cell waits a median of 76 steps between two probes, against 1.6 for \ours{}, and 77\% of the samples fall in cells that wait more than 10 steps, so their energies come mostly from neighbours (Table~\ref{tab:fine}). We could not show that this causes the higher error: probing such cells first did not help (Section~\ref{sec:refine}).
 \item \emph{A fixed grid grows with the dimension.} With 50 cells per axis there are 2,500 cells in two dimensions but 125,000 in three, about one pool point per cell in our setting. A tree refines only where the energy is high. This is an argument from counting, not a result: we found no three-dimensional problem on which the grid clearly limited the accuracy (Section~\ref{sec:sharp}).
 \end{enumerate}
 
@@ -467,7 +515,37 @@ We learn the Burgers viscosity ($\log\nu$, started $16\times$ too large) togethe
 We moved each untuned setting to a lower and a higher value (Burgers, $6\times6$ start, seeds 2010--2014). For the sampler's own settings ($\kappa\in\{0.5,2\}$, $\eta\in\{0.02,0.1\}$, $\beta_E,\beta_p\in\{0.8,0.95\}$) the error ratios to the default are 0.88--1.22 and all 95\% CIs include 1. Three variants passed our ``better'' rule and need fresh seeds before any default changes.
 Two settings shared by all methods matter on these seeds: a batch of 4096 instead of 2048 reduces the error $1.52\times$ (CI 1.26--1.84), and initial/boundary weights of 0.3 instead of 1 double it. The gain of the larger batch was not confirmed on five fresh seeds (1.17, CI 0.73--1.87, 3/5), and neither were two other settings that had looked better (Online Resource 1). Our comparisons use identical values for all methods, but the absolute errors could be lower. Repeated runs on the same GPU type were bit-identical. On a laptop CPU the errors differed (median 6.4\%), but the gain over the fixed coarse grid held ($1.71\times$, 3/3; $1.77\times$ on the GPU for the same seeds).
 
-\section{Discussion and Limitations}
+\section{Discussion and Limitations}\label{sec:discussion}
+\textbf{Strength of the evidence.} Table~\ref{tab:claims} lists the main claims with the strongest test behind each. \emph{Confirmed} means that a rule fixed in advance held on seeds never used for that comparison; \emph{exploratory} results come from seeds that were also used to form the claim; \emph{post hoc} results had no rule before the data.
+
+\begin{table}[t]
+\caption{Status of the main claims (ratios $>1$ favour the first-named method; 95\% CI; wins). Online Resource 1 lists every rule}
+\label{tab:claims}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}>{\raggedright\arraybackslash}p{0.18\textwidth}}
+\toprule
+Claim & Evidence & Status \\
+\midrule
+\addlinespace[1pt]
+Area weighting is needed (Burgers, $6\times6$ start) & 15 seeds: per-leaf weights $2.5\times$ worse than \ours{} and $1.56\times$ worse than no refinement; registered test on 10 new seeds: $2.77\times$ [2.30, 3.35] and $1.64\times$ [1.41, 1.90], 10/10 each & \textbf{confirmed} \\
+Gain from a coarse start, Schr\"odinger & 10 seeds: $1.17\times$ [1.15, 1.19]; 5 fresh seeds: $1.18\times$ [1.14, 1.21], 5/5 & \textbf{confirmed} \\
+Gain from a coarse start, Burgers & 15 seeds: $1.63\times$ [1.53, 1.73], 15/15, but the rule named only the first five; 5 further fresh seeds: $1.75\times$ [1.46, 2.10], 5/5 & exploratory; one fresh-seed test held \\
+Direction-adaptive splits at equal cell count (Burgers) & 15 seeds: $1.095\times$; 5 fresh seeds: $1.098\times$ [1.06, 1.14], 5/5 & \textbf{confirmed} \\
+\quad the same from the $6\times6$ start & 5 fresh seeds: $1.045\times$ [1.03, 1.06], rule $>1.05$ & not confirmed \\
+Gain from a coarse start, sharper shock & 10 fresh seeds: $1.18\times$ [0.80, 1.75], 8/10 & rule held; CI includes 1 \\
+\quad matches the $25\times25$ grid there & 10 fresh seeds: 0.64 [0.41, 0.98], 1/10 & \textbf{failed} \\
+Matches the tuned grid & Burgers, 15 seeds: 0.97 [0.79, 1.19]; Schr\"odinger, 5 new seeds: 1.18 [0.87, 1.61] & exploratory; Schr\"odinger confirmed \\
+More accurate than DREIS on a random starting grid (Burgers) & 10 seeds: $1.17\times$ [1.14, 1.19], 10/10; registered repeat $1.16\times$, 5/5 & exploratory \\
+Less sensitive to the starting grid & spread ratio 1.09, rule $\ge1.15$ & \textbf{failed} \\
+One run replaces a search over about three grids & Burgers 3.4, Schr\"odinger 3.3 grids & post hoc \\
+About as accurate as a fine fixed grid in 2-D & $1.06$--$1.15\times$, all CIs include 1 (Table~\ref{tab:fine}) & post hoc \\
+Original formulas beat DREIS on the tuned grid & $1.07\times$ [1.00, 1.14], 5/5; below the 1.10 bar & exploratory \\
+Benefit in three dimensions & registered pilot found no problem limited by the grid & untested \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 A regional importance sampler with a dynamic grid should weight its regions by area. Without this, the effect of refinement depends on the starting grid: a small gain from the tuned grid (Section~\ref{sec:literal}) and a large loss from a coarse one. With area weighting, where the resolution limits accuracy (in our $(x,t)$ problems), one run is as good as about three DREIS runs on different grids, and elsewhere the method does no harm. Thin, localised features (the Burgers shocks, the Schr\"odinger peak) benefit; difficulty spread over the domain (KdV, Allen--Cahn, VCMS) does not. This cannot always be read from the problem: a $6\times6$ grid already resolves the localised 2-D Poisson peak, and a $3^3$ or $4^3$ grid the $(x,y,t)$ fronts and shocks. We suggest a coarse start, direction-adaptive splits for features aligned with an axis, merging for starts that are too fine, and splitting only uneven cells when the difficulty is spread out. In two dimensions, a fine fixed grid is a simple alternative if an error up to about 16\% above that of a tuned grid is acceptable.
 
 \textbf{Limitations.} \ours{} does not outperform DREIS on its tuned grid (0.97) and does not reduce the spread of the error over starting grids. The gain from a coarse start is shown only on 2-D $(x,t)$ problems, and the main Burgers result is exploratory. On the sharper shock the gain is partial and varies between seeds; the 2-D Poisson and 3-D problems show that the method does no harm, not that it helps. The advantage over a fine fixed grid is small and uncertain in two dimensions and untested in three. The results on reproduction, 2-D Poisson, 3-D, low-discrepancy points and the inverse problem rest on five seeds. The direction-adaptive gain is confirmed on one equation and did not carry over to the sharper shock. The inverse experiment covers one equation, noise level and data size.
@@ -479,7 +557,7 @@ A regional importance sampler with a dynamic grid should weight its regions by a
 \textbf{Ideas that failed.} Feeding the probe points with the highest residual into the batch was much worse ($0.15$--$0.33\times$), and so was a larger exponent $\alpha$ in place of refinement ($0.63\times$, Section~\ref{sec:literal}).
 
 \section{Conclusion}
-Applying the per-region formulas of DREIS to a refined grid inflates the sampling of refined areas. Weighting by area and conserving probability in each split fixes this and keeps DREIS as an exact special case. On 2-D $(x,t)$ problems, \ours{} recovers the accuracy lost to a $4\times$ coarser start on Burgers (an exploratory result), improves on it by $1.17\times$ on Schr\"odinger (confirmed on fresh seeds) and recovers part of it on a sharper shock, so one run replaces a search over about three grids. It does not make the error independent of the starting grid, does not beat a tuned grid, is about as accurate as a fine fixed grid, and is neutral where the grid does not limit accuracy. Most results are exploratory; the confirmatory tests and every failed rule are listed in Online Resource 1. Whether the method helps in three or more dimensions is untested: on six 3-D candidate problems, three of them in a publicly registered pilot, a fine grid never clearly beat a coarse one (at most $1.25\times$). The next steps are to find a 3-D problem that is limited by the grid and to study moving features, where merging should matter.
+Applying the per-region formulas of DREIS to a refined grid inflates the sampling of refined areas. Weighting by area and conserving probability in each split fixes this: the sampling density then follows the error score alone, whatever the number of splits, and DREIS remains an exact special case. On 2-D $(x,t)$ problems, \ours{} recovers the accuracy lost to a $4\times$ coarser start on Burgers (an exploratory result), improves on it by $1.17\times$ on Schr\"odinger (confirmed on fresh seeds) and recovers part of it on a sharper shock, so one run replaces a search over about three grids. It does not make the error independent of the starting grid, does not beat a tuned grid, is about as accurate as a fine fixed grid, and is neutral where the grid does not limit accuracy. Most results are exploratory; the confirmatory tests and every failed rule are listed in Online Resource 1. Whether the method helps in three or more dimensions is untested: on six 3-D candidate problems, three of them in a publicly registered pilot, a fine grid never clearly beat a coarse one (at most $1.25\times$). The next steps are to find a 3-D problem that is limited by the grid and to study moving features, where merging should matter.
 
 \begin{acknowledgements}
 The authors thank Sardar Vallabhbhai National Institute of Technology, Surat, for its support, the Head of the Department of Artificial Intelligence and the Director of the Institute for their guidance and encouragement, and the faculty of the Department of Artificial Intelligence for their helpful discussions and support.

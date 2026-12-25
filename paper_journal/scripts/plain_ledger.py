@@ -183,11 +183,18 @@ POST = [("search cost", "cost of the search", "one run of " + T + " matches a DR
         ("cells", "numbers of cells", "direction-adaptive from $6\\times6$: 177 vs.\\ 344 cells; merging removes 42\\% / 29\\% of the cells at equal error"),
         ("points per cell", None, "in the first 3-D experiment the smallest cells hold a median of about 19 pool points; the pool for 64 points per smallest cell grows as $(s\\cdot2^D)^d$"),
         ("adjacency cost", "cost of the neighbour search", None), ("component costs", "cost of the components", None)]
-POST_NEW = [("fine fixed grids", T + " from the coarse start vs.\\ DREIS on finer grids, from the geometric means over the same seeds: Burgers 1.15 "
-             "($50\\times50$) and 1.12 ($100\\times100$), ten seeds; Schr\\\"odinger 1.06 ($2\\times$ finer), five seeds"),
+POST_NEW = [("fine fixed grids", T + " from the coarse start vs.\\ DREIS on fixed grids, paired over the same seeds (Burgers 2000--2009, Schr\\\"odinger 2000--2004): "
+             "Burgers $25\\times25$ 0.99 [0.73, 1.34], 6/10, $50\\times50$ 1.15 [0.95, 1.40], 6/10, $100\\times100$ 1.12 [0.77, 1.61], 7/10; "
+             "Schr\\\"odinger paper grid 1.02 [0.91, 1.15], 3/5, $2\\times$ finer 1.06 [0.99, 1.14], 4/5 (Table~4 of the article)"),
+            ("sampling on fixed grids", "from the grids saved at step 20,000 (Burgers, seeds 2000--2009): share of the samples on the shock strip $|x|\\le0.05$: "
+             + T + " from $6\\times6$ 40\\%, $25\\times25$ 35\\%, $50\\times50$ 30\\%, $100\\times100$ 35\\%; effective sample size of the importance weights ($\\tau=1$) "
+             "50--55\\% of the batch on every grid of both equations (script \\url{paper_journal/scripts/fine_grid_table.py})"),
+            ("cost on fixed grids", "one CPU run per grid (Burgers, seed 2000, 5,000 steps): probe bookkeeping 1.5\\% ($25\\times25$), 1.7\\% ($50\\times50$), "
+             "2.4\\% ($100\\times100$) of the clock; batch draw $<$ 1\\%; peak memory 473, 480, 561 MB"),
             ("VCMS-SD", "vs.\\ DREIS on the paper grid, seeds 2000--2004: $2\\times$ finer grid 1.067 [1.01, 1.13], 4/5; original formulas on the tree 0.977 [0.93, 1.03], 2/5"),
-            ("waiting time between probes", "expected steps between two probes of a cell, from the grids saved at step 20,000 (Burgers, seeds 2000--2004), median: "
-             + T + " from $6\\times6$ 1.6, $25\\times25$ 4.0, $50\\times50$ 18.7, $100\\times100$ 76.4; share of samples in cells that wait more than 10 steps: 0, 0, 42\\%, 75\\%"),
+            ("waiting time between probes", "expected steps between two probes of a cell, from the grids saved at step 20,000 (Burgers, seeds 2000--2009), median: "
+             + T + " from $6\\times6$ 1.6, $25\\times25$ 4.0, $50\\times50$ 18.6, $100\\times100$ 75.9; share of samples in cells that wait more than 10 steps: 0, 0, 42\\%, 77\\%"
+             " (seeds 2000--2004: 18.7, 76.4 and 75\\%)"),
             ("original formulas on the tuned grid", "Burgers, seeds 2000--2004, vs.\\ DREIS: root mean square error near the shock ($|x|\\le0.05$) 1.089 [0.94, 1.26], 4/5; away from it 1.085 [1.06, 1.11], 5/5; "
              "share of samples in refined cells on seed 2000: 81\\%, with area weighting 48\\%; DREIS with $\\alpha=3.9$ vs.\\ DREIS 0.634 [0.43, 0.93], 0/5")]
 

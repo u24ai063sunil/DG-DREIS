@@ -198,6 +198,13 @@ within each run do.
 grid events and adjacency in seconds over the whole run). Bottom: all Burgers runs on Kaggle Tesla T4 GPUs (training
 clock, mean [min, max] over runs in different sessions, and residual evaluations per run).
 
+\textbf{Fine fixed grids.} DREIS on the $25\times25$, $50\times50$ and $100\times100$ grids was timed in the same way for
+5{,}000 steps each (Burgers, seed 2000), one run after another. Training step / probing / probe bookkeeping (energy update
+and smoothing) / batch draw, as shares of the clock: $25\times25$ 81.2 / 17.9 / 1.5 / 0.9\%; $50\times50$ 81.1 / 18.1 /
+1.7 / 0.9\%; $100\times100$ 80.9 / 18.3 / 2.4 / 0.8\%. Peak memory 473, 480 and 561\,MB. The load of the machine again
+varied (97--148\,ms per training step), so only the shares are comparable (files \texttt{*\_5k.json} in
+\url{paper_final/scripts/profile}).
+
 Probing is the only real overhead of a regional sampler: 18--19\% of the clock for DREIS on either grid, \ours{} and the
 direction-adaptive variant alike, as it should be since all evaluate $B_P=1500$ probe residuals per step (60M per run,
 against 81.9M training residuals). All grid events of a run (up to 49 rebuilds) took at most 0.6\,s, of which the
