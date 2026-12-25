@@ -5,7 +5,7 @@ Importance Sampling for physics-informed neural networks; Yu, Hou, He, Zhou, Fen
 [doi:10.2139/ssrn.7014098](https://doi.org/10.2139/ssrn.7014098)).
 
 > **Name.** The method was called **DG-DREIS** until 24 Dec 2026. It was renamed because "DG" is widely read as
-> "discontinuous Galerkin". The repository address, the notebooks, the code comments, the Zenodo registration and the
+> "discontinuous Galerkin". The repository was renamed on 25 Dec 2026 (old links redirect); the notebooks, the code comments, the Zenodo registration and the
 > IEEE version still use the old name; it is the same method.
 
 DREIS samples collocation points from a fixed, hand-tuned grid of regions. Tree-DREIS lets that grid refine hard cells
@@ -28,7 +28,7 @@ Artificial Intelligence, Sardar Vallabhbhai National Institute of Technology (SV
 Both versions report the same experiments. The journal version was revised on 24 Dec 2026 (new name, new sections on fine
 fixed grids and on the original formulas, simpler wording); where they differ, the journal version is the current one.
 
-## Main findings (1,005 paired training runs; decision rules written before each experiment)
+## Main findings (1,090 paired training runs: a main set of 1,005 and 85 reported separately; decision rules written before each experiment)
 
 Most results are exploratory: of 154 rules, 18 were confirmatory and 11 of those held.
 
@@ -37,7 +37,8 @@ Most results are exploratory: of 154 rules, 18 were confirmatory and 11 of those
   1.56× worse than not refining at all (15 seeds). From the tuned grid the same formulas gave a small gain over DREIS
   (1.07×, five seeds, not repeated).
 - **Recovery from a coarse grid.** Starting from a 4× coarser grid, Tree-DREIS beats fixed DREIS on that same grid by:
-  - 1.63× on Burgers (95% CI 1.53–1.73, 15/15 seeds; exploratory);
+  - Burgers: 1.75× in a test fixed in advance on five fresh seeds (CI 1.46–2.10, 5/5; confirmed), 1.63× over the 15 seeds
+    of the main set (CI 1.53–1.73; exploratory);
   - 1.17× on Schrödinger (CI 1.15–1.19, 10/10 seeds; confirmed on fresh seeds).
 
   It matches the hand-tuned grid with 55–70% of its cells.
@@ -100,6 +101,6 @@ project root. These scripts need the local `results/v2_all` archive.
 If you use this code, please cite the paper (journal version under preparation):
 
 > A. Joshi, S. Jaat, K. Bhatiya, O. Srivastava, T. Hazra, A. Shukla. *Tree-DREIS: Measure-Consistent Dynamic Grids for
-> Regional Importance Sampling in Physics-Informed Neural Networks.* Code: https://github.com/u24ai063sunil/DG-DREIS
+> Regional Importance Sampling in Physics-Informed Neural Networks.* Code: https://github.com/u24ai063sunil/Tree-DREIS
 
 The DREIS-PINN paper itself is not included in this repository.

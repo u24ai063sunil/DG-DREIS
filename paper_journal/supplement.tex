@@ -26,8 +26,8 @@
 
 \section{Decision rules, registration and labels}\label{sec:rules}
 
-\textbf{Name of the method.} The repository, the notebooks and the Zenodo registration use an earlier name of the method,
-DG-DREIS. It is the same method as \ours{}.
+\textbf{Name of the method.} Some files in the repository and the Zenodo registration use an earlier working name of the
+method. It is the same method as \ours{}.
 
 \textbf{What ``rules fixed in advance'' means.} Before each experiment ran, its hypotheses, comparisons, seeds, thresholds,
 win counts and predictions were written into the code that evaluates it. The public git history shows this order for
@@ -38,16 +38,26 @@ belong to this group, and one of them held. The commit history is editable in pr
 (30 and 31 in Section~\ref{sec:ledger}) were in addition registered publicly before any run: the rule texts were deposited on
 Zenodo (DOI \texttt{10.5281/zenodo.24948177}) and are identical to the files in \texttt{docs/osf/} of the repository.
 
-\textbf{Runs outside the main count.} The 1,005 runs of the article leave out 85 runs of 18 November 2026, which were not
-merged into the main set of results. Their rules were committed before they started. They are Experiment 19 (35 runs) and a
-first run of Experiment 20 (50 runs). In that first run the sharper shock had a quarter of the Burgers viscosity. No method
-trained well (geometric-mean errors 0.15--0.27) and \ours{} was less accurate than DREIS on the fixed $6\times6$ grid (0.73, 1/5).
-The viscosity was changed to half the Burgers value after these runs had finished, the reference solution was recomputed
-with a more accurate quadrature, and the experiment was run again with the same rules and seeds. The 2-D Poisson
-part was the same in both runs and gave identical errors. Section~\ref{sec:ledger} lists the results of both experiments, and
-\texttt{data/runs\_18nov.csv} in the repository has one row for each of the 85 runs. Some other runs (the Schr\"odinger runs of
-Experiment 21 and the settings of Experiment 14) were also carried out twice with the same seeds. The errors were
-identical, so the repeats are not counted.
+\begin{sloppypar}\noindent\textbf{Runs reported separately.} The article reports 1,090 runs. Of these, 1,005 form the main set of results
+(\texttt{data/runs\_all.csv}); the other 85 were made on 18 November 2026, were not merged into the main set at the time, and
+are reported separately (\texttt{data/runs\_18nov.csv}, one row per run; their ratios are recomputed by
+\url{paper_journal/scripts/export_18nov.py}). They used the previous version of the code (0.15.0), which differs from the later
+one only in the viscosity and the reference solution of the sharper shock. Their rules were committed before they started, and
+they are included in the counts of rules above and below.\end{sloppypar}
+\begin{itemize}
+\item \emph{Experiment 19} (35 runs, Burgers, fresh seeds 2015--2019) repeated the three settings that had looked better in
+the sensitivity study (a batch of 4096, $\beta_E=0.95$, $\beta_p=0.8$) and the main comparisons from the $6\times6$ start. None
+of the three settings was confirmed. \ours{} from $6\times6$ against DREIS on that grid held ($1.746$, CI 1.46--2.10, 5/5),
+which is the confirmatory test of the main Burgers result, and direction-adaptive splitting from $6\times6$ was not worse
+than $2\times2$ splitting (1.019).
+\item \emph{A first run of Experiment 20} (50 runs) used a sharper shock with a quarter of the Burgers viscosity. No method
+trained well (geometric-mean errors 0.15--0.27) and \ours{} was less accurate than DREIS on the fixed $6\times6$ grid (0.73,
+1/5). The viscosity was changed to half the Burgers value after these runs had finished, the reference solution was
+recomputed with a more accurate quadrature, and the experiment was run again with the same rules and seeds. The 2-D Poisson
+part was the same in both runs and gave identical errors.
+\end{itemize}
+Section~\ref{sec:ledger} lists the results of both. Some other runs (the Schr\"odinger runs of Experiment 21 and the
+settings of Experiment 14) were carried out twice with the same seeds and gave identical errors; the repeats are not counted.
 
 \textbf{Labels.} Every row of the ledger (Section~\ref{sec:ledger}) carries one label:
 \begin{description}
@@ -70,43 +80,56 @@ recorded as a miss. Intervals from five seeds are wide; several rules met their 
 includes 1, and the ledger says so.
 
 \section{Summary of the confirmatory tests}\label{sec:conf}
-Thirteen confirmatory tests have been run; nine met their rule.
+\ledgerConf{} confirmatory tests have been run; \ledgerConfMet{} met their rule. Each item gives the experiment of
+Section~\ref{sec:ledger}.
 
-\textbf{Met.}
+\textbf{Met} (\ledgerConfMet).
 \begin{itemize}
-\item Direction-adaptive splitting at equal cell count on Burgers, seeds 2010--2014: 1.098 (CI 1.06--1.14, 5/5).
-\item \ours{} vs.\ DREIS on the coarse grid on Schr\"odinger, seeds 2005--2009: 1.176 (CI 1.14--1.21, 5/5).
-\item Splitting only uneven cells on KdV and Burgers, seeds 2005--2009: 1.003 with $0.35\times$ the cells, and 1.001.
-\item Sharper shock, seeds 2015--2024: the grid matters (1.857, CI 1.52--2.26, 9/10), and \ours{} improves on the coarse grid
-(1.180, 8/10), but this interval (0.80--1.75) includes 1.
-\item Area weighting from the $6\times6$ start on Burgers, seeds 2000--2009 (publicly registered): \ours{} vs.\ the original
-formulas on the tree (2.773, CI 2.30--3.35, 10/10), and the fixed coarse grid vs.\ the original formulas on the tree (1.636,
-CI 1.41--1.90, 10/10).
-\item \ours{} from $6\times5$ vs.\ the paper grid on Schr\"odinger, seeds 2005--2009 (publicly registered): 1.181 (CI 0.87--1.61,
-4/5). The rule asked only for a ratio of at least 1/1.10; the interval is wide.
+\item Direction-adaptive splitting at equal cell count on Burgers, seeds 2010--2014 (Experiment 10): 1.098 (CI 1.06--1.14, 5/5).
+\item Splitting only uneven cells on KdV and on Burgers, seeds 2005--2009 (Experiment 17): 1.003 with $0.35\times$ the cells,
+and 1.001 (two tests).
+\item \ours{} from $6\times6$ vs.\ DREIS on that grid on Burgers, fresh seeds 2015--2019 (Experiment 19): 1.746 (CI 1.46--2.10,
+5/5). This is the confirmatory test of the main Burgers result.
+\item Direction-adaptive vs.\ $2\times2$ splitting from $6\times6$ on Burgers, seeds 2015--2019 (Experiment 19): 1.019 (CI
+0.94--1.10, 3/5). The rule asked only for a ratio of at least 1/1.10.
+\item \ours{} vs.\ DREIS on the coarse grid on Schr\"odinger, seeds 2005--2009 (Experiment 21): 1.176 (CI 1.14--1.21, 5/5).
+\item Sharper shock, seeds 2015--2024 (Experiment 28): the grid matters (1.857, CI 1.52--2.26, 9/10), and \ours{} improves on
+the coarse grid (1.180, 8/10), but this interval (0.80--1.75) includes 1 (two tests).
+\item Area weighting from the $6\times6$ start on Burgers, seeds 2000--2009 (Experiment 31, publicly registered): \ours{} vs.\
+the original formulas on the tree (2.773, CI 2.30--3.35, 10/10), and the fixed coarse grid vs.\ the original formulas on the
+tree (1.636, CI 1.41--1.90, 10/10) (two tests).
+\item \ours{} from $6\times5$ vs.\ the paper grid on Schr\"odinger, seeds 2005--2009 (Experiment 31, publicly registered): 1.181
+(CI 0.87--1.61, 4/5). The rule asked only for a ratio of at least 1/1.10; the interval is wide.
 \end{itemize}
 
-\textbf{Not met.}
+\textbf{Not met} (7).
 \begin{itemize}
-\item \ours{} from $6\times6$ vs.\ DREIS on its own grid on Burgers: 1.19 on seeds 2000--2004, but 0.82 on fresh seeds. The claim was
-withdrawn.
-\item DREIS probing every cell: 0.86.
-\item Direction-adaptive splitting from $6\times6$: 1.045 against a threshold of 1.05, a narrow miss that stays a miss.
-\item \ours{} matching the $25\times25$ grid on the sharper shock: 0.635 (1/10).
+\item \ours{} from $6\times6$ vs.\ DREIS on the paper grid on Burgers (Experiment 4): 1.19 on seeds 2000--2004, but 0.82 on
+fresh seeds. The claim was withdrawn.
+\item DREIS probing every cell (Experiment 5): 0.86.
+\item Direction-adaptive splitting from $6\times6$, seeds 2010--2014 (Experiment 10): 1.045 against a threshold of 1.05, a
+narrow miss that stays a miss.
+\item The three settings that had looked better in the sensitivity study, Burgers seeds 2015--2019 (Experiment 19): a batch
+of 4096 (1.167, CI 0.73--1.87, 3/5), $\beta_E=0.95$ (1.153, CI 0.80--1.66, 3/5) and $\beta_p=0.8$ (0.851, CI 0.43--1.69, 2/5)
+(three tests).
+\item \ours{} matching the $25\times25$ grid on the sharper shock (Experiment 28): 0.635 (CI 0.41--0.98, 1/10).
 \end{itemize}
 
-\textbf{The two main results are exploratory by this definition.} On Burgers the 15-seed result (1.63, CI 1.53--1.73, 15/15)
-pools the first five seeds, for which the rule was written, with two later blocks of five seeds for which no rule named this
-comparison (1.61 and 1.50, 5/5 each; label P). On Schr\"odinger the ten-seed result pools five seen and five fresh seeds; the
-fresh seeds alone are confirmatory (above).
+\textbf{Confirmed and exploratory Burgers results.} The comparison of \ours{} from $6\times6$ with DREIS on that grid was
+confirmed once, on the fresh seeds 2015--2019 of Experiment 19 (1.746, above). The 15-seed result of the article (1.63, CI
+1.53--1.73, 15/15) is exploratory: it pools the first five seeds, for which the rule was written, with two later blocks of
+five seeds for which no rule named this comparison (1.61 and 1.50, 5/5 each; label P). That \ours{} matches the tuned grid
+on Burgers (0.97) is exploratory; the claim that it beats the tuned grid was not confirmed (Experiment 4, above). That area
+weighting is needed is confirmed (Experiment 31). On Schr\"odinger the ten-seed result pools five seen and five fresh seeds;
+the fresh seeds alone are confirmatory (above).
 
 \section{List of all rules}\label{sec:ledger}
 Every decision rule fixed before a run, in the order of the experiments, followed by the post hoc analyses quoted in the
 article. The numbers are generated from the per-run results by a script, which also checks them against the reports written
-when the experiments ran. The last column is the verdict of that report and was never changed afterwards. ``A vs.\ B'' gives the
+when the experiments ran; the rows of the 85 runs reported separately are recomputed from \texttt{data/runs\_18nov.csv}. The last column is the verdict of that report and was never changed afterwards. ``A vs.\ B'' gives the
 error of B divided by the error of A, so a value above 1 means that A is more accurate. ``Original DREIS formulas on the tree''
 means equal weights per leaf and plain neighbour means. ``Paper grid'' is the grid of the DREIS preprint for the equation.
-For readers of the code, \texttt{docs/EXPERIMENT\_INDEX.md} in the repository links each experiment to its notebook.
+For readers of the code, \texttt{docs/EXPERIMENT\_INDEX.md} in the repository links each experiment to its files.
 
 \begin{landscape}
 \scriptsize

@@ -13,7 +13,7 @@ Berger, M.J., Oliger, J.: Adaptive mesh refinement for hyperbolic partial
 \newblock \doi{10.1016/0021-9991(84)90073-1}
 
 \bibitem{burstedde2011p4est}
-Burstedde, C., Wilcox, L.C., Ghattas, O.: p4est: Scalable algorithms for
+Burstedde, C., Wilcox, L.C., Ghattas, O.: {p4est}: Scalable algorithms for
   parallel adaptive mesh refinement on forests of octrees.
 \newblock SIAM Journal on Scientific Computing \textbf{33}(3), 1103--1133
   (2011).
@@ -49,14 +49,6 @@ Gao, Z., Yan, L., Zhou, T.: Failure-informed adaptive sampling for {PINNs}.
 \newblock SIAM Journal on Scientific Computing \textbf{45}(4), A1971--A1994
   (2023).
 \newblock \doi{10.1137/22M1527763}
-
-\bibitem{hao2024pinnacle}
-Hao, Z., Yao, J., Su, C., Su, H., Wang, Z., Lu, F., Xia, Z., Zhang, Y., Liu,
-  S., Lu, L., Zhu, J.: {PINNacle}: A comprehensive benchmark of
-  physics-informed neural networks for solving {PDEs}.
-\newblock In: Advances in Neural Information Processing Systems, vol.~37, pp.
-  76721--76774 (2024).
-\newblock \doi{10.52202/079017-2442}
 
 \bibitem{jadach2003foam}
 Jadach, S.: Foam: A general-purpose cellular {Monte Carlo} event generator.
